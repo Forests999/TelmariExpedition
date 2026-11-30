@@ -5,3 +5,5 @@ A small pixel-art idle game set in the world of Telmari. Send The Wayfarers to t
 Trips keep running while the game is closed.
 
 Play: open `index.html` in a browser.
+
+https://forests999.github.io/TelmariExpedition/
