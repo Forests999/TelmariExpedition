@@ -28,15 +28,23 @@ function paintSun(c, cx, cy, r) {
 
 // ---- Drawing a figure from rectangles: [x, y, w, h, color, flag] relative to the feet (bottom-center) ----
 // flag: none = part of the outlined silhouette, 1 = detail (no outline), 2 = gets its own outline on top of earlier parts.
-function drawParts(c, parts, x, y, face) {
-  x = Math.round(x); y = Math.round(y);
-  const fx = p => face > 0 ? p[0] : -(p[0] + p[2]);
+// k = size (1 = full size; 0.7 draws a smaller figure). Edges are scaled, not sizes, so neighbouring parts never leave gaps.
+function drawParts(c, parts, x, y, face, k) {
+  x = Math.round(x); y = Math.round(y); k = k || 1;
+  const geo = p => {
+    if (k === 1) return [p[0], p[1], p[2], p[3]];
+    const x0 = Math.round(p[0] * k), x1 = Math.round((p[0] + p[2]) * k), y0 = Math.round(p[1] * k), y1 = Math.round((p[1] + p[3]) * k);
+    return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
+  };
+  const G = parts.map(geo);
+  const fx = g => face > 0 ? g[0] : -(g[0] + g[2]);
   c.fillStyle = INK;
-  for (const p of parts) if (!p[5]) c.fillRect(x + fx(p) - 1, y + p[1] - 1, p[2] + 2, p[3] + 2);
-  for (const p of parts) {
-    if (p[5] === 2) { c.fillStyle = INK; c.fillRect(x + fx(p) - 1, y + p[1] - 1, p[2] + 2, p[3] + 2); }
-    c.fillStyle = p[4]; c.fillRect(x + fx(p), y + p[1], p[2], p[3]);
-  }
+  parts.forEach((p, i) => { const g = G[i]; if (!p[5]) c.fillRect(x + fx(g) - 1, y + g[1] - 1, g[2] + 2, g[3] + 2); });
+  parts.forEach((p, i) => {
+    const g = G[i];
+    if (p[5] === 2) { c.fillStyle = INK; c.fillRect(x + fx(g) - 1, y + g[1] - 1, g[2] + 2, g[3] + 2); }
+    c.fillStyle = p[4]; c.fillRect(x + fx(g), y + g[1], g[2], g[3]);
+  });
 }
 
 // ---- Character looks. f = walk frame (0-3, 0 = standing), bl = blinking, t = time (ms) ----
@@ -84,6 +92,23 @@ const LOOKS = {
     P.push([-1 - s, -11 + b, 2, 5, tun, 2], [-1 - s, -6 + b, 2, 1, skin, 1]);               // front arm
     return P;
   },
+  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
+  merchant(f, bl) {
+    const b = f & 1, P = [];
+    const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', tun = '#efe0b8', tunD = '#d6c294';
+    P.push([-3, -5, 2, 3, skinD], [-3, -2, 3, 2, '#4a2c1c'], [0, -5, 2, 3, skin], [0, -2, 3, 2, '#6a4026']);   // legs and shoes
+    P.push([-5, -14 + b, 9, 9, tun], [-5, -14 + b, 2, 9, tunD, 1]);                          // pull tunic
+    P.push([-5, -6 + b, 9, 1, '#1F5A45', 1], [-3, -6 + b, 1, 1, '#efe4c8', 1], [0, -6 + b, 1, 1, '#efe4c8', 1], [3, -6 + b, 1, 1, '#efe4c8', 1]);  // emerald hem
+    P.push([-3, -11 + b, 6, 6, '#9a6a40', 1], [-3, -11 + b, 6, 1, '#7a4f30', 1]);            // apron
+    P.push([-1, -14 + b, 3, 1, skin, 1], [1, -13 + b, 1, 1, '#7fe0d0', 1]);                 // neckline with a gem
+    P.push([-4, -21 + b, 8, 7, skin]);                                                      // head
+    P.push([-5, -22 + b, 9, 3, hair], [-5, -20 + b, 3, 5, hair], [-5, -16 + b, 2, 3, hair, 1]);  // hair, in a braid down the back
+    P.push([-1, -24 + b, 3, 3, '#f2d27a', 2], [0, -23 + b, 1, 1, '#c2553f', 1]);            // flower in the hair
+    P.push(bl ? [2, -17 + b, 2, 1, skinD, 1] : [2, -18 + b, 2, 2, INK, 1]);                  // eye
+    P.push([4, -16 + b, 1, 1, skin], [2, -14 + b, 2, 1, '#a8463a', 1]);                      // nose, mouth
+    P.push([-1, -11 + b, 2, 5, tun, 2], [-1, -6 + b, 2, 1, skin, 1]);                        // arm
+    return P;
+  },
   // a caravaner (background extra)
   caravaner(f, bl) {
     const P = [];
@@ -97,7 +122,8 @@ const LOOKS = {
   }
 };
 const HITBOX = { johr: [-9, -25, 18, 26], ashala: [-10, -26, 19, 27] };
-function drawChar(c, id, x, y, o) { o = o || {}; drawParts(c, LOOKS[id](o.frame || 0, o.blink, o.t), x, y, o.face || 1); }
+// o.k = size (the hall draws people smaller than the desert does)
+function drawChar(c, id, x, y, o) { o = o || {}; drawParts(c, LOOKS[id](o.frame || 0, o.blink, o.t), x, y, o.face || 1, o.k); }
 
 // A small portrait canvas for the UI cards
 function portrait(id, scale) {
@@ -114,7 +140,10 @@ const ICON_PARTS = {
   reefs: [[2, 0, 3, 7, '#e8806a'], [1, 1, 5, 5, '#e8806a'], [0, 2, 7, 3, '#e8806a'],
     [2, 1, 2, 1, '#f7b3a0', 1], [1, 2, 1, 2, '#f7b3a0', 1],
     [3, 3, 1, 1, '#a8463a', 1], [2, 2, 1, 1, '#c45a48', 1], [4, 4, 1, 1, '#c45a48', 1], [5, 3, 1, 1, '#a8463a', 1], [3, 5, 1, 1, '#a8463a', 1]],
-  rest: [[0, 4, 7, 3, '#6a4f8e'], [0, 2, 2, 2, '#efe3c6'], [3, 0, 3, 1, '#b9ae98', 1], [5, 1, 1, 1, '#b9ae98', 1], [3, 2, 3, 1, '#b9ae98', 1]]
+  rest: [[0, 4, 7, 3, '#6a4f8e'], [0, 2, 2, 2, '#efe3c6'], [3, 0, 3, 1, '#b9ae98', 1], [5, 1, 1, 1, '#b9ae98', 1], [3, 2, 3, 1, '#b9ae98', 1]],
+  // items (keyed by the item's name): a torn scrap of map, and a violet crystal
+  'Map Fragment': [[0, 0, 7, 6, '#e6d6ae'], [3, 0, 1, 6, '#c9b78a', 1], [1, 2, 2, 1, '#6aa8d2', 1], [4, 3, 2, 1, '#8aa462', 1], [5, 1, 1, 1, '#c2553f', 1], [1, 4, 1, 1, '#8aa462', 1]],
+  'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]]
 };
 const ICONS = {};
 function buildIcons() {
@@ -126,7 +155,10 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // THE WAYFARERS' HALL (Tiny Tower-style cutaway)
 // =====================================================================
 // feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
-const HALL = { horizon: 150, x0: 84, x1: 236, floors: [{ feet: 166, min: 112, max: 196 }, { feet: 106, min: 98, max: 168 }], beds: { johr: 178, ashala: 204 } };
+// k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
+// screen = the little screen (a window onto the expedition). slots = where the 5 stored items sit on the shelf.
+const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.7, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
+  screen: { x: 136, y: 61, w: 56, h: 32 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -204,8 +236,11 @@ function paintHallBG() {
   for (let x = x0 + 8; x < x1 - 4; x += 8) R(c, x, 58, 1, 48, '#664760');
   R(c, x0 + 4, 55, w - 8, 3, '#3b2a2a');
   // Window with the afternoon sky
-  R(c, 140, 64, 26, 22, '#efe4c8'); R(c, 142, 66, 22, 18, '#86a8d6'); R(c, 142, 72, 22, 5, '#d4cdb8'); R(c, 142, 77, 22, 7, '#f0c878');
-  R(c, 152, 66, 2, 18, '#efe4c8'); R(c, 142, 74, 22, 1, '#efe4c8'); R(c, 140, 86, 26, 2, '#cbbd9c');
+  // This window is also the little screen that shows the expedition while the team is out (drawn over the glass in game.js)
+  const sc = HALL.screen;
+  R(c, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, '#efe4c8'); R(c, sc.x - 3, sc.y + sc.h + 1, sc.w + 6, 2, '#cbbd9c');
+  R(c, sc.x, sc.y, sc.w, 14, '#86a8d6'); R(c, sc.x, sc.y + 14, sc.w, 6, '#d4cdb8'); R(c, sc.x, sc.y + 20, sc.w, 12, '#f0c878');
+  R(c, sc.x + 27, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 15, sc.w, 1, '#efe4c8');
   // Shelf with books, and the herb and alchemy bench
   R(c, 92, 70, 38, 2, '#7a4f30');
   const books = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#efe3c6', '#c2553f', '#1F5A45'];
@@ -238,8 +273,9 @@ function paintHallBG() {
   paintWallMap(c, 130, 114);
   // Map table (smaller)
   drawParts(c, [[138, 152, 44, 3, '#8a5a34'], [140, 155, 3, 11, '#6a4226'], [177, 155, 3, 11, '#6a4226'], [146, 149, 8, 3, '#e6d6ae'], [163, 148, 3, 4, '#b98aff'], [172, 147, 2, 5, '#efe3c6']], 0, 0, 1);
-  // Crates (smaller)
-  drawParts(c, [[198, 157, 11, 9, '#9a6a40'], [200, 159, 7, 1, '#7a4f30', 1], [200, 163, 7, 1, '#7a4f30', 1], [200, 149, 8, 8, '#a8784a'], [202, 152, 4, 1, '#7a4f30', 1]], 0, 0, 1);
+  // Storage: a shelf with five spots (items drawn on it in drawHallLive), and a crate underneath
+  drawParts(c, [[196, 128, 2, 38, '#5a3a22'], [226, 128, 2, 38, '#5a3a22'], [196, 142, 32, 2, '#8a5a34'], [196, 156, 32, 2, '#8a5a34'], [196, 128, 32, 2, '#7a4f30'],
+    [199, 159, 12, 7, '#9a6a40'], [201, 161, 8, 1, '#7a4f30', 1], [214, 160, 9, 6, '#a8784a'], [216, 162, 5, 1, '#7a4f30', 1]], 0, 0, 1);
   // Ground floor bottom and foundation
   R(c, x0 + 4, 166, w - 8, 4, '#7a4f30'); R(c, x0 + 4, 166, w - 8, 1, '#9a6a40');
   HALL_BG = cv;
@@ -259,6 +295,8 @@ function drawHallLive(c, t) {
   }
   // bubbles from the teal flask
   for (let k = 0; k < 3; k++) { const ph = ((t / 900) + k / 3) % 1; R(c, 108 + Math.round(Math.sin(ph * 9 + k) * 1), 83 - ph * 10, 1, 1, '#c8fff4'); }
+  // stored items sit on the storage shelf
+  (S.store || []).forEach((name, i) => { const s = HALL.slots[i]; if (s && ICON_PARTS[name]) drawParts(c, ICON_PARTS[name], s[0], s[1], 1); });
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
@@ -402,4 +440,64 @@ function drawDust(c, t) {
   c.globalAlpha = 0.5;
   for (let k = 0; k < 24; k++) { const x = Math.floor((hash(k) * W * 2 - t * 0.03 * (1 + hash(k + 1))) % W + W) % W, y = 100 + Math.floor(hash(k + 2) * 75); R(c, x, y, 1, 1, '#e8b890'); }
   c.globalAlpha = 1;
+}
+
+// =====================================================================
+// THE SHOP: a market stall in Seneo, run by a Seneo trader (PLACEHOLDER). Goods will go on the counter later.
+// =====================================================================
+const SHOP = { feet: 158, x: 160, k: 1.6, counter: { x: 100, y: 142, w: 120 }, slots: [[112, 135], [128, 135], [144, 135], [176, 135], [192, 135], [208, 135]] };
+let SHOP_BG = null;
+function paintShopBG() {
+  const [cv, c] = makeCanvas(W, H);
+  paintSky(c, 100);
+  paintSun(c, 270, 80, 13);
+  // low sunlit houses behind the stall
+  R(c, 0, 100, W, 22, '#d9c29a');
+  for (let i = 0; i < 12; i++) { const bx = i * 28 - 6, bh = 30 + Math.floor(hash(i + 11) * 26); R(c, bx, 122 - bh, 28, bh, i % 2 ? '#d9bd98' : '#cfae88'); R(c, bx + 20, 122 - bh, 8, bh, '#b8987a'); R(c, bx + 4, 122 - bh, 20, 2, '#1F5A45'); if (hash(i + 31) > 0.4) R(c, bx + 8, 122 - bh + 8, 4, 6, '#6a4a3a'); }
+  // plaza paving
+  R(c, 0, 122, W, 58, '#c9b791'); R(c, 0, 122, W, 1, '#e0d0a8');
+  for (let y = 130; y < H; y += 9) R(c, 0, y, W, 1, '#ab9a78');
+  for (let y = 130, r = 0; y < H; y += 9, r++) for (let x = (r % 2) * 10; x < W; x += 20) R(c, x, y, 1, 9, '#ab9a78');
+  // crate and barrel beside the stall
+  drawParts(c, [[56, 150, 22, 18, '#9a6a40'], [58, 154, 18, 1, '#7a4f30', 1], [58, 160, 18, 1, '#7a4f30', 1], [60, 142, 14, 8, '#a8784a'], [62, 146, 10, 1, '#7a4f30', 1]], 0, 0, 1);
+  drawParts(c, [[246, 140, 16, 28, '#7a4f30'], [246, 146, 16, 2, '#4a2c1c', 1], [246, 158, 16, 2, '#4a2c1c', 1], [247, 141, 3, 26, '#9a6a40', 1]], 0, 0, 1);
+  // the stall: back cloth, posts, shelf with jars
+  R(c, 94, 72, 132, 72, '#7a5a46'); R(c, 94, 72, 132, 2, '#5a3a22');
+  for (let x = 100; x < 222; x += 12) R(c, x, 74, 1, 68, '#6a4a38');
+  drawParts(c, [[94, 70, 4, 96, '#8a5a34'], [222, 70, 4, 96, '#8a5a34'], [96, 70, 1, 96, '#a8744a', 1]], 0, 0, 1);
+  R(c, 102, 100, 116, 3, '#8a5a34'); R(c, 102, 100, 116, 1, '#a8744a');
+  const jars = ['#b98aff', '#6fd8c4', '#e8a33d', '#c2553f', '#efe3c6', '#6fd8c4', '#b98aff', '#e8a33d', '#c2553f', '#6fd8c4'];
+  jars.forEach((col, i) => drawParts(c, [[106 + i * 11, 92, 6, 8, col], [107 + i * 11, 90, 4, 2, '#d8ccae'], [107 + i * 11, 93, 1, 4, '#ffffff55', 1]], 0, 0, 1));
+  // hanging dried herbs
+  for (const hx of [112, 152, 196]) { R(c, hx, 80, 1, 4, '#6a4226'); R(c, hx - 1, 84, 3, 6, '#7a8a4a'); R(c, hx, 84, 1, 5, '#a0b060'); }
+  // striped awning (emerald and cream, the colours of Syana), with a scalloped edge
+  for (let x = 86, i = 0; x < 234; x += 8, i++) {
+    const col = i % 2 ? '#efe4c8' : '#1F5A45';
+    R(c, x, 46, 8, 20, col); R(c, x, 46, 8, 1, i % 2 ? '#fff6df' : '#2d7a5c');
+    R(c, x + 1, 66, 6, 3, col); R(c, x + 2, 69, 4, 2, col);
+  }
+  R(c, 86, 44, 148, 3, '#5a3a22');
+  // little sign hanging from the awning: a coral reef
+  R(c, 152, 71, 1, 4, '#3b2a2a'); R(c, 167, 71, 1, 4, '#3b2a2a');
+  drawParts(c, [[148, 75, 24, 12, '#8a5a34'], [150, 77, 20, 8, '#e6d6ae', 1]], 0, 0, 1);
+  drawParts(c, ICON_PARTS.reefs, 156, 78, 1); drawParts(c, ICON_PARTS.reefs, 162, 78, 1);
+  // the counter (the shopkeeper is drawn between the back wall and this)
+  SHOP_BG = cv;
+}
+function paintShopCounter(c) {
+  const k = SHOP.counter;
+  R(c, k.x - 4, k.y, k.w + 8, 4, '#a8744a'); R(c, k.x - 4, k.y, k.w + 8, 1, '#c8946a'); R(c, k.x - 4, k.y + 4, k.w + 8, 1, '#5a3a22');
+  R(c, k.x, k.y + 5, k.w, 29, '#1F5A45'); R(c, k.x, k.y + 5, k.w, 3, '#efe4c8');
+  for (let x = k.x + 6; x < k.x + k.w - 4; x += 12) { R(c, x, k.y + 11, 6, 1, '#efe4c8'); R(c, x + 2, k.y + 12, 2, 1, '#efe4c8'); }
+  R(c, k.x, k.y + 30, k.w, 4, '#17493a');
+  // six empty places on the counter where goods will go
+  for (const s of SHOP.slots) { R(c, s[0] - 1, k.y - 1, 11, 1, '#8a5a34'); }
+}
+function drawShop(c, t) {
+  c.drawImage(SHOP_BG, 0, 0);
+  const face = ((t / 7000) | 0) % 2 ? 1 : -1;
+  drawParts(c, LOOKS.merchant(Math.floor(t / 1200) % 2, (t % 3400) < 140), SHOP.x, SHOP.feet, face, SHOP.k);
+  paintShopCounter(c);
+  // lantern light on the cloth, and the occasional drift of dust
+  c.globalAlpha = 0.08; c.fillStyle = '#f7c35e'; for (let r = 40; r > 8; r -= 8) c.fillRect(160 - r, 88 - r / 2, r * 2, r); c.globalAlpha = 1;
 }

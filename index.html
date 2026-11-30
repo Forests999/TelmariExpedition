@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Telmari Expedition v0.5</title>
+<title>Telmari Expedition v0.6</title>
 <meta name="theme-color" content="#1E1530">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,600;1,400&family=Tiny5&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
@@ -21,16 +21,19 @@
 <main>
   <section id="stage">
     <div id="view">
-      <canvas id="cv" width="320" height="180"></canvas>
-      <div id="overlay"></div>
+      <nav id="tabs"><button class="tab on" data-tab="hall">Home Base</button><button class="tab" data-tab="shop">Shop</button></nav>
+      <div id="scene">
+        <canvas id="cv" width="320" height="180"></canvas>
+        <div id="overlay"></div>
+      </div>
     </div>
   </section>
   <section id="panel"></section>
 </main>
 <div id="modal" hidden></div>
 <div id="toast"></div>
-<script src="data.js?v=5"></script>
-<script src="art.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="data.js?v=6"></script>
+<script src="art.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>
