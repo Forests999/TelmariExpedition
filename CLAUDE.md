@@ -50,6 +50,6 @@ Kept small on purpose so the owner can give feedback:
 - Seneo facts live in the memory note `seneo-canon` (from the owner's Seneo.pdf). Known mismatch: the hall art puts the Lumino Palace dome on the shore, but it is on a small island east of the city.
 
 ## Planning spreadsheet
-- `Telmari-Planner.xlsx` (git-ignored) holds events, options, odds bonuses, tags, characters, lengths, difficulties, conditions and items, one table per tab, for the owner to edit in Google Sheets (upload to Drive, open with Sheets).
+- The planner lives in Google Drive as a folder of Sheets (ids in the memory note `planner-sheets`). A git-ignored `Telmari-Planner.xlsx` is an offline copy; it holds events, options, odds bonuses, tags, characters, lengths, difficulties, conditions and items, one table per tab, for the owner to edit in Google Sheets (upload to Drive, open with Sheets).
 - To refresh it: dump the game data to `tools/_src/sheet-data.json` (from the page's globals in the browser), then run `tools/make-sheet.ps1`.
 - To read the owner's edits: they download the sheet as .xlsx into the project folder; run `tools/read-sheet.ps1` (writes `tools/_src/sheet-read.json`), compare it to the game data, and apply differences to `data.js`. Match rows by the id columns. Tell the owner what changed.

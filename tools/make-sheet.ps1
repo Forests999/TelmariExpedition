@@ -91,12 +91,13 @@ function AddEntry($zip, $name, $text) {
 $ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'
 $wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'
 $rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+$sheetParts = @()
 for ($i = 0; $i -lt $sheets.Count; $i++) {
   $k = $i + 1
   $ct += "<Override PartName=""/xl/worksheets/sheet$k.xml"" ContentType=""application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml""/>"
   $wb += "<sheet name=""$(X $sheets[$i].n)"" sheetId=""$k"" r:id=""rId$k""/>"
   $rels += "<Relationship Id=""rId$k"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet"" Target=""worksheets/sheet$k.xml""/>"
-  AddEntry $zip "xl/worksheets/sheet$k.xml" (SheetXml $sheets[$i])
+  $sheetParts += ,@("xl/worksheets/sheet$k.xml", (SheetXml $sheets[$i]))
 }
 $sk = $sheets.Count + 1
 $rels += "<Relationship Id=""rId$sk"" Type=""http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles"" Target=""styles.xml""/></Relationships>"
@@ -105,5 +106,6 @@ AddEntry $zip '_rels/.rels' '<?xml version="1.0" encoding="UTF-8" standalone="ye
 AddEntry $zip 'xl/workbook.xml' ($wb + '</sheets></workbook>')
 AddEntry $zip 'xl/_rels/workbook.xml.rels' $rels
 AddEntry $zip 'xl/styles.xml' $styles
+foreach ($p in $sheetParts) { AddEntry $zip $p[0] $p[1] }
 $zip.Dispose()
 Write-Output "Wrote $out"
