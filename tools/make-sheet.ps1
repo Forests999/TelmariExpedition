@@ -1,4 +1,4 @@
-# Builds the planning spreadsheet (Telmari-Planner.xlsx) from tools/_src/sheet-data.json.
+﻿# Builds the planning spreadsheet (Telmari-Planner.xlsx) from tools/_src/sheet-data.json.
 # Upload the .xlsx to Google Drive and open it with Google Sheets. Ask Claude to refresh it when the game changes.
 param([string]$Data = "$PSScriptRoot\_src\sheet-data.json", [string]$Out = "$PSScriptRoot\..\Telmari-Planner.xlsx")
 Add-Type -AssemblyName System.IO.Compression
@@ -17,28 +17,31 @@ $readme = @(
   @(''),
   @('Rules for editing'),
   @('1. Do not change the id columns (event_id, id, Level). They are how Claude matches a row to the game. To add a new event, add new rows with a new id.'),
-  @('2. Events tab: title, where it can happen, art scene and intro text. "Where" is General (any difficulty) or "Difficulty 1 - Haven River".'),
-  @('3. Options tab: every event has 3 options. 1 = Safe (default, no reward). 2 = Risky (success chance, rewards, and what happens on failure). 3 = Special (needs the tags in "Requires"; separate several with " + "; each must be a different character).'),
-  @('4. Odds bonuses tab: tags on the team that add to a risky option''s chance. Put 30 for +30%.'),
+  @('2. Events tab: title, where it can happen, rarity (Common / Uncommon / Rare, see the Rarity tab), art scene and intro text. "Where" is General (any difficulty) or "Difficulty 1 - Haven River".'),
+  @('3. Options tab: every event has 3 options. 1 = Safe (default, no reward). 2 = Risky (a Risk tier of Hard / Difficult / Extreme, rewards, and what happens on failure). 3 = Special (needs the tags in "Requires"; separate several with " + "; each must be a different character).'),
+  @('4. Odds bonuses tab: tags on the team that add to a risky option''s chance on top of its tier. Put 30 for +30%. (Items and stats can give bonuses too; ask Claude to add those.) The Risk tiers tab sets the base chance for each tier.'),
   @('5. Result text can use {a} = random team member, {b} = the other one, {t} = the character who meets the first requirement, {u} = the second.'),
   @('6. Failure condition is tired, poisoned, injured, or blank. Failure reefs is a negative whole number, or blank.'),
-  @('7. Tags, Conditions and Items tabs are mostly reference. Tags are created by giving a character a Race / Origin Location / Occupation, in the Characters tab.'),
-  @('8. Lengths: trip time, number of events, conversations, and base reefs for a trip when nobody chooses. Difficulties: name, reef multiplier, which events only appear there.'),
+  @('7. Tags, Conditions, Items and Rules tabs are mostly reference. Tags are created by giving a character a Race / Origin Location / Occupation, in the Characters tab.'),
+  @('8. Lengths: trip time, conversations, and base reefs for a trip when nobody chooses. Every trip has 2 to 4 events at the end (see the Rules tab). Difficulties: name, reef multiplier, which events only appear there.'),
   @(''),
   @('Anything you add that the game does not understand yet (new conditions, items, tags with special rules) is noted by Claude when it reads the sheet, so write your idea in a cell and say so.')
 )
 $sheets = @(
   @{ n = 'Read me'; rows = $readme; w = @(120); plain = $true },
-  @{ n = 'Events'; rows = $j.events; w = @(18, 26, 26, 12, 80) },
-  @{ n = 'Options'; rows = $j.options; w = @(18, 8, 10, 34, 24, 12, 12, 14, 70, 12, 14, 60); dv = @(@{ col = 'C'; list = 'Safe,Risky,Special' }, @{ col = 'K'; list = 'tired,poisoned,injured' }) },
+  @{ n = 'Events'; rows = $j.events; w = @(18, 26, 26, 12, 12, 80) },
+  @{ n = 'Options'; rows = $j.options; w = @(18, 8, 10, 34, 24, 12, 12, 14, 70, 12, 14, 60); dv = @(@{ col = 'C'; list = 'Safe,Risky,Special' }, @{ col = 'F'; list = 'Hard,Difficult,Extreme' }, @{ col = 'K'; list = 'tired,poisoned,injured' }) },
   @{ n = 'Odds bonuses'; rows = $j.mods; w = @(18, 20, 14, 50) },
   @{ n = 'Tags'; rows = $j.tags; w = @(18, 20, 22, 70) },
-  @{ n = 'Characters'; rows = $j.chars; w = @(10, 18, 12, 16, 18, 16, 90) },
-  @{ n = 'Lengths'; rows = $j.lengths; w = @(8, 14, 10, 10, 14, 12) },
+  @{ n = 'Characters'; rows = $j.chars; w = @(10, 14, 16, 16, 16, 9, 12, 9, 9, 90) },
+  @{ n = 'Lengths'; rows = $j.lengths; w = @(8, 14, 10, 14, 12) },
   @{ n = 'Difficulties'; rows = $j.diffs; w = @(8, 18, 14, 36, 80) },
   @{ n = 'Locations'; rows = $j.loc; w = @(16, 26, 24, 50, 90) },
   @{ n = 'Conditions'; rows = $j.conds; w = @(14, 80, 16, 60) },
-  @{ n = 'Items'; rows = $j.items; w = @(18, 50, 60) }
+  @{ n = 'Items'; rows = $j.items; w = @(18, 50, 70, 60) },
+  @{ n = 'Risk tiers'; rows = $j.tiers; w = @(14, 18) },
+  @{ n = 'Rarity'; rows = $j.rar; w = @(14, 30) },
+  @{ n = 'Rules'; rows = $j.rules; w = @(36, 12, 80) }
 )
 
 function SheetXml($sh) {
@@ -109,3 +112,4 @@ AddEntry $zip 'xl/styles.xml' $styles
 foreach ($p in $sheetParts) { AddEntry $zip $p[0] $p[1] }
 $zip.Dispose()
 Write-Output "Wrote $out"
+
