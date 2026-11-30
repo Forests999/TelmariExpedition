@@ -449,7 +449,8 @@ function hallHTML() {
       ? `<div class="card exp done"><p><b>${names(e.team)}</b> ${e.team.length > 1 ? 'are' : 'is'} back from the ${LOCATIONS[e.loc].name}!</p><p class="hint">${e.end.length} event${e.end.length > 1 ? 's' : ''} waited for you on the way.</p><button class="big" id="homeBtn">${started ? 'Carry on with the report' : 'Hear their report'}</button></div>`
       : `<div class="card exp"><p class="kicker">On expedition · Difficulty ${e.diff} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
          <div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div>
-         <p class="hint">Watch them on the little screen in the hall. ${e.end.length} event${e.end.length > 1 ? 's' : ''} will wait for you at the end.</p></div>`;
+         <canvas id="expCv" class="expcv" width="320" height="180"></canvas>
+         <p class="hint">${e.end.length} event${e.end.length > 1 ? 's' : ''} will wait for you at the end.</p></div>`;
   }
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
   return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan a trip to the Veiled Desert. A Survey takes 3 minutes.</p></div>` : ''}
@@ -475,8 +476,12 @@ function cleanBag() {
   plan.bag = nb;
 }
 function bagHTML() {
-  const rows = [['satchel', 'Satchel']].concat(plan.team.map(id => [id, CHARACTERS[id].short + '\'s slot']));
-  return `<div class="bag">${rows.map(([k, label]) => { const i = plan.bag[k], n = i != null ? S.store[i] : null; return `<button class="bagrow" data-bag="${k}"><span class="bl">${esc(label)}</span><span class="bi">${n ? icon(n) + esc(n) : '<em>Empty</em>'}</span></button>`; }).join('')}</div>`;
+  const rows = [['satchel', null]].concat(plan.team.map(id => [id, id]));
+  return `<div class="bag">${rows.map(([k, id]) => {
+    const i = plan.bag[k], n = i != null ? S.store[i] : null;
+    const who = id ? `<span class="pf" data-id="${id}" data-s="3"></span><span class="bn">${esc(CHARACTERS[id].short)}</span>` : `<span class="satico">${icon('satchel')}</span><span class="bn">Satchel</span>`;
+    return `<button class="bagrow" data-bag="${k}"><span class="bw">${who}</span><span class="bbox${n ? ' full' : ''}">${n ? icon(n) + '<span>' + esc(n) + '</span>' : ''}</span></button>`;
+  }).join('')}</div>`;
 }
 function planHTML() {
   const L = LOCATIONS[LOC_ID], diffs = unlockedDiffs(LOC_ID);
@@ -593,7 +598,6 @@ function tick() {
 // THE PICTURE: draws the hall, the shop, or the desert every frame
 // =====================================================================
 const cv = $('cv'), cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
-const [EXP_CV, EXP_CX] = makeCanvas(W, H);   // the expedition is drawn here first (the hall shows it on the little screen)
 const HW = {};
 for (const id of CHAR_ORDER) { const fl = HALL.floors[CHARACTERS[id].floor]; HW[id] = { x: fl.min + 20 + Math.random() * 40, tx: 0, wait: 1000 + Math.random() * 2000, face: 1, walkT: 0, say: null, sayT: 0 }; }
 function updateHall(dt, t) {
@@ -613,17 +617,6 @@ const blinkOf = (id, t) => ((t + (id === 'johr' ? 0 : 1700)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
 function drawHall(t) {
   cx.drawImage(HALL_BG, 0, 0);
-  // the little screen: while a team is out, it shows them walking
-  const sc = HALL.screen;
-  if (S.exp) {
-    drawExpedition(EXP_CX, t);
-    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high';
-    cx.drawImage(EXP_CV, 60, 79, 180, 101, sc.x, sc.y, sc.w, sc.h);
-    cx.imageSmoothingEnabled = false;
-    R(cx, sc.x, sc.y, sc.w, 1, '#0006'); R(cx, sc.x, sc.y, 1, sc.h, '#0004');
-    R(cx, sc.x + sc.w - 7, sc.y + 2, 5, 3, '#000a');
-    if (((t / 600) | 0) % 2 === 0) R(cx, sc.x + sc.w - 6, sc.y + 3, 1, 1, '#ff5a4a');
-  }
   drawHallLive(cx, t);
   bubbles = [];
   for (const id of CHAR_ORDER) {
@@ -639,7 +632,7 @@ function drawShopScene(t) {
   drawShop(cx, t);
   bubbles = [];
   const lines = DIALOGUE.shop, ph = t % 11000;
-  if (ph < 3600) bubbles.push({ x: SHOP.x, y: SHOP.feet - 26 * SHOP.k - 3, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
+  if (ph < 3600) bubbles.push({ x: SHOP.x + 70, y: SHOP.counter - 50, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
 }
 function expFX(e, el) {
   const dif = LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff);
@@ -656,7 +649,7 @@ function expFX(e, el) {
   return fx;
 }
 function teamXs(n) { return n > 2 ? [150, 126, 102] : n > 1 ? [150, 126] : [140]; }
-// draws the walking expedition onto the given canvas context; returns the speech bubbles (only the big picture would use them)
+// draws the walking expedition onto the given canvas context
 function drawExpedition(c, t) {
   const e = S.exp, el = elapsed(e), wt = walkTime(e, el), scroll = wt * DES.speed;
   const fx = expFX(e, el);
@@ -669,6 +662,13 @@ function drawExpedition(c, t) {
   });
   drawDust(c, t);
   drawWeather(c, t, fx.weather, fx.k);
+}
+// draws the walking expedition into the canvas in the panel (under the progress bar), if it is on screen
+function drawExpView(t) {
+  const el = document.getElementById('expCv');
+  if (!el || !S.exp || S.exp.done) return;
+  if (!el._cx) { el._cx = el.getContext('2d'); el._cx.imageSmoothingEnabled = false; }
+  drawExpedition(el._cx, t);
 }
 // A preview of the desert while planning: the chosen team walking
 function drawPlanPreview(t) {
@@ -696,7 +696,7 @@ function frame(t) {
   const dt = Math.min(100, t - lastT); lastT = t;
   if (screen === 'plan') drawPlanPreview(t);
   else if (screen === 'shop') drawShopScene(t);
-  else { updateHall(dt, t); drawHall(t); }
+  else { updateHall(dt, t); drawHall(t); drawExpView(t); }
   drawOverlay();
   requestAnimationFrame(frame);
 }

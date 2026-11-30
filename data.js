@@ -12,14 +12,14 @@ const CHARACTERS = {
     id: 'johr', name: 'Johr', short: 'Johr',
     tags: { race: 'Dilucid Human', origin: 'Seneo', occupation: 'Herbalist' },
     stats: { stamina: 4, intelligence: 5, combat: 2, charisma: 3 },
-    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. Very pale, as Dilucid humans are, and always a little sunburned, because he will not give up the outdoors. Dreams of studying the jungle plants of Umaer.',
+    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer.',
     floor: 1
   },
   ashala: {
     id: 'ashala', name: 'Ashala', short: 'Ashala',
     tags: { race: 'Solian Human', origin: 'Seneo', occupation: 'Cartographer' },
     stats: { stamina: 5, intelligence: 5, combat: 1, charisma: 4 },
-    bio: 'Born in Seneo. She was employed to study and map the unexplored Mistcloaked Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds.',
+    bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds.',
     floor: 0
   }
 };
@@ -27,8 +27,8 @@ const CHAR_ORDER = ['johr', 'ashala'];
 const TAG_KINDS = ['race', 'origin', 'occupation'];
 const TAG_LABELS = { race: 'Race', origin: 'Origin Location', occupation: 'Occupation' };
 // stats run from 1 to 10. They have no use yet (the owner will add uses later).
-const STAT_KEYS = ['stamina', 'intelligence', 'combat', 'charisma'];
-const STAT_LABELS = { stamina: 'Stamina', intelligence: 'Intelligence', combat: 'Combat', charisma: 'Charisma' };
+const STAT_KEYS = ['charisma', 'combat', 'intelligence', 'stamina'];   // alphabetical
+const STAT_LABELS = { charisma: 'Charisma', combat: 'Combat', intelligence: 'Intelligence', stamina: 'Stamina' };
 // which team member (if any) carries a tag value
 function tagHolder(team, value) { return team.find(id => Object.values(CHARACTERS[id].tags).includes(value)) || null; }
 
@@ -174,7 +174,7 @@ const DIALOGUE = {
     [['johr', 'Good news. I am only mildly sunburned.'], ['ashala', 'You are the color of a boiled shrimp.'], ['johr', 'I prefer "ripening".']],
     [['ashala', 'That ridge is not on any map. I want to see what is behind it.'], ['johr', 'Probably more ridge.'], ['ashala', 'Probably. "Probably" is how people miss things.']],
     [['johr', 'I asked that cactus how it was doing.'], ['ashala', 'And?'], ['johr', 'It gave me the cold shoulder. And a spine.']],
-    [['ashala', 'There was a whole valley on the Mistcloaked Isle that nobody has charted.'], ['johr', 'And a dragon.'], ['ashala', 'A dragon is just a very large question mark.'], ['johr', 'A large question mark that breathes fire. I would plant that one far away.']],
+    [['ashala', 'There was a whole valley on the Mistveil Isle that nobody has charted.'], ['johr', 'And a dragon.'], ['ashala', 'A dragon is just a very large question mark.'], ['johr', 'A large question mark that breathes fire. I would plant that one far away.']],
     [['johr', 'Cheer up. We are about to turn over a new leaf.'], ['ashala', 'We are walking in a straight line.'], ['johr', 'Then a new rock. Equally exciting.']],
     [['ashala', 'If I find a gap in the survey, I am filling it. Even if something guards it.'], ['johr', 'Guards it with what?'], ['ashala', 'I will tell you when I find out.'], ['johr', 'That is not as comforting as you think.']],
     [['johr', 'I would tell you a joke about a cactus, but it is a bit prickly.'], ['ashala', 'It is a bit bad.'], ['johr', 'You are making me blush. Well, more.']],

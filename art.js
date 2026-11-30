@@ -136,6 +136,7 @@ function portrait(id, scale) {
 
 // ---- Tiny UI icons (drawn once, used as images) ----
 const ICON_PARTS = {
+  satchel: [[1, 3, 6, 5, '#8a5a34'], [1, 3, 6, 2, '#a8744a'], [3, 5, 2, 2, '#e8c36a'], [2, 1, 1, 2, '#5a3a22'], [5, 1, 1, 2, '#5a3a22'], [2, 1, 4, 1, '#5a3a22']],
   // a reef: a round piece of coral with pale polyp spots
   reefs: [[2, 0, 3, 7, '#e8806a'], [1, 1, 5, 5, '#e8806a'], [0, 2, 7, 3, '#e8806a'],
     [2, 1, 2, 1, '#f7b3a0', 1], [1, 2, 1, 2, '#f7b3a0', 1],
@@ -481,61 +482,76 @@ function drawDust(c, t) {
 }
 
 // =====================================================================
-// THE SHOP: a market stall in Seneo, run by a Seneo trader (PLACEHOLDER). Goods will go on the counter later.
+// THE SHOP: a close-up of a market stall counter in Seneo, run by a Seneo trader (PLACEHOLDER).
+// The view is just the counter and the trader behind it. Goods will go on the counter later.
 // =====================================================================
-const SHOP = { feet: 158, x: 160, k: 1.6, counter: { x: 100, y: 142, w: 120 }, slots: [[112, 135], [128, 135], [144, 135], [176, 135], [192, 135], [208, 135]] };
+// x = where the trader stands, counter = y of the counter top. slots = where goods will sit on the counter (top-left of a 14x14 spot).
+const SHOP = { x: 160, counter: 125, slots: [[26, 108], [66, 108], [106, 108], [200, 108], [240, 108], [280, 108]] };
 let SHOP_BG = null;
 function paintShopBG() {
   const [cv, c] = makeCanvas(W, H);
-  paintSky(c, 100);
-  paintSun(c, 270, 80, 13);
-  // low sunlit houses behind the stall
-  R(c, 0, 100, W, 22, '#d9c29a');
-  for (let i = 0; i < 12; i++) { const bx = i * 28 - 6, bh = 30 + Math.floor(hash(i + 11) * 26); R(c, bx, 122 - bh, 28, bh, i % 2 ? '#d9bd98' : '#cfae88'); R(c, bx + 20, 122 - bh, 8, bh, '#b8987a'); R(c, bx + 4, 122 - bh, 20, 2, '#1F5A45'); if (hash(i + 31) > 0.4) R(c, bx + 8, 122 - bh + 8, 4, 6, '#6a4a3a'); }
-  // plaza paving
-  R(c, 0, 122, W, 58, '#c9b791'); R(c, 0, 122, W, 1, '#e0d0a8');
-  for (let y = 130; y < H; y += 9) R(c, 0, y, W, 1, '#ab9a78');
-  for (let y = 130, r = 0; y < H; y += 9, r++) for (let x = (r % 2) * 10; x < W; x += 20) R(c, x, y, 1, 9, '#ab9a78');
-  // crate and barrel beside the stall
-  drawParts(c, [[56, 150, 22, 18, '#9a6a40'], [58, 154, 18, 1, '#7a4f30', 1], [58, 160, 18, 1, '#7a4f30', 1], [60, 142, 14, 8, '#a8784a'], [62, 146, 10, 1, '#7a4f30', 1]], 0, 0, 1);
-  drawParts(c, [[246, 140, 16, 28, '#7a4f30'], [246, 146, 16, 2, '#4a2c1c', 1], [246, 158, 16, 2, '#4a2c1c', 1], [247, 141, 3, 26, '#9a6a40', 1]], 0, 0, 1);
-  // the stall: back cloth, posts, shelf with jars
-  R(c, 94, 72, 132, 72, '#7a5a46'); R(c, 94, 72, 132, 2, '#5a3a22');
-  for (let x = 100; x < 222; x += 12) R(c, x, 74, 1, 68, '#6a4a38');
-  drawParts(c, [[94, 70, 4, 96, '#8a5a34'], [222, 70, 4, 96, '#8a5a34'], [96, 70, 1, 96, '#a8744a', 1]], 0, 0, 1);
-  R(c, 102, 100, 116, 3, '#8a5a34'); R(c, 102, 100, 116, 1, '#a8744a');
-  const jars = ['#b98aff', '#6fd8c4', '#e8a33d', '#c2553f', '#efe3c6', '#6fd8c4', '#b98aff', '#e8a33d', '#c2553f', '#6fd8c4'];
-  jars.forEach((col, i) => drawParts(c, [[106 + i * 11, 92, 6, 8, col], [107 + i * 11, 90, 4, 2, '#d8ccae'], [107 + i * 11, 93, 1, 4, '#ffffff55', 1]], 0, 0, 1));
-  // hanging dried herbs
-  for (const hx of [112, 152, 196]) { R(c, hx, 80, 1, 4, '#6a4226'); R(c, hx - 1, 84, 3, 6, '#7a8a4a'); R(c, hx, 84, 1, 5, '#a0b060'); }
-  // striped awning (emerald and cream, the colours of Syana), with a scalloped edge
-  for (let x = 86, i = 0; x < 234; x += 8, i++) {
-    const col = i % 2 ? '#efe4c8' : '#1F5A45';
-    R(c, x, 46, 8, 20, col); R(c, x, 46, 8, 1, i % 2 ? '#fff6df' : '#2d7a5c');
-    R(c, x + 1, 66, 6, 3, col); R(c, x + 2, 69, 4, 2, col);
+  const cy = SHOP.counter;
+  // back wall of the stall: cloth hangings and wooden seams
+  R(c, 0, 0, W, cy, '#7a5a46');
+  for (let x = 0; x < W; x += 16) { R(c, x, 40, 1, cy - 40, '#6a4a38'); R(c, x + 8, 40, 1, cy - 40, '#86664f'); }
+  // two shelves of jars across the whole stall
+  for (const sy of [70, 104]) {
+    R(c, 0, sy, W, 4, '#8a5a34'); R(c, 0, sy, W, 1, '#a8744a'); R(c, 0, sy + 4, W, 1, '#4a2c1c');
+    const jars = ['#b98aff', '#6fd8c4', '#e8a33d', '#c2553f', '#efe3c6', '#6fd8c4', '#b98aff', '#e8a33d', '#c2553f'];
+    for (let i = 0, x = 4; x < W; i++, x += 20) {
+      const col = jars[(i + (sy > 80 ? 4 : 0)) % jars.length], h = 14 + ((i * 7 + sy) % 3) * 2;
+      drawParts(c, [[x, sy - h, 11, h, col], [x + 2, sy - h - 3, 7, 3, '#d8ccae'], [x + 2, sy - h + 3, 2, h - 8, '#ffffff55', 1]], 0, 0, 1);
+    }
   }
-  R(c, 86, 44, 148, 3, '#5a3a22');
-  // little sign hanging from the awning: a coral reef
-  R(c, 152, 71, 1, 4, '#3b2a2a'); R(c, 167, 71, 1, 4, '#3b2a2a');
-  drawParts(c, [[148, 75, 24, 12, '#8a5a34'], [150, 77, 20, 8, '#e6d6ae', 1]], 0, 0, 1);
-  drawParts(c, ICON_PARTS.reefs, 156, 78, 1); drawParts(c, ICON_PARTS.reefs, 162, 78, 1);
-  // the counter (the shopkeeper is drawn between the back wall and this)
+  // hanging bundles of dried herbs and a lantern
+  for (const hx of [40, 120, 200, 280]) { R(c, hx, 40, 1, 12, '#6a4226'); R(c, hx - 2, 52, 6, 12, '#7a8a4a'); R(c, hx, 52, 2, 10, '#a0b060'); R(c, hx - 1, 62, 4, 2, '#5a6a32'); }
+  R(c, 80, 40, 1, 10, '#3b2a2a'); drawParts(c, [[76, 50, 9, 10, '#e8a33d'], [78, 52, 5, 6, '#fff3cf', 1], [77, 48, 7, 2, '#5a3a22']], 0, 0, 1);
+  c.globalAlpha = 0.10; c.fillStyle = '#f7c35e'; for (let r = 46; r > 8; r -= 9) c.fillRect(80 - r, 56 - r / 2, r * 2, r); c.globalAlpha = 1;
+  // striped awning across the top (emerald and cream, the colours of Syana), with a scalloped edge
+  for (let x = 0, i = 0; x < W; x += 16, i++) {
+    const col = i % 2 ? '#efe4c8' : '#1F5A45';
+    R(c, x, 0, 16, 32, col); R(c, x + 1, 32, 14, 4, col); R(c, x + 3, 36, 10, 3, col); R(c, x + 5, 39, 6, 2, col);
+    R(c, x, 0, 16, 2, i % 2 ? '#fff6df' : '#2d7a5c');
+  }
+  c.globalAlpha = 0.18; R(c, 0, 24, W, 8, '#000'); c.globalAlpha = 1;
   SHOP_BG = cv;
 }
+// The trader seen from the front (PLACEHOLDER look): cream pull tunic, leather apron, grey-streaked hair in a braid, a golden flower.
+// Drawn with y = 0 at the counter top, so the figure rises above it.
+function merchantFront(b, blink) {
+  const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', hairL = '#b8b8c0', tun = '#efe0b8', tunD = '#d6c294', ap = '#9a6a40';
+  const P = [];
+  P.push([-17, -24 + b, 5, 24 - b, tun], [12, -24 + b, 5, 24 - b, tun]);                   // arms resting on the counter
+  P.push([-17, -3, 5, 3, skin, 1], [12, -3, 5, 3, skin, 1]);                                // hands
+  P.push([-13, -26 + b, 26, 26 - b, tun], [-13, -26 + b, 4, 26 - b, tunD, 1], [9, -26 + b, 4, 26 - b, tunD, 1]);   // pull tunic
+  P.push([-7, -20 + b, 14, 20 - b, ap, 1], [-7, -20 + b, 14, 1, '#7a4f30', 1], [-6, -26 + b, 2, 6, ap, 1], [4, -26 + b, 2, 6, ap, 1], [-4, -10, 8, 6, '#8a5a34', 1]);   // apron
+  P.push([-4, -27 + b, 8, 3, skin, 1], [-5, -28 + b, 10, 1, '#1F5A45', 1], [0, -25 + b, 2, 2, '#7fe0d0', 1]);   // neckline with a gem
+  P.push([-3, -31 + b, 6, 5, skinD]);                                                       // neck
+  P.push([-8, -45 + b, 16, 15, skin]);                                                      // head
+  P.push([-9, -48 + b, 18, 7, hair], [-9, -44 + b, 3, 12, hair], [6, -44 + b, 3, 12, hair], [-6, -47 + b, 2, 5, hairL, 1], [3, -47 + b, 2, 5, hairL, 1]);   // hair
+  P.push([-13, -38 + b, 4, 16, hair, 2], [-13, -24 + b, 4, 2, '#e8a33d', 1]);                // braid over the shoulder, with a tie
+  P.push([4, -51 + b, 6, 6, '#f2d27a', 2], [6, -49 + b, 2, 2, '#c2553f', 1]);               // flower in the hair
+  P.push([-5, -41 + b, 3, 1, '#5a5a62', 1], [2, -41 + b, 3, 1, '#5a5a62', 1]);              // brows
+  if (blink) P.push([-5, -38 + b, 3, 1, skinD, 1], [2, -38 + b, 3, 1, skinD, 1]);
+  else P.push([-5, -39 + b, 3, 3, '#f4ecd8', 1], [2, -39 + b, 3, 3, '#f4ecd8', 1], [-4, -38 + b, 2, 2, INK, 1], [3, -38 + b, 2, 2, INK, 1]);   // eyes
+  P.push([-1, -36 + b, 2, 3, skinD, 1], [-7, -35 + b, 2, 2, '#d79a78', 1], [5, -35 + b, 2, 2, '#d79a78', 1]);   // nose and cheeks
+  P.push([-3, -32 + b, 6, 1, '#a8463a', 1], [-4, -33 + b, 1, 1, '#a8463a', 1], [3, -33 + b, 1, 1, '#a8463a', 1]);   // a small smile
+  return P;
+}
 function paintShopCounter(c) {
-  const k = SHOP.counter;
-  R(c, k.x - 4, k.y, k.w + 8, 4, '#a8744a'); R(c, k.x - 4, k.y, k.w + 8, 1, '#c8946a'); R(c, k.x - 4, k.y + 4, k.w + 8, 1, '#5a3a22');
-  R(c, k.x, k.y + 5, k.w, 29, '#1F5A45'); R(c, k.x, k.y + 5, k.w, 3, '#efe4c8');
-  for (let x = k.x + 6; x < k.x + k.w - 4; x += 12) { R(c, x, k.y + 11, 6, 1, '#efe4c8'); R(c, x + 2, k.y + 12, 2, 1, '#efe4c8'); }
-  R(c, k.x, k.y + 30, k.w, 4, '#17493a');
+  const cy = SHOP.counter;
+  // counter top (seen a little from above), then the front in emerald cloth with a cream band
+  R(c, 0, cy, W, 10, '#b8844f'); R(c, 0, cy, W, 1, '#d9a56e'); R(c, 0, cy + 9, W, 1, '#5a3a22');
+  for (let x = 6; x < W; x += 23) R(c, x, cy + 3 + (x % 3), 9, 1, '#a8744a');
+  R(c, 0, cy + 10, W, H - cy - 10, '#1F5A45'); R(c, 0, cy + 10, W, 4, '#efe4c8'); R(c, 0, cy + 14, W, 1, '#17493a');
+  for (let x = 8; x < W; x += 24) { R(c, x, cy + 24, 12, 2, '#efe4c8'); R(c, x + 4, cy + 26, 4, 2, '#efe4c8'); R(c, x + 4, cy + 22, 4, 2, '#efe4c8'); }
+  R(c, 0, H - 8, W, 8, '#17493a');
   // six empty places on the counter where goods will go
-  for (const s of SHOP.slots) { R(c, s[0] - 1, k.y - 1, 11, 1, '#8a5a34'); }
+  for (const s of SHOP.slots) { R(c, s[0] - 2, cy + 1, 18, 1, '#8a5a34'); R(c, s[0] - 2, cy + 2, 18, 1, '#c8946a'); }
 }
 function drawShop(c, t) {
   c.drawImage(SHOP_BG, 0, 0);
-  const face = ((t / 7000) | 0) % 2 ? 1 : -1;
-  drawParts(c, LOOKS.merchant(Math.floor(t / 1200) % 2, (t % 3400) < 140), SHOP.x, SHOP.feet, face, SHOP.k);
+  const b = Math.floor(t / 1400) % 2;   // a little breathing
+  drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 1.7);
   paintShopCounter(c);
-  // lantern light on the cloth, and the occasional drift of dust
-  c.globalAlpha = 0.08; c.fillStyle = '#f7c35e'; for (let r = 40; r > 8; r -= 8) c.fillRect(160 - r, 88 - r / 2, r * 2, r); c.globalAlpha = 1;
 }
