@@ -166,3 +166,7 @@ details summary { font-family: var(--pixel); color: var(--amber); cursor: pointe
 .diffs { display: flex; gap: 8px; flex-wrap: wrap; }
 .diff { font-family: var(--pixel); font-size: 15px; padding: 7px 14px; background: var(--surface); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); }
 .diff.on { box-shadow: inset 0 0 0 2px var(--amber); background: #3a2a4c; color: var(--amber); }
+.cond { font-style: normal; font-family: var(--pixel); font-size: 12px; padding: 1px 7px; border: 2px solid var(--ink); background: var(--deep); }
+.cond.c-poisoned { color: #a8e07a; }
+.cond.c-injured { color: #f0a090; }
+.hint.bad { color: #f0a090; }

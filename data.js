@@ -48,7 +48,7 @@ const LOCATIONS = {
       { id: 'mid',   name: 'Campaign',  min: 10, events: 3, talks: 5, reefs: 5 },
       { id: 'long',  name: 'Chronicle', min: 60, events: 0, talks: 9, reefs: 20 }
     ],
-    events: ['glitter_line', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan']
+    events: ['strange_mineral', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan']
   }
 };
 
@@ -58,19 +58,20 @@ const LOCATIONS = {
 //   2. RISKY: `risk` = { chance, mods, ok, bad }. `chance` is the base chance of success (0 to 1). `mods` = [{ tag, add, note }]:
 //      if anyone on the team has that tag value, `add` is added to the chance (items can be added the same way later).
 //   3. SPECIAL: needs a tag value (`need`) on the team (items can be added later). Shown grayed out when nobody has it.
-// A result can give: reefs (a whole number, can be negative) and injure (the {a} character rests after the trip).
+// A result can give: reefs (a whole number, can be negative), item (an item name, +1), and cond ('tired', 'poisoned' or 'injured', given to the {a} character).
+// `need` can be one tag value or a list of them (all required, each held by a different character).
 const EVENTS = {
   // ---------- general events (any difficulty) ----------
-  glitter_line: {
-    title: 'A Line of Glitter', scene: 'glitter',
-    text: 'The rust-red ground ahead is cut by a perfectly straight, glittering line, where the stone has fused into glass. It runs off toward the horizon like a ruler stroke.',
+  strange_mineral: {
+    title: 'A Strange Mineral', scene: 'glitter',
+    text: 'A seam of strange mineral shows where the wind has stripped the ground bare. It glitters violet and white in the low sun, and it does not look like any stone the team knows.',
     choices: [
-      { label: 'Walk past it', def: true, out: { text: 'The team steps over the line and walks on.' } },
-      { label: 'Pry loose a piece of the glass',
-        risk: { chance: 0.5, mods: [{ tag: 'Alchemist', add: 0.25, note: 'knows how fused glass cracks' }],
-          ok:  { text: 'It comes away in one heavy, glittering piece. Somebody will pay well for it.', reefs: 2 },
-          bad: { text: 'The glass shatters, and a splinter finds {a}\'s hand. It will need rest.', injure: true } } },
-      { label: 'Chart the vein\'s course', need: 'Cartographer', out: { text: '{t} paces the line out and sketches it onto a clean page. A straight vein like that is worth money to anyone who can find it again.', reefs: 2 } }
+      { label: 'Leave it and walk on', def: true, out: { text: 'The team steps around the seam and walks on.' } },
+      { label: 'Chip a piece loose',
+        risk: { chance: 0.6, mods: [{ tag: 'Miner', add: 0.3, note: 'knows where to strike' }],
+          ok:  { text: 'It comes away in one heavy, glittering piece. Somebody will pay well for it.', reefs: 3 },
+          bad: { text: 'The seam shatters, and {a} spends too long over it in the heat and comes away worn out.', cond: 'tired' } } },
+      { label: 'Harvest it properly', need: ['Miner', 'Alchemist'], out: { text: '{t} reads the seam and cuts it free, and {u} treats the pieces before they can spoil. It is a Rare Mineral, whole and unbroken.', item: 'Rare Mineral' } }
     ]
   },
   cactus_stand: {
@@ -81,7 +82,7 @@ const EVENTS = {
       { label: 'Cut one open for water',
         risk: { chance: 0.45, mods: [{ tag: 'Herbalist', add: 0.35, note: 'knows which ones are safe' }],
           ok:  { text: 'Cool, clean water. The flasks are full again, and the team makes better time.', reefs: 2 },
-          bad: { text: 'Bitter sap. {a} spends the rest of the afternoon sick, and will need rest.', injure: true } } },
+          bad: { text: 'Bitter sap. {a} spends the rest of the afternoon sick, and the poison clouds their judgment.', cond: 'poisoned' } } },
       { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along. The team makes up the time and then some.', reefs: 2 } }
     ]
   },
@@ -105,7 +106,7 @@ const EVENTS = {
       { label: 'Push through blind',
         risk: { chance: 0.5, mods: [{ tag: 'Cartographer', add: 0.2, note: 'fixed the ridges on the map before the dust came' }],
           ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', reefs: 2 },
-          bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, but walking.', injure: true } } },
+          bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, and walking with a limp.', cond: 'injured' } } },
       { label: 'Lead the way by sight', need: 'Dilucid Human', out: { text: '{t}\'s wide pupils pick shapes out of the dim, and the team follows a steady line through the dust. They come out far ahead.', reefs: 2 } }
     ]
   },
@@ -131,8 +132,8 @@ const EVENTS = {
       { label: 'Wade across at the shallows',
         risk: { chance: 0.45, mods: [{ tag: 'Anphian', add: 0.4, note: 'swims and breathes easily in water' }, { tag: 'Cartographer', add: 0.15, note: 'knows where the old fords are marked' }],
           ok:  { text: 'The water stays below the knees the whole way. The far bank path is shorter, and the team saves hours.', reefs: 2 },
-          bad: { text: 'A hidden drop-off, and {a} goes under. They are fished out, soaked and shaken, and will need rest.', injure: true } } },
-      { label: 'Pole the boat across', need: 'Fisher', out: { text: '{t} has spent a life in boats like this one. The crossing is smooth, and quick.', reefs: 2 } }
+          bad: { text: 'A hidden drop-off, and {a} goes under. They are fished out, soaked and shivering, and worn out for the day.', cond: 'tired' } } },
+      { label: 'Pole the boat across', need: 'Seneo', out: { text: '{t} grew up around reed boats like this one. The crossing is smooth, and quick.', reefs: 2 } }
     ]
   },
   clogged_channel: {
@@ -143,7 +144,7 @@ const EVENTS = {
       { label: 'Pull the reeds out by hand',
         risk: { chance: 0.5, mods: [{ tag: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
           ok:  { text: 'The reeds come out in great wet armfuls, and the water runs straight again. The farmer presses a few reefs into everyone\'s hands.', reefs: 2 },
-          bad: { text: '{a} slips into the ditch and wrenches an ankle. It will need rest.', injure: true } } },
+          bad: { text: '{a} slips into the ditch and wrenches an ankle.', cond: 'injured' } } },
       { label: 'Tell her what is choking the ditch', need: 'Herbalist', out: { text: '{t} knows this reed. A single cut at the root clears the channel in minutes, and the farmer sends them off with a purse of thanks.', reefs: 2 } }
     ]
   }
