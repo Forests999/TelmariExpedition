@@ -7,8 +7,9 @@ function hash(n) { n = Math.imul(n | 0, 374761393) + 668265263; n = Math.imul(n 
 function R(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }
 function makeCanvas(w, h) { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.imageSmoothingEnabled = false; return [cv, c]; }
 
-// ---- Sky: twilight bands from deep purple to gold, with a checker dither between bands ----
-const SKY = ['#1E1530', '#251a3b', '#2f2048', '#3d2756', '#512f63', '#6a376a', '#87406c', '#a44d68', '#c0605e', '#d67952', '#e49447', '#eeae4e', '#f5c869'];
+// ---- Sky: the sun is low (about 12 degrees up at the edge of the Veiled Desert), so the sky is mostly blue,
+// with a wide band of warm gold near the horizon. A checker dither blends the bands. ----
+const SKY = ['#3f67ad', '#4b74b8', '#5a82c0', '#6c92c8', '#80a3d0', '#97b5d6', '#aec5d8', '#c6d0d2', '#dcd7c0', '#ecd6a0', '#f3cc85', '#f4be6a', '#f1ad57'];
 function paintSky(c, horizon) {
   const n = SKY.length;
   for (let y = 0; y < horizon; y++) {
@@ -19,22 +20,10 @@ function paintSky(c, horizon) {
     else if (fr > 0.4) { for (let x = (y & 1) * 2; x < W; x += 4) c.fillRect(x, y, 1, 1); }
   }
 }
-// The low sun: a half disc sitting on the horizon with soft rings of light around it
+// The low sun: a full disc a little above the horizon, with soft rings of warm light
 function paintSun(c, cx, cy, r) {
-  const disc = (rr, col, a) => { c.globalAlpha = a; c.fillStyle = col; for (let dy = -rr; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(rr * rr - dy * dy)); c.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); } c.globalAlpha = 1; };
-  disc(r + 18, '#f7c35e', 0.08); disc(r + 10, '#f7c35e', 0.14); disc(r + 5, '#fbd88a', 0.28); disc(r, '#fde3a0', 1); disc(r - 3, '#fff3cf', 1);
-}
-// Stars twinkle in the purple part of the sky
-function drawStars(c, t, maxY, count) {
-  for (let k = 0; k < count; k++) {
-    const x = Math.floor(hash(k) * W), y = Math.floor(hash(k + 99) * hash(k + 7) * maxY);
-    const tw = 0.5 + 0.5 * Math.sin(t * 0.0015 * (1 + hash(k + 3)) + k * 2.1);
-    if (tw < 0.25) continue;
-    c.globalAlpha = 0.35 + tw * 0.65;
-    R(c, x, y, 1, 1, '#f4ecd8');
-    if (k % 11 === 0 && tw > 0.7) { R(c, x - 1, y, 1, 1, '#b9ae98'); R(c, x + 1, y, 1, 1, '#b9ae98'); R(c, x, y - 1, 1, 1, '#b9ae98'); R(c, x, y + 1, 1, 1, '#b9ae98'); }
-  }
-  c.globalAlpha = 1;
+  const disc = (rr, col, a) => { c.globalAlpha = a; c.fillStyle = col; for (let dy = -rr; dy <= rr; dy++) { const hw = Math.floor(Math.sqrt(rr * rr - dy * dy)); c.fillRect(cx - hw, cy + dy, hw * 2 + 1, 1); } c.globalAlpha = 1; };
+  disc(r + 22, '#fff0b8', 0.10); disc(r + 13, '#fff0b8', 0.16); disc(r + 6, '#fff3cf', 0.30); disc(r, '#fff6d8', 1); disc(r - 3, '#ffffff', 1);
 }
 
 // ---- Drawing a figure from rectangles: [x, y, w, h, color, flag] relative to the feet (bottom-center) ----
@@ -50,38 +39,49 @@ function drawParts(c, parts, x, y, face) {
   }
 }
 
-// Character looks. f = walk frame (0-3, 0 = standing), bl = blinking, t = time (ms)
+// ---- Character looks. f = walk frame (0-3, 0 = standing), bl = blinking, t = time (ms) ----
+// Seneo clothing: a collarless, loose, single-piece pull tunic to about the knees, tailored with personal touches,
+// with flowers or greenery tucked into hair, pockets or pinned on.
 const LOOKS = {
-  ilo(f, bl) {
+  // Johr Waanu: Dilucid human (very pale skin, blue eyes), herbalist
+  johr(f, bl) {
     const s = [0, 1, 0, -1][f & 3], b = f & 1, P = [];
-    P.push([-4 + s, -12 + b, 2, 6, '#cbbd9c'], [-4 + s, -7 + b, 2, 1, '#a86e48', 1]);          // back arm
-    P.push([-7, -13 + b, 3, 2, '#24664c'], [-7, -11 + b, 2, 2, '#24664c']);                   // scarf tail
-    P.push([-3 - s, -6 + b, 2, 6 - b, '#2f4d5a'], [-3 - s, -2, 3, 2, '#4a2c1c']);             // back leg
-    P.push([0 + s, -6 + b, 2, 6 - b, '#3b6070'], [0 + s, -2, 3, 2, '#5a3826']);               // front leg
-    P.push([-4, -13 + b, 7, 7, '#efe3c6'], [-4, -13 + b, 2, 7, '#d6c8a6', 1], [-4, -8 + b, 7, 1, '#6b3f24', 1], [2, -8 + b, 1, 1, '#e8a33d', 1]); // tunic + belt
-    P.push([-4, -14 + b, 7, 2, '#2d7a5c']);                                                    // scarf
-    P.push([-4, -21 + b, 8, 7, '#c98a5a']);                                                    // head
-    P.push([-5, -22 + b, 8, 3, '#2a1a22'], [-5, -20 + b, 3, 4, '#2a1a22'], [-7, -20 + b, 2, 3, '#2a1a22']); // hair + tail
-    P.push(bl ? [2, -17 + b, 1, 1, INK, 1] : [2, -18 + b, 1, 2, INK, 1]);                      // eye
-    P.push([4, -17 + b, 1, 2, '#c98a5a'], [1, -15 + b, 1, 1, '#d9826a', 1]);                  // nose, cheek
-    P.push([-1 - s, -12 + b, 2, 6, '#efe3c6', 2], [-1 - s, -7 + b, 2, 1, '#c98a5a', 1]);      // front arm
+    const skin = '#f3dccb', skinD = '#dfc2ae', hair = '#7a5230', tun = '#5f9e8a', tunD = '#4a8472';
+    P.push([-8, -11 + b, 3, 6, '#8a5a34'], [-8, -14 + b, 1, 3, '#5f9a58', 1], [-7, -14 + b, 1, 2, '#7bb86a', 1], [-9, -13 + b, 1, 1, '#e87a9a', 1]);   // satchel with herbs sticking out
+    P.push([-4 + s, -12 + b, 2, 5, tunD], [-4 + s, -7 + b, 2, 1, skinD, 1]);                // back arm
+    P.push([-3 - s, -5, 2, 3, skinD], [-3 - s, -2, 3, 2, '#5a3a26']);                       // back leg
+    P.push([0 + s, -5, 2, 3, skin], [0 + s, -2, 3, 2, '#7a5030']);                          // front leg
+    P.push([-5, -14 + b, 9, 9, tun], [-5, -14 + b, 2, 9, tunD, 1]);                          // pull tunic
+    P.push([-5, -6 + b, 9, 1, '#e8a33d', 1], [-3, -6 + b, 1, 1, '#fff3cf', 1], [0, -6 + b, 1, 1, '#fff3cf', 1], [3, -6 + b, 1, 1, '#fff3cf', 1]); // patterned hem
+    P.push([-1, -11 + b, 1, 1, '#8cc0ac', 1], [1, -9 + b, 1, 1, '#8cc0ac', 1]);             // pattern
+    P.push([-1, -14 + b, 3, 1, skin, 1], [1, -13 + b, 1, 1, '#7fe0d0', 1]);                 // loose neckline with a gem
+    P.push([2, -9 + b, 2, 2, '#4f8a4a', 1], [3, -11 + b, 1, 2, '#5f9a58', 1], [3, -12 + b, 1, 1, '#e87a9a', 1]); // sprig in the pocket
+    P.push([-4, -21 + b, 8, 7, skin]);                                                      // head
+    P.push([-5, -22 + b, 9, 3, hair], [-5, -20 + b, 3, 4, hair], [1, -20 + b, 3, 1, hair, 1]); // hair
+    P.push([-1, -24 + b, 3, 3, '#e87a9a', 2], [0, -23 + b, 1, 1, '#fff3cf', 1]);            // flower in the hair
+    P.push(bl ? [2, -17 + b, 1, 1, '#2f58c0', 1] : [2, -18 + b, 1, 2, '#2f58c0', 1]);        // blue eye
+    P.push([4, -17 + b, 1, 2, skin], [4, -16 + b, 1, 1, '#e68a7a', 1], [1, -16 + b, 2, 1, '#eba292', 1]);  // nose (a little sunburnt), cheek
+    P.push([-1 - s, -12 + b, 2, 5, tun, 2], [-1 - s, -7 + b, 2, 1, skin, 1]);               // front arm
     return P;
   },
-  brask(f, bl, t) {
+  // Ashala Neemo: Solian human (darker skin, almond eyes), cartographer
+  ashala(f, bl) {
     const s = [0, 1, 0, -1][f & 3], b = f & 1, P = [];
-    const glow = (Math.sin((t || 0) * 0.004) > 0) ? '#c9a2ff' : '#a77ff0';
-    P.push([-8, -11 + b, 3, 5, '#7a5030'], [-8, -14 + b, 2, 3, glow]);                         // satchel + glowing vial
-    P.push([-6 + s, -10 + b, 3, 6, '#54406f'], [-6 + s, -5 + b, 3, 1, '#c48a68', 1]);          // back arm
-    P.push([-4 - s, -4 + b, 3, 4 - b, '#4a3a5a'], [-4 - s, -2, 4, 2, '#2e1e18']);             // back leg
-    P.push([1 + s, -4 + b, 3, 4 - b, '#5a4a6e'], [1 + s, -2, 4, 2, '#3e2a20']);               // front leg
-    P.push([-5, -11 + b, 10, 8, '#6a4f8e'], [-5, -11 + b, 2, 8, '#584078', 1], [-1, -10 + b, 6, 7, '#8a5a34', 1], [-5, -5 + b, 10, 1, '#3a2418', 1]); // shirt, apron, belt
-    P.push([-4, -17 + b, 9, 6, '#e0a882']);                                                    // head
-    P.push([-5, -18 + b, 7, 2, '#8a3a22'], [-6, -17 + b, 3, 7, '#8a3a22']);                   // hair + braid
-    P.push([-4, -16 + b, 9, 1, '#3a2a20', 1], [2, -17 + b, 3, 2, '#7fe0d0', 2]);              // goggles
-    P.push([2, -15 + b, 2, 1, '#8a3a22', 1], bl ? [3, -14 + b, 1, 1, '#c48a68', 1] : [3, -14 + b, 1, 1, INK, 1]); // brow, eye
-    P.push([5, -14 + b, 1, 2, '#e0a882']);                                                     // nose
-    P.push([-1, -11 + b, 7, 6, '#b5512f', 2], [-1, -11 + b, 7, 1, '#cf7448', 1], [1, -7 + b, 3, 2, '#93401f', 1]); // beard
-    P.push([0 - s, -10 + b, 3, 6, '#6a4f8e', 2], [0 - s, -5 + b, 3, 1, '#e0a882', 1]);       // front arm
+    const skin = '#a8714a', skinD = '#8a5a38', hair = '#1c1220', tun = '#6a62b8', tunD = '#524a9a';
+    P.push([-9, -15 + b, 2, 10, '#d8c79a'], [-9, -15 + b, 2, 1, '#8a5a34', 1], [-9, -6 + b, 2, 1, '#8a5a34', 1]);   // map tube on her back
+    P.push([-4 + s, -11 + b, 2, 5, tunD], [-4 + s, -6 + b, 2, 1, skinD, 1]);                // back arm
+    P.push([-3 - s, -4, 2, 2, skinD], [-3 - s, -2, 3, 2, '#4a2c1c']);                       // back leg
+    P.push([0 + s, -4, 2, 2, skin], [0 + s, -2, 3, 2, '#6a4026']);                          // front leg
+    P.push([-5, -13 + b, 9, 9, tun], [-5, -13 + b, 2, 9, tunD, 1]);                          // pull tunic
+    P.push([-5, -5 + b, 9, 1, '#f2d27a', 1], [-3, -5 + b, 1, 1, '#e87a9a', 1], [0, -5 + b, 1, 1, '#e87a9a', 1], [3, -5 + b, 1, 1, '#e87a9a', 1]); // patterned hem
+    P.push([-1, -13 + b, 3, 1, skin, 1], [1, -12 + b, 1, 1, '#7fe0d0', 1]);                 // loose neckline with a gem
+    P.push([1, -9 + b, 2, 2, '#f7f0d8', 1], [2, -8 + b, 1, 1, '#e8a33d', 1]);               // flower pinned to the tunic
+    P.push([-4, -20 + b, 8, 7, skin]);                                                      // head
+    P.push([-5, -21 + b, 9, 2, hair], [-5, -19 + b, 3, 6, hair]);                           // hair, long down the back
+    P.push([-4, -24 + b, 4, 3, hair], [-2, -26 + b, 1, 3, '#e8a33d', 1]);                   // bun with a pencil in it
+    P.push([2, -18 + b, 2, 1, '#f4ecd8', 1], bl ? [2, -17 + b, 2, 1, skinD, 1] : [2, -17 + b, 2, 1, INK, 1]);  // almond eye
+    P.push([4, -16 + b, 1, 1, skin], [2, -14 + b, 2, 1, '#b24a4a', 1]);                     // nose, lips
+    P.push([-1 - s, -11 + b, 2, 5, tun, 2], [-1 - s, -6 + b, 2, 1, skin, 1]);               // front arm
     return P;
   },
   // a caravaner (background extra)
@@ -96,26 +96,24 @@ const LOOKS = {
     return P;
   }
 };
-const HITBOX = { ilo: [-7, -23, 13, 24], brask: [-8, -19, 15, 20] };
+const HITBOX = { johr: [-9, -25, 18, 26], ashala: [-10, -26, 19, 27] };
 function drawChar(c, id, x, y, o) { o = o || {}; drawParts(c, LOOKS[id](o.frame || 0, o.blink, o.t), x, y, o.face || 1); }
 
 // A small portrait canvas for the UI cards
 function portrait(id, scale) {
-  const [cv, c] = makeCanvas(30, 28);
-  R(c, 0, 0, 30, 28, '#3a2a56'); R(c, 0, 20, 30, 8, '#4a3666');
-  drawChar(c, id, 15, 26, { frame: 0 });
-  cv.className = 'portrait'; cv.style.width = (30 * (scale || 2)) + 'px'; cv.style.height = (28 * (scale || 2)) + 'px';
+  const [cv, c] = makeCanvas(30, 30);
+  R(c, 0, 0, 30, 30, '#3a2a56'); R(c, 0, 22, 30, 8, '#4a3666');
+  drawChar(c, id, 15, 28, { frame: 0 });
+  cv.className = 'portrait'; cv.style.width = (30 * (scale || 2)) + 'px'; cv.style.height = (30 * (scale || 2)) + 'px';
   return cv;
 }
 
 // ---- Tiny UI icons (drawn once, used as images) ----
 const ICON_PARTS = {
-  reefs: [[1, 0, 5, 7, '#e8a33d'], [0, 1, 7, 5, '#e8a33d'], [2, 2, 3, 3, '#f7d27a', 1], [3, 1, 1, 1, '#fff3cf', 1]],
-  vein_glass: [[2, 0, 3, 7, '#b98aff'], [0, 3, 2, 4, '#8b6bb8'], [5, 2, 2, 5, '#9c7ae0'], [3, 1, 1, 3, '#efe0ff', 1]],
-  cup_leaf: [[3, 3, 1, 4, '#5f7a4c'], [0, 1, 3, 2, '#8fa876'], [4, 0, 3, 2, '#8fa876'], [1, 1, 1, 1, '#bfe6ff', 1], [5, 0, 1, 1, '#bfe6ff', 1]],
-  map_fragment: [[0, 1, 7, 6, '#e6d6ae'], [1, 2, 3, 1, '#8b6bb8', 1], [3, 3, 2, 1, '#8b6bb8', 1], [5, 4, 1, 1, '#c2553f', 1], [0, 1, 2, 1, '#c9b78c', 1]],
-  rainwater: [[2, 0, 3, 2, '#8a5a34'], [1, 2, 5, 5, '#7fb4e8'], [2, 3, 1, 2, '#d8ecff', 1]],
-  codex: [[0, 0, 7, 7, '#1F5A45'], [1, 1, 5, 5, '#2d7a5c', 1], [6, 0, 1, 7, '#efe3c6', 1], [2, 3, 3, 1, '#e8a33d', 1]],
+  // a reef: a round piece of coral with pale polyp spots
+  reefs: [[2, 0, 3, 7, '#e8806a'], [1, 1, 5, 5, '#e8806a'], [0, 2, 7, 3, '#e8806a'],
+    [2, 1, 2, 1, '#f7b3a0', 1], [1, 2, 1, 2, '#f7b3a0', 1],
+    [3, 3, 1, 1, '#a8463a', 1], [2, 2, 1, 1, '#c45a48', 1], [4, 4, 1, 1, '#c45a48', 1], [5, 3, 1, 1, '#a8463a', 1], [3, 5, 1, 1, '#a8463a', 1]],
   rest: [[0, 4, 7, 3, '#6a4f8e'], [0, 2, 2, 2, '#efe3c6'], [3, 0, 3, 1, '#b9ae98', 1], [5, 1, 1, 1, '#b9ae98', 1], [3, 2, 3, 1, '#b9ae98', 1]]
 };
 const ICONS = {};
@@ -125,38 +123,78 @@ function buildIcons() {
 function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 
 // =====================================================================
-// GUILD HALL (Tiny Tower-style cutaway of the Seneo Expedition Society)
+// THE WAYFARERS' HALL (Tiny Tower-style cutaway)
 // =====================================================================
-const HALL = { horizon: 150, x0: 84, x1: 236, floors: [{ feet: 166, min: 116, max: 198 }, { feet: 106, min: 98, max: 168 }], beds: { ilo: 178, brask: 204 } };
+// feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
+const HALL = { horizon: 150, x0: 84, x1: 236, floors: [{ feet: 166, min: 112, max: 196 }, { feet: 106, min: 98, max: 168 }], beds: { johr: 178, ashala: 204 } };
+// The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
+// 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
+const MAP_ROWS = [
+  '00000011111111551141145555435544114100000000000000000000',
+  '00000000113111141145555544114331413110000000000000000000',
+  '00000000011111111113311344115411111110000000000000000000',
+  '00000000000000000014111111011111111100000000000000000000',
+  '00000000000000100014100000000111111100000000000000000000',
+  '00000000000001410000000000000011111110000000000000000001',
+  '00000000000011441000011111110114411111110000000000000034',
+  '00000000000014554111114111111144444111100000000000000141',
+  '00000000000114553431114443111114444441100000000000001110',
+  '00000000000111411533413445434111444444111000000000011100',
+  '00000000000000111555553335534411144444110000000000011400',
+  '00000000000000011455554343435443334411100000111111114410',
+  '00000000000000011145555334444333333441000001143133113310',
+  '00000000000000001131455543333344444441001111131144111110',
+  '00000000000000001111145555554333434411001114411111144310',
+  '00000000000000000011135555444444433341014114411001113441',
+  '00000000000000000001111135534335445341145144411000114410',
+  '00000000000000000000011113333443355441111155410000134410',
+  '00000000000000000000001111311443145333411131100001114100',
+  '00000000000000000000001111111141145553431111100001144100',
+  '00000000000000000000001100001111111455531111111001144100',
+  '00000000000000000000000000011111111145554434111101441100',
+  '00000000000000000000000000011001001111113333411111110000',
+  '00000000000000000000000000000000000111111111111111100000'
+];
+function paintWallMap(c, x, y) {
+  const sea = { 0: '#6aa8d2', 1: '#9ccfe6' }, land = { 3: '#8aa462', 4: '#b3ae70', 5: '#d7c892' }, coast = '#5d7a4a';
+  const gw = MAP_ROWS[0].length, gh = MAP_ROWS.length, isLand = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && MAP_ROWS[j][i] >= '3';
+  R(c, x, y, gw + 4, gh + 4, '#5a3a22'); R(c, x + 1, y + 1, gw + 2, gh + 2, '#e6d6ae');
+  for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+    const k = MAP_ROWS[j][i];
+    let col = sea[k] || land[k];
+    if (isLand(i, j) && (!isLand(i - 1, j) || !isLand(i + 1, j) || !isLand(i, j - 1) || !isLand(i, j + 1))) col = coast;
+    R(c, x + 2 + i, y + 2 + j, 1, 1, col);
+  }
+  R(c, x + 1, y + 1, gw + 2, 1, '#f4ecd8');
+  // compass mark in the corner
+  R(c, x + gw - 5, y + 4, 1, 5, '#5a3a22'); R(c, x + gw - 7, y + 6, 5, 1, '#5a3a22'); R(c, x + gw - 5, y + 3, 1, 1, '#c2553f');
+}
 let HALL_BG = null;
 function paintHallBG() {
   const [cv, c] = makeCanvas(W, H);
   const hz = HALL.horizon;
   paintSky(c, hz);
-  paintSun(c, 42, hz, 14);
+  paintSun(c, 42, hz - 22, 13);
+  // distant haze land behind the bay and city
+  R(c, 0, hz, W, 20, '#d9c29a');
   // Uwaji Bay on the left, with a gold road of light under the sun
-  R(c, 0, hz, 96, 20, '#3b3060'); R(c, 0, hz, 96, 1, '#5a4680');
-  for (let y = hz + 2; y < hz + 20; y += 3) { const w = 10 + (y - hz); R(c, 42 - w / 2, y, w, 1, '#c9874a'); R(c, 42 - w / 4, y, w / 2, 1, '#f2c065'); }
-  // The city on the right: low buildings, and the Lumino Palace dome
-  for (let i = 0; i < 9; i++) { const bx = 236 + i * 10, bh = 8 + Math.floor(hash(i + 40) * 14); R(c, bx, hz + 20 - bh - 8, 10, bh + 8, i % 2 ? '#3a2851' : '#33244a'); if (hash(i + 70) > 0.4) R(c, bx + 3, hz + 14 - bh, 2, 2, '#e8a33d'); }
-  const dx = 292; R(c, dx - 12, hz - 14, 24, 34, '#45325e');
-  for (let dy = -10; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(100 - dy * dy)); R(c, dx - hw, hz - 14 + dy, hw * 2 + 1, 1, '#4f3a6a'); }
-  R(c, dx - 1, hz - 30, 2, 6, '#4f3a6a'); R(c, dx, hz - 32, 1, 2, '#f7c35e');
-  for (let dy = -10; dy <= -2; dy++) { const hw = Math.floor(Math.sqrt(100 - dy * dy)); R(c, dx + hw, hz - 14 + dy, 1, 1, '#e8a33d'); }
-  for (let i = 0; i < 4; i++) R(c, dx - 9 + i * 6, hz - 8, 2, 3, '#f2c065');
+  R(c, 0, hz, 96, 20, '#3f78ae'); R(c, 0, hz, 96, 1, '#8cc0de');
+  for (let y = hz + 2; y < hz + 20; y += 3) { const w = 10 + (y - hz); R(c, 42 - w / 2, y, w, 1, '#d9b070'); R(c, 42 - w / 4, y, w / 2, 1, '#fff0b8'); }
+  // The city on the right: low sunlit buildings, and the Lumino Palace dome
+  for (let i = 0; i < 9; i++) { const bx = 236 + i * 10, bh = 8 + Math.floor(hash(i + 40) * 14); R(c, bx, hz + 20 - bh - 8, 10, bh + 8, i % 2 ? '#d9bd98' : '#cfae88'); R(c, bx + 7, hz + 20 - bh - 8, 3, bh + 8, '#b8987a'); if (hash(i + 70) > 0.4) R(c, bx + 3, hz + 14 - bh, 2, 2, '#8a6a52'); }
+  const dx = 292; R(c, dx - 12, hz - 14, 24, 34, '#ece0c4'); R(c, dx + 6, hz - 14, 6, 34, '#cdbd9c');
+  for (let dy = -10; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(100 - dy * dy)); R(c, dx - hw, hz - 14 + dy, hw * 2 + 1, 1, '#f3e9cf'); R(c, dx + Math.floor(hw * 0.5), hz - 14 + dy, Math.ceil(hw * 0.5) + 1, 1, '#d8c9a6'); }
+  R(c, dx - 1, hz - 30, 2, 6, '#ece0c4'); R(c, dx, hz - 32, 1, 2, '#f1b83e');
+  R(c, dx - 12, hz - 14, 24, 2, '#1F5A45');
+  for (let i = 0; i < 4; i++) R(c, dx - 9 + i * 6, hz - 8, 2, 4, '#1F5A45');
   // Street
   R(c, 0, 170, W, 10, '#c9b791'); R(c, 0, 170, W, 1, '#e0d0a8');
   for (let x = 0; x < W; x += 12) R(c, x + ((x / 12) % 2) * 6, 174, 1, 6, '#ab9a78');
   R(c, 0, 176, W, 1, '#ab9a78');
 
   const x0 = HALL.x0, x1 = HALL.x1, w = x1 - x0;
-  // Roof parapet with the emerald band of Syana, and the Society's sign
+  // Roof parapet with the emerald band of Syana
   R(c, x0 - 2, 46, w + 4, 9, '#efe4c8'); R(c, x0 - 2, 50, w + 4, 2, '#1F5A45'); R(c, x0 - 2, 46, w + 4, 1, '#fff6df');
-  R(c, 134, 44, 2, 3, '#3b2a2a'); R(c, 184, 44, 2, 3, '#3b2a2a');
-  R(c, 126, 26, 68, 19, INK); R(c, 127, 27, 66, 17, '#efe4c8'); R(c, 129, 29, 62, 13, '#1F5A45');
-  for (let dy = -6; dy <= 0; dy++) { const hw = Math.floor(Math.sqrt(36 - dy * dy)); R(c, 160 - hw, 39 + dy, hw * 2 + 1, 1, '#e8a33d'); }
-  R(c, 160 - 3, 36, 7, 1, '#f7d27a'); R(c, 131, 39, 58, 1, '#efe4c8');
-  for (let i = 0; i < 5; i++) R(c, 136 + i * 2, 35 - i, 1, 1, '#efe4c8'), R(c, 184 - i * 2, 35 - i, 1, 1, '#efe4c8');
   R(c, 226, 12, 1, 35, '#8a7a6a');   // flagpole (flag is animated)
 
   // Outer walls
@@ -165,23 +203,24 @@ function paintHallBG() {
   R(c, x0 + 4, 55, w - 8, 51, '#5d3f52');
   for (let x = x0 + 8; x < x1 - 4; x += 8) R(c, x, 58, 1, 48, '#664760');
   R(c, x0 + 4, 55, w - 8, 3, '#3b2a2a');
-  // Window with the evening sky
-  R(c, 140, 64, 26, 22, '#efe4c8'); R(c, 142, 66, 22, 18, '#e49447'); R(c, 142, 66, 22, 6, '#87406c'); R(c, 142, 72, 22, 5, '#c0605e');
+  // Window with the afternoon sky
+  R(c, 140, 64, 26, 22, '#efe4c8'); R(c, 142, 66, 22, 18, '#86a8d6'); R(c, 142, 72, 22, 5, '#d4cdb8'); R(c, 142, 77, 22, 7, '#f0c878');
   R(c, 152, 66, 2, 18, '#efe4c8'); R(c, 142, 74, 22, 1, '#efe4c8'); R(c, 140, 86, 26, 2, '#cbbd9c');
-  // Shelf with books, and the alchemy bench
+  // Shelf with books, and the herb and alchemy bench
   R(c, 92, 70, 38, 2, '#7a4f30');
   const books = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#efe3c6', '#c2553f', '#1F5A45'];
   for (let i = 0; i < 7; i++) R(c, 94 + i * 4 + (i > 3 ? 3 : 0), 62 + (i % 3 === 1 ? 1 : 0), 3, 8 - (i % 3 === 1 ? 1 : 0), books[i]);
   R(c, 92, 92, 38, 3, '#8a5a34'); R(c, 92, 92, 38, 1, '#a8744a'); R(c, 94, 95, 2, 11, '#6a4226'); R(c, 126, 95, 2, 11, '#6a4226');
   R(c, 96, 104, 30, 1, '#6a4226');
-  // flasks (outlined)
   const flask = (parts) => drawParts(c, parts, 0, 0, 1);
   flask([[97, 85, 4, 7, '#b98aff'], [98, 82, 2, 3, '#d8ccae'], [98, 86, 1, 3, '#efe0ff', 1]]);
   flask([[105, 86, 7, 6, '#6fd8c4'], [107, 83, 3, 3, '#d8ccae'], [106, 87, 2, 2, '#c8fff4', 1]]);
   flask([[116, 80, 3, 12, '#e8a33d'], [116, 78, 3, 2, '#d8ccae'], [116, 82, 1, 5, '#f7d27a', 1]]);
   flask([[121, 88, 5, 4, '#c2553f'], [122, 86, 3, 2, '#d8ccae']]);
+  // hanging bundles of dried herbs over the bench
+  for (const hx of [100, 108, 117]) { R(c, hx, 74, 1, 3, '#6a4226'); R(c, hx - 1, 77, 3, 5, '#7a8a4a'); R(c, hx, 77, 1, 4, '#a0b060'); }
   // Beds
-  for (const [id, bx, col] of [['ilo', HALL.beds.ilo, '#2d7a5c'], ['brask', HALL.beds.brask, '#6a4f8e']]) {
+  for (const [id, bx, col] of [['johr', HALL.beds.johr, '#5f9e8a'], ['ashala', HALL.beds.ashala, '#6a62b8']]) {
     drawParts(c, [[bx, 96, 2, 10, '#5a3a22'], [bx + 22, 99, 2, 7, '#5a3a22'], [bx, 100, 24, 4, '#7a4f30'], [bx + 2, 97, 6, 3, '#efe4c8'], [bx + 7, 98, 15, 3, col], [bx + 7, 98, 15, 1, '#ffffff22', 1]], 0, 0, 1);
   }
   // Floor between the two stories
@@ -189,41 +228,32 @@ function paintHallBG() {
   // Ground floor: wood panelling
   R(c, x0 + 4, 112, w - 8, 54, '#5a4338'); R(c, x0 + 4, 146, w - 8, 20, '#6e4b33'); R(c, x0 + 4, 146, w - 8, 1, '#8a6040');
   for (let x = x0 + 10; x < x1 - 4; x += 12) R(c, x, 147, 1, 19, '#5d3e2a');
-  // Back door
-  R(c, 94, 132, 16, 34, '#efe4c8'); R(c, 96, 134, 12, 32, '#4a2c1c'); R(c, 101, 134, 1, 32, '#3a2214'); R(c, 105, 150, 2, 2, '#e8a33d');
+  // Back door (a bit smaller than before, so it fits the people)
+  R(c, 92, 136, 14, 30, '#efe4c8'); R(c, 94, 138, 10, 28, '#4a2c1c'); R(c, 99, 138, 1, 28, '#3a2214'); R(c, 102, 151, 2, 2, '#e8a33d');
   // Notice board
-  R(c, 116, 120, 26, 18, '#5a3a22'); R(c, 117, 121, 24, 16, '#a87a4a');
-  R(c, 119, 123, 7, 6, '#efe3c6'); R(c, 128, 122, 6, 8, '#e6d6ae'); R(c, 135, 124, 5, 5, '#efe3c6'); R(c, 120, 130, 9, 5, '#e6d6ae'); R(c, 131, 131, 7, 4, '#efe3c6');
-  R(c, 122, 123, 1, 1, '#c2553f'); R(c, 130, 122, 1, 1, '#c2553f'); R(c, 137, 124, 1, 1, '#2d7a5c'); R(c, 124, 130, 1, 1, '#c2553f');
-  // Wall map of the known world (mostly blank)
-  R(c, 150, 117, 46, 25, '#5a3a22'); R(c, 151, 118, 44, 23, '#e6d6ae');
-  const coast = [[152, 134, 6], [156, 131, 5], [160, 129, 4], [163, 127, 3], [165, 124, 2]];
-  for (const [mx, my, mw] of coast) R(c, mx, my, mw, 1, '#8b6bb8');
-  R(c, 158, 132, 1, 6, '#5f7a4c'); R(c, 159, 136, 8, 1, '#5f7a4c');
-  R(c, 160, 134, 2, 2, '#c2553f');
-  for (let i = 0; i < 6; i++) R(c, 172 + i * 3, 124 + (i % 2) * 2, 1, 1, '#b9ae98');
-  R(c, 151, 118, 44, 1, '#f4ecd8');
-  // Map table
-  drawParts(c, [[150, 150, 46, 3, '#8a5a34'], [152, 153, 3, 13, '#6a4226'], [191, 153, 3, 13, '#6a4226'], [160, 147, 10, 3, '#e6d6ae'], [176, 146, 4, 4, '#b98aff'], [184, 145, 2, 5, '#efe3c6']], 0, 0, 1);
-  // Crates
-  drawParts(c, [[206, 154, 14, 12, '#9a6a40'], [208, 156, 10, 1, '#7a4f30', 1], [208, 161, 10, 1, '#7a4f30', 1], [216, 144, 12, 10, '#a8784a'], [218, 148, 8, 1, '#7a4f30', 1]], 0, 0, 1);
+  R(c, 110, 126, 16, 13, '#5a3a22'); R(c, 111, 127, 14, 11, '#a87a4a');
+  R(c, 113, 129, 4, 4, '#efe3c6'); R(c, 118, 128, 4, 5, '#e6d6ae'); R(c, 113, 134, 5, 3, '#e6d6ae'); R(c, 119, 134, 4, 3, '#efe3c6');
+  R(c, 114, 129, 1, 1, '#c2553f'); R(c, 119, 128, 1, 1, '#c2553f'); R(c, 121, 135, 1, 1, '#2d7a5c');
+  // The map of Umaer on the wall
+  paintWallMap(c, 130, 114);
+  // Map table (smaller)
+  drawParts(c, [[138, 152, 44, 3, '#8a5a34'], [140, 155, 3, 11, '#6a4226'], [177, 155, 3, 11, '#6a4226'], [146, 149, 8, 3, '#e6d6ae'], [163, 148, 3, 4, '#b98aff'], [172, 147, 2, 5, '#efe3c6']], 0, 0, 1);
+  // Crates (smaller)
+  drawParts(c, [[198, 157, 11, 9, '#9a6a40'], [200, 159, 7, 1, '#7a4f30', 1], [200, 163, 7, 1, '#7a4f30', 1], [200, 149, 8, 8, '#a8784a'], [202, 152, 4, 1, '#7a4f30', 1]], 0, 0, 1);
   // Ground floor bottom and foundation
   R(c, x0 + 4, 166, w - 8, 4, '#7a4f30'); R(c, x0 + 4, 166, w - 8, 1, '#9a6a40');
   HALL_BG = cv;
 }
-// Lamp glow, bubbles, the waving flag, sparkles on the bay
+// Lamp glow, the waving flag, sparkles on the bay
 function drawHallLive(c, t) {
-  drawStars(c, t, 60, 26);
-  // flag
   for (let i = 0; i < 14; i++) { const wv = Math.round(Math.sin(t * 0.004 + i * 0.6) * 1.2); R(c, 227 + i, 13 + wv, 1, 4, '#1F5A45'); R(c, 227 + i, 17 + wv, 1, 4, '#efe4c8'); }
-  // sea sparkle
-  for (let k = 0; k < 6; k++) { if (Math.sin(t * 0.003 + k * 1.7) > 0.6) R(c, 20 + Math.floor(hash(k + 5) * 50), 153 + Math.floor(hash(k + 9) * 14), 2, 1, '#fff3cf'); }
-  // hanging lamps (one per floor)
-  for (const [lx, top, y] of [[170, 58, 63], [172, 112, 119]]) {
+  for (let k = 0; k < 6; k++) { if (Math.sin(t * 0.003 + k * 1.7) > 0.6) R(c, 20 + Math.floor(hash(k + 5) * 50), 153 + Math.floor(hash(k + 9) * 14), 2, 1, '#ffffff'); }
+  // hanging lamps (one per floor), kept clear of the wall decorations
+  for (const [lx, top, y] of [[210, 58, 63], [214, 112, 118]]) {
     R(c, lx, top, 1, y - top, '#3b2a2a');
     const fl = 0.85 + Math.sin(t * 0.01 + lx) * 0.08 + Math.sin(t * 0.023) * 0.05;
     c.globalAlpha = 0.10 * fl; c.fillStyle = '#f7c35e';
-    for (let r = 18; r > 4; r -= 5) { c.fillRect(lx - r, y - r / 2, r * 2 + 1, r + 4); }
+    for (let r = 14; r > 3; r -= 4) { c.fillRect(lx - r, y - r / 2, r * 2 + 1, r + 4); }
     c.globalAlpha = 1;
     drawParts(c, [[lx - 3, y, 7, 5, '#e8a33d'], [lx - 2, y + 1, 5, 3, '#fff3cf', 1], [lx - 2, y - 1, 5, 1, '#5a3a22']], 0, 0, 1);
   }
@@ -232,23 +262,24 @@ function drawHallLive(c, t) {
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.beds[id], col = id === 'ilo' ? '#2d7a5c' : '#6a4f8e';
-  const hair = id === 'ilo' ? '#2a1a22' : '#8a3a22', skin = id === 'ilo' ? '#c98a5a' : '#e0a882';
+  const bx = HALL.beds[id], col = id === 'johr' ? '#5f9e8a' : '#6a62b8';
+  const hair = id === 'johr' ? '#7a5230' : '#1c1220', skin = id === 'johr' ? '#f3dccb' : '#a8714a';
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
-  if (id === 'brask') R(c, bx + 6, 95, 2, 2, '#b5512f');
+  if (id === 'johr') R(c, bx + 3, 90, 2, 2, '#e87a9a');
   const ph = (t / 1600) % 1;
   c.globalAlpha = 1 - ph; R(c, bx + 6 + ph * 6, 88 - ph * 12, 3, 1, '#f4ecd8'); R(c, bx + 7 + ph * 6, 89 - ph * 12, 1, 1, '#f4ecd8'); R(c, bx + 6 + ph * 6, 90 - ph * 12, 3, 1, '#f4ecd8'); c.globalAlpha = 1;
 }
 
 // =====================================================================
-// DESERT (Edge of the Veiled Desert): side-scrolling, the team walks toward the sun
+// DESERT (Edge of the Veiled Desert): rust-colored hard stone and soil, side-scrolling, walking toward the sun
 // =====================================================================
 const DES = { horizon: 118, ground: 144, feet: 163, speed: 0.018 };   // speed = pixels of ground per ms of walking
+const ROCK = { dark: '#7a3b2b', crack: '#7a3a2a', base: '#b5593a', mid: '#a44e34', light: '#c9704a', hi: '#d98a5c' };
 let DESERT_BG = null;
 function paintDesertBG() {
   const [cv, c] = makeCanvas(W, H);
   paintSky(c, DES.horizon);
-  paintSun(c, 262, DES.horizon, 17);
+  paintSun(c, 262, DES.horizon - 24, 14);
   DESERT_BG = cv;
 }
 function farH(wx) {
@@ -259,12 +290,20 @@ function farH(wx) {
   const d = Math.min(l - (s - 4), (s + w + 4) - l);
   return d >= 4 ? top : Math.max(2, Math.floor(top * d / 5));
 }
-function duneH(wx) { return 9 + 5 * Math.sin(wx / 31) + 3 * Math.sin(wx / 11 + 1.3); }
-function drawRock(c, x, y) { drawParts(c, [[x, y - 4, 8, 4, '#8a6a78'], [x + 1, y - 5, 5, 1, '#a5859a'], [x + 5, y - 3, 3, 3, '#6f5262', 1]], 0, 0, 1); R(c, x - 1, y, 10, 1, '#b9824a'); }
-function drawCupLeaf(c, x, y, big) {
-  const P = [[x + 3, y - 7, 1, 7, '#5f7a4c'], [x, y - 8, 3, 2, '#8fa876'], [x + 4, y - 10, 3, 2, '#8fa876'], [x + 4, y - 5, 3, 2, '#8fa876']];
-  if (big) P.push([x - 4, y - 5, 3, 2, '#8fa876'], [x - 2, y - 4, 1, 4, '#5f7a4c']);
-  P.push([x + 1, y - 8, 1, 1, '#bfe6ff', 1], [x + 5, y - 10, 1, 1, '#bfe6ff', 1]);
+function ridgeH(wx) { return 8 + 5 * Math.sin(wx / 37) + 3 * Math.sin(wx / 13 + 1.3); }
+function drawRock(c, x, y) { drawParts(c, [[x, y - 4, 8, 4, '#8a5548'], [x + 1, y - 5, 5, 1, '#a8705f'], [x + 5, y - 3, 3, 3, '#6e3f36', 1]], 0, 0, 1); }
+// short barrel cactus and short saguaro-style cactus
+function drawCactus(c, x, y, kind) {
+  const G = '#6f8f58', D = '#4f6e42', L = '#8fb070';
+  if (kind === 0) drawParts(c, [[x, y - 6, 6, 6, G], [x + 1, y - 7, 4, 1, G], [x + 2, y - 6, 1, 6, D, 1], [x + 4, y - 6, 1, 6, D, 1], [x + 1, y - 6, 1, 1, L, 1], [x + 2, y - 9, 2, 2, '#e87a9a', 1]], 0, 0, 1);
+  else drawParts(c, [[x + 2, y - 11, 3, 11, G], [x - 1, y - 8, 3, 2, G], [x - 1, y - 10, 2, 3, G], [x + 5, y - 6, 3, 2, G], [x + 6, y - 8, 2, 3, G], [x + 3, y - 11, 1, 10, D, 1], [x + 2, y - 10, 1, 1, L, 1]], 0, 0, 1);
+}
+// short woody bush with sparse leaves
+function drawBush(c, x, y, big) {
+  const P = [[x + 3, y - 5, 2, 5, '#6a4630'], [x + 1, y - 7, 2, 2, '#6a4630'], [x + 5, y - 8, 2, 2, '#6a4630'],
+    [x - 1, y - 10, 4, 3, '#8a9a52'], [x + 4, y - 12, 5, 3, '#8a9a52'], [x + 5, y - 8, 4, 2, '#8a9a52'],
+    [x, y - 10, 2, 1, '#a8b868', 1], [x + 5, y - 12, 2, 1, '#a8b868', 1]];
+  if (big) P.push([x + 7, y - 4, 2, 4, '#6a4630'], [x + 8, y - 7, 5, 3, '#8a9a52'], [x + 9, y - 7, 2, 1, '#a8b868', 1]);
   drawParts(c, P, 0, 0, 1);
 }
 function drawWagon(c, x, y) {
@@ -273,44 +312,45 @@ function drawWagon(c, x, y) {
     [x + 8, y - 22, 1, 8, '#cbbd9c', 1], [x + 17, y - 22, 1, 8, '#cbbd9c', 1], [x + 1, y - 13, 24, 1, '#5a3a22', 1]], 0, 0, 1);
 }
 function drawWaystone(c, x, y) {
-  R(c, x - 6, y - 2, 22, 3, '#c98f52');
-  drawParts(c, [[x, y - 16, 10, 15, '#9a8a90'], [x + 1, y - 18, 8, 2, '#9a8a90'], [x + 7, y - 16, 3, 15, '#7c6c76', 1],
-    [x + 2, y - 14, 4, 1, '#5a4a58', 1], [x + 2, y - 11, 5, 1, '#5a4a58', 1], [x + 2, y - 8, 3, 1, '#5a4a58', 1], [x + 1, y - 17, 3, 1, '#b8a8b0', 1]], 0, 0, 1);
-  R(c, x - 3, y - 3, 16, 3, '#dba65e'); R(c, x - 3, y - 3, 16, 1, '#e9bb70');
+  R(c, x - 6, y - 2, 22, 3, '#9c5538');
+  drawParts(c, [[x, y - 16, 10, 15, '#a89aa0'], [x + 1, y - 18, 8, 2, '#a89aa0'], [x + 7, y - 16, 3, 15, '#85767e', 1],
+    [x + 2, y - 14, 4, 1, '#5a4a58', 1], [x + 2, y - 11, 5, 1, '#5a4a58', 1], [x + 2, y - 8, 3, 1, '#5a4a58', 1], [x + 1, y - 17, 3, 1, '#c8bac0', 1]], 0, 0, 1);
+  R(c, x - 3, y - 3, 16, 3, '#c9704a'); R(c, x - 3, y - 3, 16, 1, '#d98a5c');
 }
 // world x of the scroll (ground pixels walked). Props are placed in world coordinates.
 function drawDesert(c, t, scroll, fx) {
   c.drawImage(DESERT_BG, 0, 0);
-  drawStars(c, t, 50, 30);
   const hz = DES.horizon, gy = DES.ground;
-  // far mesas (slow parallax)
+  // far mesas (slow parallax), hazy
   const off1 = scroll * 0.08;
-  for (let sx = 0; sx < W; sx++) { const h = farH(Math.floor(sx + off1)); R(c, sx, hz - h, 1, h + 1, '#4b2f5d'); R(c, sx, hz - h, 1, 1, '#6c4470'); }
-  // distant flat sand, then rolling dunes
-  R(c, 0, hz, W, gy - hz, '#a86d4a'); R(c, 0, hz, W, 1, '#c98a5a');
-  c.globalAlpha = 0.18; R(c, 0, hz - 16, W, 20, '#f4ecd8'); c.globalAlpha = 1;   // the veil: a faint haze on the horizon
+  for (let sx = 0; sx < W; sx++) { const h = farH(Math.floor(sx + off1)); R(c, sx, hz - h, 1, h + 1, '#a2625e'); R(c, sx, hz - h, 1, 1, '#bd7e72'); }
+  // distant flat stone, then low terraced ridges of rock
+  R(c, 0, hz, W, gy - hz, '#b0654a'); R(c, 0, hz, W, 1, '#c98462');
+  c.globalAlpha = 0.20; R(c, 0, hz - 16, W, 20, '#f7e6c0'); c.globalAlpha = 1;   // warm haze on the horizon
   const off2 = scroll * 0.35;
   for (let sx = 0; sx < W; sx++) {
-    const wx = sx + off2, h = duneH(wx), top = Math.round(gy - 4 - h);
-    const lit = duneH(wx + 1) < h;
-    R(c, sx, top, 1, gy - top, lit ? '#d6954f' : '#b0703f');
-    R(c, sx, top, 1, 1, lit ? '#efb766' : '#c98a52');
+    const wx = sx + off2, h = Math.round(ridgeH(wx) / 3) * 3, top = Math.round(gy - 4 - h);
+    const lit = Math.round(ridgeH(wx + 2) / 3) * 3 >= h;
+    R(c, sx, top, 1, gy - top, lit ? '#a9573b' : '#8e4630');
+    R(c, sx, top, 1, 1, lit ? '#c98462' : '#a9573b');
   }
-  // near ground
-  R(c, 0, gy, W, H - gy, '#dba65e'); R(c, 0, gy, W, 2, '#e9bb70');
+  // near ground: hard rust-red stone with cracked slabs
+  R(c, 0, gy, W, H - gy, ROCK.base); R(c, 0, gy, W, 2, ROCK.light);
   const off3 = scroll;
   for (let row = 0; row < 6; row++) {
     const y = gy + 5 + row * 6;
-    for (let gx = Math.floor(off3 / 4) - 1; gx < (off3 + W) / 4 + 1; gx++) {
-      const hsh = hash(gx * 7 + row * 1013);
-      if (hsh < 0.1) R(c, gx * 4 - off3, y + Math.floor(hash(gx + row) * 4), hsh < 0.04 ? 2 : 1, 1, '#c08848');
-      else if (hsh > 0.96) R(c, gx * 4 - off3, y, 1, 1, '#f2cf86');
+    for (let gx = Math.floor(off3 / 14) - 1; gx < (off3 + W) / 14 + 1; gx++) {
+      const hs = hash(gx * 13 + row * 977), x = gx * 14 - off3;
+      if (hs < 0.38) { const len = 5 + Math.floor(hash(gx + row * 31) * 8); R(c, x + Math.floor(hs * 20), y, len, 1, ROCK.crack); if (hs < 0.14) R(c, x + Math.floor(hs * 20) + len - 1, y + 1, 1, 3, ROCK.crack); }
+      else if (hs > 0.9) R(c, x + 3, y + 2, 2, 1, ROCK.hi);
+      else if (hs > 0.8) R(c, x + 6, y + 1, 2, 1, ROCK.dark);
     }
+    if (row % 2 === 0) { c.globalAlpha = 0.18; R(c, 0, y + 3, W, 2, ROCK.dark); c.globalAlpha = 1; }
   }
-  // scattered rocks and cup-leaf (behind the team)
+  // scattered rocks, cacti and woody scrub (only now and then)
   for (let seg = Math.floor(off3 / 30) - 1; seg < (off3 + W) / 30 + 1; seg++) {
     const hs = hash(seg + 5000), x = seg * 30 - off3 + Math.floor(hash(seg + 6000) * 18), y = gy + 6 + Math.floor(hash(seg + 7000) * 12);
-    if (hs < 0.16) drawRock(c, x, y); else if (hs < 0.28) drawCupLeaf(c, x, y, false);
+    if (hs < 0.16) drawRock(c, x, y); else if (hs < 0.23) drawCactus(c, x, y, hs < 0.19 ? 0 : 1); else if (hs < 0.28) drawBush(c, x, y, false);
   }
   // props from events (in world coordinates)
   if (fx) for (const p of fx.props) {
@@ -318,7 +358,7 @@ function drawDesert(c, t, scroll, fx) {
     if (x < -80 || x > W + 80) continue;
     if (p.kind === 'waystone') drawWaystone(c, x, gy + 14);
     else if (p.kind === 'caravan') { drawWagon(c, x, gy + 10); drawWagon(c, x + 34, gy + 8); drawParts(c, LOOKS.caravaner(0, (t % 3000) < 150), x + 70, gy + 12, -1); R(c, x + 62, gy + 9, 4, 3, '#3a2418'); for (let k = 0; k < 3; k++) { const ph = ((t / 1400) + k / 3) % 1; c.globalAlpha = 0.6 * (1 - ph); R(c, x + 63 + Math.sin(ph * 6) * 2, gy + 6 - ph * 14, 2, 2, '#f4ecd8'); } c.globalAlpha = 1; }
-    else if (p.kind === 'hollow') { R(c, x - 10, gy + 10, 60, 2, '#c99252'); drawCupLeaf(c, x, gy + 12, true); drawCupLeaf(c, x + 14, gy + 10, false); drawCupLeaf(c, x + 26, gy + 13, true); drawCupLeaf(c, x + 38, gy + 11, false); }
+    else if (p.kind === 'cacti') { drawBush(c, x, gy + 10, true); drawCactus(c, x + 18, gy + 12, 0); drawCactus(c, x + 28, gy + 11, 1); drawCactus(c, x + 40, gy + 13, 0); drawCactus(c, x + 48, gy + 10, 0); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
 }
@@ -326,18 +366,18 @@ function drawDesert(c, t, scroll, fx) {
 function drawWeather(c, t, kind, k) {
   if (k <= 0) return;
   if (kind === 'veil') {
-    c.globalAlpha = 0.55 * k; R(c, 0, 0, W, H, '#d8b88a');
-    for (let i = 0; i < 6; i++) { const y = 40 + i * 22, x = ((t * 0.02 * (1 + i * 0.2)) % (W + 120)) - 120; c.globalAlpha = 0.25 * k; R(c, W - x - 120, y, 160, 8, '#efd9b0'); }
+    c.globalAlpha = 0.55 * k; R(c, 0, 0, W, H, '#c98a60');
+    for (let i = 0; i < 6; i++) { const y = 40 + i * 22, x = ((t * 0.02 * (1 + i * 0.2)) % (W + 120)) - 120; c.globalAlpha = 0.25 * k; R(c, W - x - 120, y, 160, 8, '#e6b08a'); }
     c.globalAlpha = 1;
   } else if (kind === 'rain') {
-    c.globalAlpha = 0.25 * k; R(c, 0, 0, W, H, '#2a2050'); c.globalAlpha = 0.7 * k;
-    for (let i = 0; i < 70; i++) { const x = Math.floor((hash(i) * W * 1.3 - t * 0.06 + W * 4) % W), y = Math.floor((hash(i + 50) * H + t * 0.22) % H); R(c, x, y, 1, 3, '#bcd0ff'); R(c, x - 1, y + 3, 1, 2, '#bcd0ff'); }
+    c.globalAlpha = 0.25 * k; R(c, 0, 0, W, H, '#2a3a60'); c.globalAlpha = 0.7 * k;
+    for (let i = 0; i < 70; i++) { const x = Math.floor((hash(i) * W * 1.3 - t * 0.06 + W * 4) % W), y = Math.floor((hash(i + 50) * H + t * 0.22) % H); R(c, x, y, 1, 3, '#d0e0ff'); R(c, x - 1, y + 3, 1, 2, '#d0e0ff'); }
     c.globalAlpha = 1;
   }
 }
-// dust blowing past, always
+// red dust blowing past, always
 function drawDust(c, t) {
   c.globalAlpha = 0.5;
-  for (let k = 0; k < 24; k++) { const x = Math.floor((hash(k) * W * 2 - t * 0.03 * (1 + hash(k + 1))) % W + W) % W, y = 100 + Math.floor(hash(k + 2) * 75); R(c, x, y, 1, 1, '#f4ecd8'); }
+  for (let k = 0; k < 24; k++) { const x = Math.floor((hash(k) * W * 2 - t * 0.03 * (1 + hash(k + 1))) % W + W) % W, y = 100 + Math.floor(hash(k + 2) * 75); R(c, x, y, 1, 1, '#e8b890'); }
   c.globalAlpha = 1;
 }

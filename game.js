@@ -1,5 +1,5 @@
 // ---------- game: rules, timers, saving, and all the screens ----------
-const SAVE_KEY = 'telmari-expedition-v1';
+const SAVE_KEY = 'telmari-expedition-v2';
 const EVENT_TIMEOUT = 25000;  // ms to choose before the team decides on its own
 const LINE_GAP = 3200;        // ms between lines of a conversation
 const REST_MS = 3 * 60000;    // rest after an injury
@@ -16,10 +16,12 @@ function fmt(ms) { ms = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(
 function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); }
 
 // ---- save / load ----
-function fresh() { return { v: 1, reefs: 0, finds: {}, lore: [], rest: {}, exp: null, trips: 0, last: null }; }
-function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 1) return Object.assign(fresh(), s); } catch (e) { } return fresh(); }
+// diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
+function fresh() { return { v: 2, reefs: 0, rest: {}, exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 } }; }
+function load() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.v === 2) return Object.assign(fresh(), s); } catch (e) { } return fresh(); }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 let S = load();
+function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.level <= top); }
 
 // ---- characters ----
 function status(id) {
@@ -33,6 +35,7 @@ function statusText(id) {
   if (st === 'resting') return 'Resting · ' + fmt(S.rest[id] - now());
   return 'Ready';
 }
+function tagsHTML(id) { const C = CHARACTERS[id]; return TAG_KINDS.map(k => `<i class="tag t-${k}">${esc(C.tags[k])}</i>`).join(''); }
 
 // =====================================================================
 // EXPEDITIONS
@@ -40,7 +43,8 @@ function statusText(id) {
 // So the trip plays out the same whether the player watches, leaves, or closes the game.
 // =====================================================================
 function lengthOf(e) { return LOCATIONS[e.loc].lengths.find(l => l.id === e.len); }
-function makeExp(team, lenId) {
+function diffOf(e) { return LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff) || LOCATIONS[e.loc].difficulties[0]; }
+function makeExp(team, lenId, diffLevel) {
   const L = LOCATIONS[LOC_ID], len = L.lengths.find(l => l.id === lenId), dur = len.min * 60000;
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
@@ -60,10 +64,10 @@ function makeExp(team, lenId) {
     for (let pass = 0; pass < 3; pass++) for (const ev of evs) if (t + span > ev.t - 2000 && t < ev.t + EVENT_TIMEOUT + 3000) t = ev.t + EVENT_TIMEOUT + 3000;
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: pool[j] });
   }
-  return { loc: LOC_ID, len: lenId, team, start: now(), dur, seed, evs, talk, done: false };
+  return { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, evs, talk, done: false };
 }
 function elapsed(e) { return Math.min(now() - e.start, e.dur); }
-function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => [i, ch]).filter(([, ch]) => !ch.need || team.includes(ch.need)); }
+function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => [i, ch]).filter(([, ch]) => !ch.need || tagHolder(team, ch.need)); }
 function defIndex(ev) { return EVENTS[ev.id].choices.findIndex(ch => ch.def); }
 function outcome(ev) {
   const ch = EVENTS[ev.id].choices[ev.c];
@@ -71,8 +75,9 @@ function outcome(ev) {
   return Object.assign({ ok: true }, ch.out);
 }
 function fill(text, ev, team) {
-  const a = CHARACTERS[ev.a].short, other = team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
-  return text.replace(/\{a\}/g, a).replace(/\{b\}/g, b);
+  const ch = EVENTS[ev.id].choices[ev.c], a = CHARACTERS[ev.a].short, other = team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
+  const holder = ch && ch.need ? tagHolder(team, ch.need) : null, t = holder ? CHARACTERS[holder].short : a;
+  return (text || '').replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{t\}/g, t);
 }
 function eventEnd(ev, el) { return ev.c !== null ? ev.ct : el; }
 // time actually spent walking (the team stops while an event waits for a choice)
@@ -90,21 +95,17 @@ function chooseEvent(ev, i, auto) {
 function lootText(o) {
   const bits = [];
   if (o.reefs) bits.push(`${icon('reefs')}+${o.reefs} reefs`);
-  if (o.finds) for (const k in o.finds) bits.push(`${icon(k)}+${o.finds[k]} ${FINDS[k].name}`);
   if (o.morale) bits.push(`+${o.morale}% good spirits`);
-  if (o.lore && !S.lore.includes(o.lore)) bits.push(`${icon('codex')}codex: ${LORE[o.lore].title}`);
   if (o.injure) bits.push(`${icon('rest')}needs rest`);
   return bits.join(' · ');
 }
 // everything gained so far on this trip
 function tally(e) {
-  const T = { reefs: 0, finds: {}, lore: [], morale: 0, injured: [] };
+  const T = { reefs: 0, morale: 0, injured: [] };
   for (const ev of e.evs) {
     if (ev.c === null) continue;
     const o = outcome(ev);
     T.reefs += o.reefs || 0; T.morale += o.morale || 0;
-    if (o.finds) for (const k in o.finds) T.finds[k] = (T.finds[k] || 0) + o.finds[k];
-    if (o.lore && !T.lore.includes(o.lore)) T.lore.push(o.lore);
     if (o.injure && !T.injured.includes(ev.a)) T.injured.push(ev.a);
   }
   return T;
@@ -140,14 +141,10 @@ function logHTML(list) {
 function finishTrip() {
   const e = S.exp; if (!e) return;
   for (const ev of e.evs) if (ev.c === null) chooseEvent(ev, defIndex(ev), true);
-  const L = LOCATIONS[e.loc], len = lengthOf(e), T = tally(e), r = rng(e.seed ^ 0x9e3779b9);
-  const total = L.loot.reduce((s, [, w]) => s + w, 0);
-  for (let i = 0; i < len.finds; i++) { let x = r() * total; for (const [k, w] of L.loot) { if ((x -= w) < 0) { T.finds[k] = (T.finds[k] || 0) + 1; break; } } }
-  const base = Math.round(len.reefs * (1 + T.morale / 100));
-  const rep = { loc: e.loc, len: e.len, team: e.team, base, morale: T.morale, evReefs: T.reefs, reefs: base + T.reefs, finds: T.finds, lore: T.lore.filter(k => !S.lore.includes(k)), injured: T.injured, log: buildLog(e, e.dur) };
+  const len = lengthOf(e), dif = diffOf(e), T = tally(e);
+  const base = Math.round(len.reefs * dif.reefs * (1 + T.morale / 100));
+  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, morale: T.morale, evReefs: T.reefs, reefs: base + T.reefs, injured: T.injured, log: buildLog(e, e.dur) };
   S.reefs += rep.reefs;
-  for (const k in T.finds) S.finds[k] = (S.finds[k] || 0) + T.finds[k];
-  for (const k of rep.lore) S.lore.push(k);
   for (const id of T.injured) S.rest[id] = now() + REST_MS;
   S.last = rep; S.exp = null; S.trips++;
   save();
@@ -164,7 +161,7 @@ function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; mod
 function openEvent(ev) {
   const e = S.exp, E = EVENTS[ev.id], def = defIndex(ev);
   const btns = choicesFor(ev, e.team).map(([i, ch]) => {
-    const tags = (ch.need ? `<span class="chip who-${ch.need}">${CHARACTERS[ch.need].short}</span>` : '') + (ch.risk ? '<span class="chip risky">Risky</span>' : '') + (i === def ? '<span class="chip safe">Safe</span>' : '');
+    const tags = (ch.need ? `<span class="chip tag-chip">${esc(ch.need)}</span>` : '') + (ch.risk ? '<span class="chip risky">Risky</span>' : '') + (i === def ? '<span class="chip safe">Safe</span>' : '');
     return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${tags}</button>`;
   }).join('');
   openModal(`<p class="kicker">Something on the road</p><h2>${esc(E.title)}</h2><p class="story">${esc(E.text)}</p>
@@ -194,10 +191,8 @@ function updateEventTimer() {
 function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} reefs</b> <small>${rep.base} pay${rep.morale ? ` (with +${rep.morale}% for good spirits)` : ''}${rep.evReefs ? ` + ${rep.evReefs} found on the way` : ''}</small></li>`];
-  for (const k in rep.finds) rows.push(`<li>${icon(k)}<b>+${rep.finds[k]} ${FINDS[k].name}</b></li>`);
-  for (const k of rep.lore) rows.push(`<li>${icon('codex')}<b>New in the codex:</b> ${LORE[k].title}</li>`);
   for (const id of rep.injured) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[id].short} needs rest</b> <small>${REST_MS / 60000} min</small></li>`);
-  openModal(`<p class="kicker">Field report · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
+  openModal(`<p class="kicker">Field report · Difficulty ${rep.diff} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
     <p class="sub">${names(rep.team)}</p>
     <ul class="rewards">${rows.join('')}</ul>
     <details><summary>Read the full field log</summary><div class="log">${logHTML(rep.log)}</div></details>
@@ -206,19 +201,16 @@ function showReport(rep) {
 }
 function showProfile(id) {
   const C = CHARACTERS[id];
-  openModal(`<div class="prof"><span class="pf" data-id="${id}" data-s="4"></span><div><p class="kicker">${esc(C.role)}</p><h2>${esc(C.name)}</h2>
-    <p class="sub">${esc(C.species)} · ${esc(C.origin)}</p><p class="status s-${status(id)}">${statusText(id)}</p></div></div>
+  openModal(`<div class="prof"><span class="pf" data-id="${id}" data-s="4"></span><div><p class="kicker">${esc(C.tags.occupation)}</p><h2>${esc(C.name)}</h2>
+    <p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p></div></div>
+    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${k}</small><i class="tag t-${k}">${esc(C.tags[k])}</i></span>`).join('')}</div>
     <p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
-function showText(kicker, title, text) {
-  openModal(`<p class="kicker">${esc(kicker)}</p><h2>${esc(title)}</h2><p class="story">${esc(text)}</p><button class="big" id="okBtn">Close</button>`, 'info');
-  $('okBtn').onclick = closeModal;
-}
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.1</p>
-    <p class="story">Send adventurers from the Seneo Expedition Society into the world. Trips run in real time, even with the game closed. Along the way, choices pop up. Pick one for a better reward, or ignore it and the team will play it safe. Characters chat as they walk.</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.2</p>
+    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Along the way, choices pop up. Pick one for a better reward, or ignore it and the team will play it safe. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -234,12 +226,12 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // SCREENS (the panel beside / under the picture)
 // =====================================================================
 let screen = S.exp ? 'exp' : 'hall';
-const plan = { team: [], len: 'short' };
+const plan = { team: [], len: 'short', diff: 1 };
 function fillPortraits() { for (const el of document.querySelectorAll('.pf')) if (!el.firstChild) el.appendChild(portrait(el.dataset.id, +(el.dataset.s || 2))); }
 function charCard(id, toggle) {
   const C = CHARACTERS[id], st = status(id), on = toggle && plan.team.includes(id);
   return `<button class="char${on ? ' on' : ''}${toggle && st !== 'ready' ? ' off' : ''}" data-id="${id}" ${toggle && st !== 'ready' ? 'disabled' : ''}>
-    <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span>${esc(C.role)} · ${esc(C.species)}</span>
+    <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span class="tags">${tagsHTML(id)}</span>
     <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
 }
 function render() {
@@ -258,36 +250,35 @@ function hallHTML() {
     const len = lengthOf(e);
     expCard = e.done
       ? `<div class="card exp done"><p><b>${names(e.team)}</b> ${e.team.length > 1 ? 'are' : 'is'} back from the ${LOCATIONS[e.loc].name}!</p><button class="big" id="homeBtn">Hear their report</button></div>`
-      : `<div class="card exp"><p class="kicker">On expedition · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
+      : `<div class="card exp"><p class="kicker">On expedition · Difficulty ${e.diff} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
          <div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><button class="small" id="watchBtn">Watch</button></div></div>`;
   }
-  const finds = Object.keys(S.finds).filter(k => S.finds[k] > 0);
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
-  return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to the Society. Two members are ready to go. Plan a trip to the desert's edge. A Short Survey takes 2 minutes.</p></div>` : ''}
+  return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan a trip to the Veiled Desert. A Short Survey takes 2 minutes.</p></div>` : ''}
     ${expCard}
-    <h3>Adventurers</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, false)).join('')}</div>
+    <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, false)).join('')}</div>
     ${!e ? `<button class="big" id="planBtn" ${anyReady ? '' : 'disabled'}>Plan an expedition</button>` : ''}
-    <h3>Stash</h3>
-    <div class="stash">${finds.length ? finds.map(k => `<button class="find" data-f="${k}">${icon(k)}<span>${FINDS[k].name}</span><b>${S.finds[k]}</b></button>`).join('') : '<p class="hint">Nothing yet. Finds from expeditions are kept here.</p>'}</div>
-    <h3>Codex <span class="count">${S.lore.length}/${Object.keys(LORE).length}</span></h3>
-    <div class="codex">${S.lore.length ? S.lore.map(k => `<button class="lore" data-l="${k}">${icon('codex')}${esc(LORE[k].title)}</button>`).join('') : '<p class="hint">Things the team learns about the world are written here.</p>'}</div>
     ${S.last ? '<button class="link" id="lastBtn">Read the last field report</button>' : ''}`;
 }
 function planHTML() {
-  const L = LOCATIONS[LOC_ID];
+  const L = LOCATIONS[LOC_ID], diffs = unlockedDiffs(LOC_ID);
   plan.team = plan.team.filter(id => status(id) === 'ready');
+  if (!diffs.some(d => d.level === plan.diff)) plan.diff = diffs[0].level;
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
     <h3>1 · Who goes</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, true)).join('')}</div>
     <h3>2 · Where</h3>
-    <div class="card loc on"><p class="kicker">Tier ${L.tier} · ${esc(L.region)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
-    <div class="card loc locked"><p class="hint">More places will open as the Society's maps grow.</p></div>
-    <h3>3 · How long</h3>
-    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${l.events} events · ${l.reefs}+ reefs</small></button>`).join('')}</div>
+    <div class="card loc on"><p class="kicker">${esc(L.region)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
+    <div class="card loc locked"><p class="hint">More places will open up as you play.</p></div>
+    <h3>3 · Difficulty</h3>
+    <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level}</button>`).join('')}</div>
+    <p class="hint">Higher difficulties unlock through play.</p>
+    <h3>4 · How long</h3>
+    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${l.events} events · ${Math.round(l.reefs * (diffs.find(d => d.level === plan.diff) || diffs[0]).reefs)}+ reefs</small></button>`).join('')}</div>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out' : 'Pick at least one adventurer'}</button>`;
 }
 function expHTML() {
   const e = S.exp, L = LOCATIONS[e.loc], len = lengthOf(e);
-  return `<div class="row head"><div><p class="kicker">${esc(len.name)} · ${names(e.team)}</p><h2>${esc(L.name)}</h2></div><button class="small ghost" id="hallBtn">Guild hall</button></div>
+  return `<div class="row head"><div><p class="kicker">Difficulty ${e.diff} · ${esc(len.name)} · ${names(e.team)}</p><h2>${esc(L.name)}</h2></div><button class="small ghost" id="hallBtn">Hall</button></div>
     <div class="card"><div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div></div>
     ${e.done ? '<button class="big" id="homeBtn">Welcome them home</button>' : ''}
     <h3>Found so far</h3><div id="sofar" class="sofar"></div>
@@ -303,7 +294,7 @@ function wire() {
   on('lastBtn', () => showReport(S.last));
   on('goBtn', () => {
     if (!plan.team.length || S.exp) return;
-    S.exp = makeExp(plan.team, plan.len); save();
+    S.exp = makeExp(plan.team, plan.len, plan.diff); save();
     screen = 'exp'; render();
   });
   for (const b of document.querySelectorAll('.char')) b.onclick = () => {
@@ -312,8 +303,7 @@ function wire() {
     else showProfile(id);
   };
   for (const b of document.querySelectorAll('.len')) b.onclick = () => { plan.len = b.dataset.len; render(); };
-  for (const b of document.querySelectorAll('.find')) b.onclick = () => showText('Stash', FINDS[b.dataset.f].name, FINDS[b.dataset.f].desc);
-  for (const b of document.querySelectorAll('.lore')) b.onclick = () => showText('Codex', LORE[b.dataset.l].title, LORE[b.dataset.l].text);
+  for (const b of document.querySelectorAll('.diff')) b.onclick = () => { plan.diff = +b.dataset.diff; render(); };
 }
 // The parts of the panel that change every second
 let lastLogN = -1, lastSofar = '';
@@ -335,8 +325,7 @@ function renderLive(force) {
   if (so) {
     const T = tally(e), bits = [];
     if (T.reefs) bits.push(`${icon('reefs')}${T.reefs} reefs`);
-    for (const k in T.finds) bits.push(`${icon(k)}${T.finds[k]} ${FINDS[k].name}`);
-    for (const k of T.lore) bits.push(`${icon('codex')}${LORE[k].title}`);
+    if (T.morale) bits.push(`+${T.morale}% good spirits`);
     const html = bits.length ? bits.map(b => `<span>${b}</span>`).join('') : '<p class="hint">Nothing yet. Pay of ' + lengthOf(e).reefs + ' reefs comes on return.</p>';
     if (force || html !== lastSofar) { lastSofar = html; so.innerHTML = html; }
   }
@@ -368,7 +357,7 @@ function tick() {
 }
 
 // =====================================================================
-// THE PICTURE: draws the guild hall or the desert every frame
+// THE PICTURE: draws the hall or the desert every frame
 // =====================================================================
 const cv = $('cv'), cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
 const HW = {};
@@ -386,7 +375,7 @@ function updateHall(dt, t) {
     } else { h.face = Math.sign(d); h.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.025); h.walkT += dt; }
   }
 }
-const blinkOf = (id, t) => ((t + (id === 'ilo' ? 0 : 1700)) % 3600) < 140;
+const blinkOf = (id, t) => ((t + (id === 'johr' ? 0 : 1700)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
 function drawHall(t) {
   cx.drawImage(HALL_BG, 0, 0);
@@ -421,7 +410,6 @@ function drawExpedition(t) {
   drawDesert(cx, t, scroll, fx);
   bubbles = [];
   const xs = e.team.length > 1 ? [150, 126] : [140];
-  // Ilo walks in front when both go (the scout leads)
   e.team.forEach((id, n) => {
     const x = xs[n], frame = waiting ? 0 : (Math.floor(wt / 150) % 4);
     drawChar(cx, id, x, DES.feet + n, { frame, face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t });
@@ -431,7 +419,7 @@ function drawExpedition(t) {
   // speech bubbles for the conversation happening right now
   for (const k of e.talk) convo(k).forEach(([who, text], n) => {
     const st = k.t + n * LINE_GAP;
-    if (el >= st && el < st + LINE_GAP - 250) { const i = e.team.indexOf(who); if (i >= 0) bubbles.push({ x: xs[i], y: DES.feet + HITBOX[who][1] - 3, text, who }); }
+    if (el >= st && el < st + LINE_GAP - 250) { const i = e.team.indexOf(who); if (i >= 0) bubbles.push({ x: xs[i], y: DES.feet + i + HITBOX[who][1] - 3, text, who }); }
   });
   if (el >= e.dur) bubbles.push({ x: xs[0], y: DES.feet + HITBOX[e.team[0]][1] - 3, text: 'Time to head home.', who: e.team[0] });
 }
@@ -443,7 +431,7 @@ function drawPlanPreview(t) {
   drawDust(cx, t);
   bubbles = [];
 }
-// speech bubbles and labels as crisp HTML on top of the canvas
+// speech bubbles as crisp HTML on top of the canvas
 const overlay = $('overlay'), bubEls = [];
 function drawOverlay() {
   while (bubEls.length < bubbles.length) { const d = document.createElement('div'); d.className = 'bub'; overlay.appendChild(d); bubEls.push(d); }
@@ -454,7 +442,6 @@ function drawOverlay() {
     d.className = 'bub who-' + b.who;
     d.style.left = (b.x / W * 100) + '%'; d.style.top = (b.y / H * 100) + '%';
   });
-  overlay.classList.toggle('hall', screen === 'hall' || (screen !== 'exp' && screen !== 'plan'));
 }
 let lastT = performance.now();
 function frame(t) {
@@ -465,14 +452,14 @@ function frame(t) {
   drawOverlay();
   requestAnimationFrame(frame);
 }
-// Tap a character in the guild hall to see who they are
+// Tap a character in the hall to see who they are
 cv.addEventListener('click', ev => {
   if (screen !== 'hall') return;
   const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
   for (const id of CHAR_ORDER) {
     const st = status(id), fl = HALL.floors[CHARACTERS[id].floor];
     if (st === 'away') continue;
-    const [bx, by, bw, bh] = st === 'resting' ? [HALL.beds[id] - HALL.beds[id], -14, 24, 14] : HITBOX[id];
+    const [bx, by, bw, bh] = st === 'resting' ? [0, -14, 24, 14] : HITBOX[id];
     const ox = st === 'resting' ? HALL.beds[id] : HW[id].x, oy = st === 'resting' ? 106 : fl.feet;
     if (x >= ox + bx - 3 && x <= ox + bx + bw + 3 && y >= oy + by - 3 && y <= oy + by + bh + 3) { showProfile(id); return; }
   }

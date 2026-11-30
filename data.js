@@ -1,104 +1,99 @@
 // ---------- data: everything that is content (characters, places, events, dialogue) ----------
 // Text marked PLACEHOLDER was invented for the prototype and can be changed freely.
-// Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when travelling alone).
+// Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when travelling alone),
+// {t} = the team member whose tag a choice needs (falls back to {a}).
 
-// ---- Characters (PLACEHOLDER names and backgrounds) ----
+const GROUP = 'The Wayfarers';   // PLACEHOLDER name of the adventuring group
+
+// ---- Characters ----
+// tags: race, location and occupation (more kinds of tags will be added later, as the owner decides).
 const CHARACTERS = {
-  ilo: {
-    id: 'ilo', name: 'Ilo Marren', short: 'Ilo',
-    species: 'Human', origin: 'Seneo, Syana Empire', role: 'Fisher-scout',
-    bio: 'Grew up mending nets on the Uwaji Bay docks, then spent two cycles as a deckhand in the Idle Fleet, which mostly meant waiting. Reads wind and sand the way other people read faces. Still talks to the sea out of habit, even in the desert.',
-    floor: 0
-  },
-  brask: {
-    id: 'brask', name: 'Brask Tollen', short: 'Brask',
-    species: 'Dwarf', origin: 'Kimenzo, Syana Empire', role: 'Alchemist',
-    bio: 'Left the alchemy schools of Kimenzo one exam short of a seal, and does not like to talk about which exam. Carries more reagents than food. Believes every vein follows a rule if you are patient enough to find it, and that most explosions are educational.',
+  johr: {
+    id: 'johr', name: 'Johr Waanu', short: 'Johr',
+    tags: { race: 'Dilucid Human', location: 'Seneo', occupation: 'Herbalist' },
+    bio: 'Raised in a garden district of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of cinnamon bark. Burns in the lightest breeze, as Dilucid skin does, and refuses to give up the outdoors anyway. Knows every plant that grows along the Belt, and is curious about the ones that do not. (PLACEHOLDER background)',
     floor: 1
+  },
+  ashala: {
+    id: 'ashala', name: 'Ashala Neemo', short: 'Ashala',
+    tags: { race: 'Solian Human', location: 'Seneo', occupation: 'Cartographer' },
+    bio: 'Born in Seneo to a Solian family, and drawn to the blank parts of the map ever since she could hold a pencil. Charts the places the imperial surveys skipped. Runs on bursts of energy and then sleeps like a stone, and has a quiet, lasting grudge against the cold wind off the ice. (PLACEHOLDER background)',
+    floor: 0
   }
 };
-const CHAR_ORDER = ['ilo', 'brask'];
-
-// ---- Things the team can bring home ----
-const FINDS = {
-  vein_glass:   { name: 'Vein Glass',        desc: 'Sand fused into glass along a Chaos vein. Alchemists pay well for it.' },
-  cup_leaf:     { name: 'Cup-leaf Cuttings',  desc: 'Cuttings from a desert plant whose leaves hold water. The Seneo gardens would take them.' },
-  map_fragment: { name: 'Map Fragment',       desc: 'A scrap of old survey map. Most of it is sand. Enough of them might point somewhere new.' },
-  rainwater:    { name: 'Desert Rainwater',   desc: 'Rare, and oddly pure. Brask insists it behaves differently in a formula.' }
-};
-
-// ---- Codex entries (unlocked by events) ----
-const LORE = {
-  veins:       { title: 'Chaos Veins', text: 'Invisible lines of Chaos energy run through the ground. Where one surfaces under sand, the grains fuse into glass along a line as straight as a ruler. Alchemists call it vein glass.' },
-  cup_leaf:    { title: 'Cup-leaf', text: 'A low plant whose leaves grow as shallow cups. They catch fog or rain and hold it for a long while. A hollow full of cup-leaf means water, and usually company.' },
-  waystones:   { title: 'Imperial Waystones', text: 'Squat stones carved with the distance to Seneo, set along roads the empire once kept open into the desert. Most of the roads are gone. The stones are still pointing.' },
-  the_veil:    { title: 'The Veil', text: 'The cold wind off the Belt picks up fine dust at the desert\'s edge and carries it sunward in slow walls. Caravaners call it the veil. It rarely hurts anyone. It just makes the world disappear for a while.' },
-  caravans:    { title: 'Salt Caravans', text: 'Salt from the coast goes inland by wagon, wrapped in cream canvas against the sun. The caravaners know every well and every rumor between Seneo and the dunes, and will trade either for a good cup of tea.' },
-  fog_beetles: { title: 'Fog Beetles', text: 'Black-shelled beetles that climb dune crests when fog drifts in from the Belt and drink what gathers on their backs. Follow their tracks downhill and you usually find water. (PLACEHOLDER creature)' },
-  desert_rain: { title: 'Rain on the Sand', text: 'Once in a long while a storm strays far enough from Aternus to rain on the desert\'s edge. It lasts minutes. People remember it for cycles.' }
-};
+const CHAR_ORDER = ['johr', 'ashala'];
+const TAG_KINDS = ['race', 'location', 'occupation'];
+// which team member (if any) carries a tag value
+function tagHolder(team, value) { return team.find(id => Object.values(CHARACTERS[id].tags).includes(value)) || null; }
 
 // ---- Locations ----
-// lengths: min = minutes, events = how many choices pop up, talks = how many conversations, reefs = base pay, finds = random finds on return
+// A location has Difficulties (the player unlocks them through play) and trip lengths.
+// lengths: min = minutes, events = how many choices pop up, talks = how many conversations, reefs = base pay at difficulty 1.
+// difficulties: level, reefs = pay multiplier. Only level 1 exists so far.
 const LOCATIONS = {
   veiled_edge: {
-    id: 'veiled_edge', name: 'Edge of the Veiled Desert', region: 'Syanai, sunward of the Belt', tier: 1,
-    blurb: 'Where the river farms give out, the sand begins. Fog from the Belt reaches this far and no farther, and the wind carries a fine dust the caravaners call the veil. Old waystones still mark roads nobody uses.',
-    lengths: [
-      { id: 'short', name: 'Short Survey', min: 2,  events: 2, talks: 2, reefs: 15,  finds: 1 },
-      { id: 'mid',   name: 'Survey',       min: 10, events: 3, talks: 5, reefs: 60,  finds: 2 },
-      { id: 'long',  name: 'Deep Survey',  min: 60, events: 5, talks: 9, reefs: 300, finds: 5 }
+    id: 'veiled_edge', name: 'Edge of the Veiled Desert', region: 'Syanai, sunward of the Belt',
+    blurb: 'Where the river farms give out, the land turns to rust-red stone and hard-packed soil. Only a few squat cacti and short, woody scrub grow here. The cold wind off the Belt carries fine red dust, and old waystones still mark roads nobody uses.',
+    difficulties: [
+      { level: 1, reefs: 1 }
     ],
-    events: ['vein_line', 'cup_hollow', 'waystone', 'the_veil', 'salt_caravan', 'desert_rain'],
-    loot: [['cup_leaf', 3], ['vein_glass', 2], ['map_fragment', 1]]
+    lengths: [
+      { id: 'short', name: 'Short Survey', min: 2,  events: 2, talks: 2, reefs: 15 },
+      { id: 'mid',   name: 'Survey',       min: 10, events: 3, talks: 5, reefs: 60 },
+      { id: 'long',  name: 'Deep Survey',  min: 60, events: 5, talks: 9, reefs: 300 }
+    ],
+    events: ['vein_line', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan', 'desert_rain']
   }
 };
 
 // ---- Events ----
-// Each choice has `out` (a sure result) or `risk` ({chance, ok, bad}). `need` = only offered when that character is on the team.
-// Exactly one choice per event is `def: true`: that is what the team does when nobody chooses in time. It is always safe.
-// A result can give: reefs, finds {id: count}, lore (codex id), morale (adds % to the base pay), injure (the {a} character rests after the trip).
+// Each choice has `out` (a sure result) or `risk` ({chance, ok, bad}). `need` = a tag value (race, location or occupation):
+// the choice is only offered when someone on the team has it. Exactly one choice per event is `def: true`: that is what the team
+// does when nobody chooses in time, and it is always safe.
+// A result can give: reefs, morale (adds % to the base pay), injure (the {a} character rests after the trip).
 const EVENTS = {
   vein_line: {
     title: 'A Line of Glitter', scene: 'glitter',
-    text: 'The sand ahead sparkles in a perfectly straight line that runs off toward the horizon. Where it crosses a dune, the grains have fused into glass.',
+    text: 'The rust-red stone ahead is cut by a perfectly straight, glittering line, where the rock has fused into glass. It runs off toward the horizon like a ruler stroke.',
     choices: [
-      { label: 'Mark it on the map and keep moving', def: true, out: { text: '{a} pins the line on the map. Someone at the Society will want to know.', reefs: 5, lore: 'veins' } },
-      { label: 'Brask takes a careful sample', need: 'brask', out: { text: 'Brask spends a long time on his knees with a little hammer, muttering. He comes back with two clean pieces of vein glass and a very satisfied look.', finds: { vein_glass: 2 }, lore: 'veins' } },
-      { label: 'Break off a big chunk', risk: { chance: 0.6,
-        ok:  { text: 'It comes away in one heavy, glittering piece. Worth the extra weight.', finds: { vein_glass: 2 }, lore: 'veins' },
-        bad: { text: 'The glass shatters into useless splinters, and one of them finds {a}\'s hand. Nothing serious, but it will need rest.', injure: true, lore: 'veins' } } }
+      { label: 'Note it and keep moving', def: true, out: { text: '{a} notes the line and the team walks on. Somebody will pay for that.', reefs: 5 } },
+      { label: 'Chart the line\'s course', need: 'Cartographer', out: { text: '{t} paces the line out and sketches it onto a clean page. A straight vein like that is worth money to anyone who can find it again.', reefs: 25 } },
+      { label: 'Break off a big piece of glass', risk: { chance: 0.6,
+        ok:  { text: 'It comes away in one heavy, glittering piece. Worth the extra weight.', reefs: 40 },
+        bad: { text: 'The glass shatters, and a splinter finds {a}\'s hand. Nothing serious, but it will need rest.', injure: true } } }
     ]
   },
-  cup_hollow: {
-    title: 'A Hollow of Cup-leaf', scene: 'hollow',
-    text: 'Down between two dunes, a hollow full of low cup-leaf plants. Every leaf still holds a mouthful of water from the last fog. Small tracks lead away downhill.',
+  cactus_stand: {
+    title: 'A Stand of Cactus', scene: 'cacti',
+    text: 'In a crack where the stone has trapped a little soil, a cluster of squat cacti grows, fat with water. A woody bush leans over them for shade.',
     choices: [
-      { label: 'Refill the flasks and move on', def: true, out: { text: 'Cool water, and the flasks are full again. Small mercies.', lore: 'cup_leaf', morale: 5 } },
-      { label: 'Take cuttings for the Seneo gardens', out: { text: 'The plants come up easily from the soft sand. The gardeners at home will be glad of them.', finds: { cup_leaf: 3 }, lore: 'cup_leaf' } },
-      { label: 'Ilo follows the little tracks', need: 'ilo', out: { text: 'Ilo follows the tracks to a line of black beetles drinking from a seep, and finds an old survey scrap pinned under a stone beside it.', finds: { map_fragment: 1 }, lore: 'fog_beetles' } }
+      { label: 'Rest in the shade for a while', def: true, out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.', morale: 5 } },
+      { label: 'Pick the safe ones for water and medicine', need: 'Herbalist', out: { text: '{t} knows which of them are safe to cut. The flasks fill, and a few useful stems go into the bag.', reefs: 15, morale: 10 } },
+      { label: 'Cut one open for water', risk: { chance: 0.5,
+        ok:  { text: 'Cool, clean water. A lucky guess.', reefs: 10, morale: 10 },
+        bad: { text: 'Bitter sap. {a} spends the rest of the afternoon feeling sick, and will need rest.', injure: true } } }
     ]
   },
   waystone: {
     title: 'A Half-buried Waystone', scene: 'waystone',
-    text: 'A squat stone, buried to its shoulders, carved in old imperial script. It gives a distance to Seneo that is wrong by about a third.',
+    text: 'A squat stone, carved in old imperial script, leaning in the rust-red ground. It gives a distance to Seneo that is wrong by about a third.',
     choices: [
-      { label: 'Copy the inscription', def: true, out: { text: '{a} copies the carving carefully. The Society pays a small bounty for these.', reefs: 10, lore: 'waystones' } },
+      { label: 'Copy the inscription', def: true, out: { text: '{a} copies the carving carefully. The Wayfarers pay a small bounty for these.', reefs: 10 } },
+      { label: 'Correct the distance on the map', need: 'Cartographer', out: { text: '{t} paces back to a known ridge and works out the true distance. "Off by a third. Wonderful." The corrected figure is worth a good deal.', reefs: 30 } },
       { label: 'Dig around the base', risk: { chance: 0.5,
-        ok:  { text: 'A hand\'s depth down, a little clay pot of old reefs. Somebody left an offering here, a long time ago.', reefs: 40, lore: 'waystones' },
-        bad: { text: 'Nothing but sand, more sand, and a sore back for {a}.', lore: 'waystones' } } },
-      { label: 'Brask reads the alchemical marks', need: 'brask', out: { text: 'Under the imperial script, faint and older, Brask finds survey marks. "They were tracking a vein," he says, and sketches the line onto a scrap of map.', finds: { map_fragment: 1 }, reefs: 10, lore: 'waystones' } }
+        ok:  { text: 'A hand\'s depth down, a little clay pot of old reefs. Somebody left an offering here, a long time ago.', reefs: 40 },
+        bad: { text: 'Nothing but hard ground, and a sore back for {a}.' } } }
     ]
   },
   the_veil: {
     title: 'The Veil Rolls In', scene: 'veil',
-    text: 'The horizon goes soft, then disappears. A wall of fine dust is coming in on the cold wind, slow and silent.',
+    text: 'The horizon goes soft, then disappears. A wall of fine red dust is coming in on the cold wind, slow and silent.',
     choices: [
-      { label: 'Shelter behind a dune and wait', def: true, out: { text: 'The team sits with their scarves over their faces until the world comes back. Lost time, nothing worse.', lore: 'the_veil' } },
-      { label: 'Ilo leads by the feel of the wind', need: 'ilo', out: { text: 'Ilo keeps the cold wind on the back of the neck and walks a straight line through the dust. When it clears, they are further than they had hoped, beside something half-buried.', reefs: 25, finds: { map_fragment: 1 }, lore: 'the_veil' } },
+      { label: 'Shelter behind a boulder and wait', def: true, out: { text: 'The team sits with scarves over their faces until the world comes back. Lost time, nothing worse.' } },
+      { label: 'Navigate by the ridges', need: 'Cartographer', out: { text: '{t} had fixed three ridges on the map before the dust arrived, and walks a straight line through it. They come out far ahead.', reefs: 25 } },
       { label: 'Push through blind', risk: { chance: 0.55,
-        ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', reefs: 25, lore: 'the_veil' },
-        bad: { text: '{a} misses a step on a dune face and comes down hard. Bruised and sandy, but walking.', injure: true, lore: 'the_veil' } } }
+        ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', reefs: 25 },
+        bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, but walking.', injure: true } } }
     ]
   },
   salt_caravan: {
@@ -106,17 +101,17 @@ const EVENTS = {
     text: 'Three wagons wrapped in cream canvas, heading inland with salt from the coast. The caravaners wave. One of them is already boiling water.',
     choices: [
       { label: 'Wave back and keep walking', def: true, out: { text: 'Friendly waves in both directions. Out here, that counts for something.', reefs: 5 } },
-      { label: 'Share their tea and trade rumors', out: { text: 'An hour of tea and gossip. The caravaners know every well between here and the dunes, and they sell {a} an old map scrap for the price of a story.', finds: { map_fragment: 1 }, lore: 'caravans', morale: 10 } },
-      { label: 'Brask sells them lamp powder', need: 'brask', out: { text: 'Brask turns out to be a shameless salesman. The caravaners leave with three pouches of lamp powder, and Brask leaves with a heavy purse.', reefs: 35, lore: 'caravans' } }
+      { label: 'Share their tea and trade rumors', out: { text: 'An hour of tea and gossip. The caravaners know every well between here and the dunes, and the team leaves in good spirits.', reefs: 10, morale: 10 } },
+      { label: 'Trade herbal tinctures', need: 'Herbalist', out: { text: '{t} turns out to be a shameless salesman. Three tins of salve sell before the tea has cooled.', reefs: 35 } }
     ]
   },
   desert_rain: {
     title: 'Rain', scene: 'rain',
-    text: 'Rain. Real rain, out here. Fat drops leave dark spots on the sand, and the whole desert smells like stone.',
+    text: 'Rain. Real rain, out here. Fat drops darken the rust-red stone, and the whole desert smells like warm iron.',
     choices: [
-      { label: 'Stand in it and enjoy it', def: true, out: { text: 'Everyone stands with their faces turned up until it passes. Nobody says anything. Nobody needs to.', lore: 'desert_rain', morale: 15 } },
-      { label: 'Catch it in every flask you have', out: { text: 'Every container is uncorked and held up to the sky. Not much, but it is rain from the desert, and that is rare.', finds: { rainwater: 2 }, lore: 'desert_rain' } },
-      { label: 'Ilo spreads a net to catch it', need: 'ilo', out: { text: 'Ilo strings a fishing net between two walking poles, and the rain beads along it and runs into the flasks. "Told you the net was worth carrying."', finds: { rainwater: 3 }, lore: 'desert_rain', morale: 10 } }
+      { label: 'Stand in it and enjoy it', def: true, out: { text: 'Everyone stands with their faces turned up until it passes. Nobody says anything. Nobody needs to.', morale: 15 } },
+      { label: 'Catch it in every flask you have', out: { text: 'Every container is uncorked and held up to the sky. Not much, but it is rain from the desert, and people will pay for that.', reefs: 15 } },
+      { label: 'Gather the seed pods that burst open', need: 'Herbalist', out: { text: '{t} spots seed pods splitting open on the nearest bush, and collects handfuls before the rain stops. Herbalists pay well for rain-fed seed.', reefs: 30, morale: 10 } }
     ]
   }
 };
@@ -125,34 +120,34 @@ const EVENTS = {
 // pair: plays when both travel together. solo: when one goes alone. Each line is [speaker id, text].
 const DIALOGUE = {
   pair: [
-    [['ilo', 'Wind\'s coming off the ice. Feel it on your neck?'], ['brask', 'I feel sand on my neck. And in my boots. And in my beard.']],
-    [['brask', 'Did you know the Osmo Works takes the salt out of seawater in three stages?'], ['ilo', 'I know it makes the fish taste wrong.'], ['brask', 'That\'s the second stage.']],
-    [['ilo', 'Why\'d you leave Kimenzo?'], ['brask', 'Creative differences.'], ['ilo', 'With who?'], ['brask', 'The examining board. And a wall.']],
-    [['ilo', 'Two cycles in the Idle Fleet and I never once left the bay.'], ['brask', 'Why do they call it the Idle Fleet?'], ['ilo', 'You\'ve answered your own question.']],
-    [['brask', 'The sun hasn\'t moved since we left.'], ['ilo', 'It hasn\'t moved since anyone left.'], ['brask', 'Still unsettling, walking straight at it.']],
-    [['ilo', 'Sand\'s a lot like water if you squint.'], ['brask', 'It is nothing like water.'], ['ilo', 'You\'re not squinting.']],
-    [['brask', 'If I don\'t come back, my notes go to the Society.'], ['ilo', 'It\'s a survey, Brask.'], ['brask', 'Notes. Society. I\'m only saying.']],
-    [['ilo', 'Stars are getting harder to see.'], ['brask', 'Means we\'re nearer the sun. Good. I like knowing where I am.']],
-    [['brask', 'What\'s in your pack, anyway?'], ['ilo', 'Water, rope, a net.'], ['brask', 'A net. In the desert.'], ['ilo', 'You never know.']],
-    [['ilo', 'What happens if you drop that satchel?'], ['brask', 'Depends which way it lands.'], ['ilo', 'And if it lands wrong?'], ['brask', 'Then you won\'t have to carry anything home.']]
+    [['johr', 'My nose is burning. Through the scarf.'], ['ashala', 'It is not. That is the wind.'], ['johr', 'It is the sun. It is always the sun.']],
+    [['ashala', 'Hold still. I am pacing out the distance to that ridge.'], ['johr', 'You could just look at it.'], ['ashala', 'Looking is how people draw rivers in the wrong place.']],
+    [['johr', 'What do you put on your maps for ground like this?'], ['ashala', 'Rock.'], ['johr', 'Surely there is a more poetic symbol.'], ['ashala', 'A smaller rock.']],
+    [['ashala', 'I could sprint to that ridge right now.'], ['johr', 'Please do not.'], ['ashala', 'Then I would sleep for six hours.'], ['johr', 'Exactly. Please do not.']],
+    [['johr', 'Seneo smells like salt and jasmine. This place smells like a warm coin.'], ['ashala', 'Very specific.'], ['johr', 'Noticing smells is the job.']],
+    [['ashala', 'That tunic has more flowers than the bay market.'], ['johr', 'Yours has a gemstone.'], ['ashala', 'One. Tasteful.']],
+    [['ashala', 'That wind has teeth.'], ['johr', 'It is the only mercy out here.'], ['ashala', 'For you. I can feel it in my bones.']],
+    [['ashala', 'A good map shows what is there, and what is not.'], ['johr', 'There is a great deal of not.'], ['ashala', 'It will be a very honest map.']],
+    [['johr', 'I should be gathering something.'], ['ashala', 'There is nothing here.'], ['johr', 'That is exactly what a cartographer would say.']],
+    [['ashala', 'Have you ever been past the edge of the farms?'], ['johr', 'I was born in Seneo. Seneo was always the world.'], ['ashala', 'Seneo is one small mark on a very large page.']]
   ],
   solo: {
-    ilo: [
-      [['ilo', 'Nobody out here but me and the wind. Suits me fine.']],
-      [['ilo', 'Hello, sea. You\'d hate it out here.']],
-      [['ilo', 'Tracks. Small ones. Something lives out here.']],
-      [['ilo', 'Keep the cold on your neck and the sun on your face. Can\'t get lost.']]
+    johr: [
+      [['johr', 'Nothing green out here but the stubborn kind. I respect it.']],
+      [['johr', 'Hat down, scarf up. The nose still burns.']],
+      [['johr', 'Dry as paper. Even the cactus looks tired.']],
+      [['johr', 'The ground rings under my boots, like walking on a bell.']]
     ],
-    brask: [
-      [['brask', 'Talking to myself again. Best conversation I\'ve had all cycle.']],
-      [['brask', 'If this sample is what I think it is, Kimenzo can keep its seal.']],
-      [['brask', 'Left boot, right boot. Left boot, right boot. Sand.']],
-      [['brask', 'Should have brought more water. And fewer flasks. No. More flasks.']]
+    ashala: [
+      [['ashala', 'Flat. Flat. Ridge. Flat. Mark the ridge.']],
+      [['ashala', 'Nobody has drawn this part. That makes it mine.']],
+      [['ashala', 'Warm stone under my boots. Finally, something agreeable.']],
+      [['ashala', 'Pencil still sharp. That is half of surveying.']]
     ]
   },
-  // short lines said around the guild hall while waiting
+  // short lines said around the hall while waiting
   hall: {
-    ilo: ['This map ends at the river. Not much use.', 'Smells like rain. It won\'t, though.', 'Ready when you are.', 'I could sleep. Or I could go somewhere.'],
-    brask: ['Nobody touch the blue flask.', 'Almost got it. Almost.', 'If you hear a pop, that was on purpose.', 'Hm. That shouldn\'t be that color.']
+    johr: ['Dried yarrow and cinnamon bark. Someone take a sniff.', 'Remind me to water the windowsill.', 'Ready when you are.', 'Where are we going, then?'],
+    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'I could sleep. Or I could go somewhere.', 'Another blank space. Lovely.']
   }
 };

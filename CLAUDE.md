@@ -1,6 +1,6 @@
 # Telmari Expedition
 
-An active idle game set in Telmari, a tidally locked homebrew fantasy world. The player sends adventurers from the Seneo Expedition Society on timed expeditions, makes optional choices when events pop up, watches the characters talk, and collects rewards. `TELMARI_GAME_SPEC.md` is the original (AI-written) design brief and world primer. Treat its design ideas as suggestions, not decisions; the owner is deciding the design step by step.
+An active idle game set in Telmari, the owner's own homebrew world (a tidally locked planet). The player sends members of an adventuring group (currently called **The Wayfarers**, a placeholder name) on timed expeditions, makes optional choices when events pop up, watches the characters talk, and collects rewards. `TELMARI_GAME_SPEC.md` is the original AI-written design brief and world primer. Treat its design ideas as suggestions, not decisions: **the owner decides the design step by step, and adds systems (items, codex, more tags, etc.) only when they ask.**
 
 Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://forests999.github.io/TelmariExpedition/ (GitHub Pages from `main`; pushing to `main` updates it).
 
@@ -8,33 +8,36 @@ Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://fore
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
 - Keep this file up to date as one current reference (not a change log).
 - Commit as Forests999 with the GitHub noreply email (set in this repo's git config). Never use the owner's real name or email.
-- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu (`v0.N`).
-- Content (characters, events, dialogue, codex) lives in `data.js`. Keep rules out of it.
-- Avoid inventing major lore (see the spec's writing guidelines). Invented content is marked PLACEHOLDER.
+- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`).
+- Content (characters, events, dialogue) lives in `data.js`. Keep rules out of it.
+- Telmari canon comes from the owner. Do not invent major lore. Invented content is marked PLACEHOLDER. Write "magick" for the phenomenon, "alchemy" for its study, "cycle" for a year.
 
-## Current scope (prototype v0.1)
-On purpose, the prototype is small so the owner can give feedback:
-- 2 characters: Ilo Marren (human fisher-scout, Seneo) and Brask Tollen (dwarf alchemist, Kimenzo).
-- 1 location: Edge of the Veiled Desert, with 3 lengths (2 min, 10 min, 1 hr).
-- No tag/stat system yet (the owner was unsure about the spec's tags). Characters matter through choices only they can offer (`need` on a choice).
-- No base upgrades, recruiting or crafting yet. Reefs and finds pile up with nothing to spend them on.
+## Current scope (prototype v0.2)
+Kept small on purpose so the owner can give feedback:
+- 2 characters: **Johr Waanu** (male Dilucid human, Seneo, Herbalist) and **Ashala Neemo** (Solian human woman, Seneo, Cartographer). Both wear Seneo "pull tunics" (collarless, loose, knee length, tailored, with flowers or greenery).
+- **Tags**: only race, location and occupation so far (`TAG_KINDS`). They show on cards and profiles. Event choices can require a tag value (`need: 'Herbalist'`).
+- 1 location: **Edge of the Veiled Desert**, a rust-colored hard stone and soil desert (no sand). Only short cacti and short woody scrub grow. Trip lengths: 2 min, 10 min, 1 hr.
+- **Difficulties** (not tiers) belong to locations and unlock through play. Only Difficulty 1 exists. `S.diff[loc]` stores the highest unlocked; there is no unlock rule yet, the owner will decide it.
+- Rewards are **reefs only** (round pieces of coral, with a coral icon), plus "good spirits" (a % bonus on pay) and injuries. **No items, stash or codex** (removed on purpose; the owner will add them back as they choose). No base upgrades, recruiting or crafting yet.
+- Setting for art: Seneo sits at 78.4°W (the terminator is 90°W), so the sun is low (~12° up). The sky is mostly blue with a wide warm golden band near the horizon, no stars.
 
 ## Tech
 - Plain HTML + CSS + JavaScript, no build tools. Scripts load in order: `data.js`, `art.js`, `game.js`.
 - Pixel art is drawn in code on a 320x180 canvas, scaled by whole device pixels (`fitView`) with `image-rendering: pixelated`. Speech bubbles are HTML over the canvas.
-- Fonts: Pixelify Sans (headings, buttons, numbers), Lora (story text).
-- Save: `localStorage` key `telmari-expedition-v1`.
-- Local testing: `.claude/launch.json` runs `tools/serve.ps1` (a tiny PowerShell web server on port 8173). Opening `index.html` directly also works.
+- Fonts: **Tiny5** for headings, buttons, numbers and bubbles (the earlier Pixelify Sans made G and 5 hard to tell apart); Lora for story text. Tiny5 has one weight, so never set bold on it.
+- Save: `localStorage` key `telmari-expedition-v2` (v1 saves are ignored).
+- Local testing: `.claude/launch.json` runs `tools/serve.ps1` (a tiny PowerShell web server on port 8173). Opening `index.html` directly also works. `tools/_src/` is git-ignored scratch space.
+- Testing tips: drive trips by setting `S.exp.start = Date.now() - ms`, then `tick()`. Back up and restore the owner's save if they have one.
 
 ## Files
-- `data.js`: `CHARACTERS`, `FINDS`, `LORE` (codex), `LOCATIONS` (lengths, event pool, loot table), `EVENTS` (choices with `out` or `risk`, one `def: true` safe default each), `DIALOGUE` (pair, solo, hall lines).
-- `art.js`: sky/sun/stars, `drawParts` (sprites as rectangle lists with an automatic outline), `LOOKS` (character sprites with 4 walk frames), icons, the guild hall (`paintHallBG`, `drawHallLive`, `drawSleeper`), the desert (`drawDesert` with parallax, event props, `drawWeather`).
+- `data.js`: `GROUP` (group name), `CHARACTERS` (with `tags`), `TAG_KINDS`, `tagHolder`, `LOCATIONS` (difficulties, lengths, event pool), `EVENTS` (choices with `out` or `risk`, one `def: true` safe default each, optional `need` tag value), `DIALOGUE` (pair, solo, hall lines).
+- `art.js`: sky/sun, `drawParts` (sprites as rectangle lists with an automatic outline), `LOOKS` (sprites, 4 walk frames), icons (`ICON_PARTS`: reefs, rest), the hall (`paintHallBG`, `drawHallLive`, `drawSleeper`) with the wall map (`MAP_ROWS`, a 56x24 pixel version of the owner's Umaer map: 0 deep water, 1 shallow, 3 lowland, 4 hills, 5 mountains), the desert (`drawDesert` with parallax, cacti, scrub, event props, `drawWeather`).
 - `game.js`: save/load, expeditions, modals, panel screens (`hall`, `plan`, `exp`), the clock (`tick`), drawing loop (`frame`).
 
 ## How expeditions work
 - `makeExp` rolls everything from a seed when the team sets out: which events, when they happen, risk rolls, who `{a}` is, and the conversations. The trip is just `start + elapsed`, so it plays out the same whether the player watches, leaves, or closes the game.
 - An event pops up at its time and waits `EVENT_TIMEOUT` (25 s). If nobody chooses (or the game was closed), the `def` choice is taken automatically. Defaults are always safe; other choices give more, some are risky (mild bad outcomes only: nothing, or an injury).
-- While an event waits, the team stops walking (`walkTime`). Event props (waystone, caravan, cup-leaf hollow, glitter line) stay in the world and scroll past; the veil and rain are weather overlays.
-- Conversations are scheduled away from events. Lines are `LINE_GAP` apart and show as bubbles and in the field log.
-- On return (`finishTrip`): base pay × (1 + good spirits %) + event reefs, random finds from the location's loot table, new codex entries; injured characters rest `REST_MS` (3 min) and sleep in their bed in the hall.
+- Text tokens in results: `{a}` random team member, `{b}` the other one, `{t}` the member who has the tag a choice needs.
+- While an event waits, the team stops walking (`walkTime`). Event props (waystone, caravan, cactus stand, glitter line) stay in the world and scroll past; the veil and rain are weather overlays.
+- On return (`finishTrip`): base pay (length × difficulty multiplier × (1 + good spirits %)) plus event reefs; injured characters rest `REST_MS` (3 min) and sleep in their bed in the hall.
 - Only one expedition at a time.
