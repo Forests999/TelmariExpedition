@@ -157,7 +157,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the little screen (a window onto the expedition). slots = where the 5 stored items sit on the shelf.
-const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.7, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
+const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
   screen: { x: 136, y: 61, w: 56, h: 32 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
@@ -187,17 +187,53 @@ const MAP_ROWS = [
   '00000000000000000000000000011001001111113333411111110000',
   '00000000000000000000000000000000000111111111111111100000'
 ];
-function paintWallMap(c, x, y) {
+// The Ithos Sea map (the owner's second map), 20x30 pixels. Same codes as above. The faded, unsurveyed land on the left is drawn as 4.
+const ITHOS_ROWS = [
+  '44444444414133433311',
+  '44444444444311333311',
+  '44444141113333113111',
+  '41431411413133111110',
+  '43411411111111111110',
+  '43411411111111110001',
+  '41111410111000000011',
+  '44414110000000000011',
+  '44141110000000000011',
+  '44441100000000001113',
+  '41111100000000011111',
+  '44111110000000011111',
+  '44411110000000111111',
+  '44411111110001113111',
+  '44441111111111311100',
+  '44444411111111331000',
+  '44444111111111111000',
+  '44444411111111111000',
+  '44444414131113311000',
+  '44411414331131411000',
+  '44444414313111110000',
+  '44444411113313110000',
+  '44441441333333111000',
+  '44441441333311111110',
+  '44414444333333111110',
+  '44444443333333311110',
+  '11144443333333333110',
+  '14444443333333333111',
+  '44414133333333333311',
+  '14414444343333333331'
+];
+const ITHOS_SENEO = [11, 21];   // where Seneo is on that map
+function paintWallMap(c, x, y, rows, mark) {
+  rows = rows || MAP_ROWS;
   const sea = { 0: '#6aa8d2', 1: '#9ccfe6' }, land = { 3: '#8aa462', 4: '#b3ae70', 5: '#d7c892' }, coast = '#5d7a4a';
-  const gw = MAP_ROWS[0].length, gh = MAP_ROWS.length, isLand = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && MAP_ROWS[j][i] >= '3';
+  const gw = rows[0].length, gh = rows.length, isLand = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && rows[j][i] >= '3';
   R(c, x, y, gw + 4, gh + 4, '#5a3a22'); R(c, x + 1, y + 1, gw + 2, gh + 2, '#e6d6ae');
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
-    const k = MAP_ROWS[j][i];
+    const k = rows[j][i];
     let col = sea[k] || land[k];
     if (isLand(i, j) && (!isLand(i - 1, j) || !isLand(i + 1, j) || !isLand(i, j - 1) || !isLand(i, j + 1))) col = coast;
     R(c, x + 2 + i, y + 2 + j, 1, 1, col);
   }
   R(c, x + 1, y + 1, gw + 2, 1, '#f4ecd8');
+  if (mark) { R(c, x + 2 + mark[0] - 1, y + 2 + mark[1], 3, 1, '#c2553f'); R(c, x + 2 + mark[0], y + 2 + mark[1] - 1, 1, 3, '#c2553f'); R(c, x + 2 + mark[0], y + 2 + mark[1], 1, 1, '#fff3cf'); return; }
   // compass mark in the corner
   R(c, x + gw - 5, y + 4, 1, 5, '#5a3a22'); R(c, x + gw - 7, y + 6, 5, 1, '#5a3a22'); R(c, x + gw - 5, y + 3, 1, 1, '#c2553f');
 }
@@ -271,6 +307,8 @@ function paintHallBG() {
   R(c, 114, 129, 1, 1, '#c2553f'); R(c, 119, 128, 1, 1, '#c2553f'); R(c, 121, 135, 1, 1, '#2d7a5c');
   // The map of Umaer on the wall
   paintWallMap(c, 130, 114);
+  // The Ithos Sea map, on the upper floor wall, with Seneo marked
+  paintWallMap(c, 206, 58, ITHOS_ROWS, ITHOS_SENEO);
   // Map table (smaller)
   drawParts(c, [[138, 152, 44, 3, '#8a5a34'], [140, 155, 3, 11, '#6a4226'], [177, 155, 3, 11, '#6a4226'], [146, 149, 8, 3, '#e6d6ae'], [163, 148, 3, 4, '#b98aff'], [172, 147, 2, 5, '#efe3c6']], 0, 0, 1);
   // Storage: a shelf with five spots (items drawn on it in drawHallLive), and a crate underneath
@@ -285,7 +323,7 @@ function drawHallLive(c, t) {
   for (let i = 0; i < 14; i++) { const wv = Math.round(Math.sin(t * 0.004 + i * 0.6) * 1.2); R(c, 227 + i, 13 + wv, 1, 4, '#1F5A45'); R(c, 227 + i, 17 + wv, 1, 4, '#efe4c8'); }
   for (let k = 0; k < 6; k++) { if (Math.sin(t * 0.003 + k * 1.7) > 0.6) R(c, 20 + Math.floor(hash(k + 5) * 50), 153 + Math.floor(hash(k + 9) * 14), 2, 1, '#ffffff'); }
   // hanging lamps (one per floor), kept clear of the wall decorations
-  for (const [lx, top, y] of [[210, 58, 63], [214, 112, 118]]) {
+  for (const [lx, top, y] of [[200, 58, 63], [214, 112, 118]]) {
     R(c, lx, top, 1, y - top, '#3b2a2a');
     const fl = 0.85 + Math.sin(t * 0.01 + lx) * 0.08 + Math.sin(t * 0.023) * 0.05;
     c.globalAlpha = 0.10 * fl; c.fillStyle = '#f7c35e';
