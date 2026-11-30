@@ -22,7 +22,7 @@ h1 { font-family: var(--pixel); font-weight: 400; font-size: 22px; margin: 0; co
 
 /* ---- layout ---- */
 main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding: 0 16px 32px; max-width: 1320px; margin: 0 auto; }
-@media (min-width: 1000px) { main { grid-template-columns: minmax(0, 1fr) 390px; align-items: start; } #panel { max-height: calc(100vh - 80px); overflow-y: auto; } }
+@media (min-width: 1000px) { main { grid-template-columns: minmax(0, 1fr) 390px; align-items: start; } #panel { max-height: calc(100vh - 80px); overflow-y: auto; padding-right: 16px; scrollbar-gutter: stable; } }
 #stage { display: flex; justify-content: center; }
 #view { position: relative; border: 3px solid var(--ink); box-shadow: 0 0 0 3px var(--line), 0 8px 24px #0008; background: #000; }
 #cv { display: block; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer; }
@@ -130,6 +130,9 @@ b.who-ashala { color: #f2b66a; font-family: var(--pixel); }
 .chip { font-family: var(--pixel); font-size: 12px; padding: 1px 7px; border: 2px solid var(--ink); background: var(--deep); }
 .chip.risky { color: #f0a090; }
 .chip.safe { color: var(--muted); }
+.choice .note { flex-basis: 100%; font-size: 12px; color: var(--amber); }
+.choice:disabled, .choice.locked { opacity: .45; cursor: not-allowed; }
+.choice:disabled:hover { box-shadow: inset 0 0 0 2px var(--line); background: var(--surface2); }
 .rewards { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
 .rewards li { background: var(--surface2); border: 2px solid var(--ink); padding: 7px 10px; }
 .rewards li.bad { color: #f0b8a8; }

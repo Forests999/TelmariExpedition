@@ -1,7 +1,7 @@
 // ---------- data: everything that is content (characters, places, events, dialogue) ----------
 // Text marked PLACEHOLDER was invented for the prototype and can be changed freely.
 // Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when travelling alone),
-// {t} = the team member whose tag a choice needs (falls back to {a}).
+// {t} = the team member whose tag a special option needs (falls back to {a}).
 
 const GROUP = 'The Wayfarers';   // PLACEHOLDER name of the adventuring group
 
@@ -28,63 +28,73 @@ const TAG_LABELS = { race: 'Race', origin: 'Origin Location', occupation: 'Occup
 function tagHolder(team, value) { return team.find(id => Object.values(CHARACTERS[id].tags).includes(value)) || null; }
 
 // ---- Locations ----
-// A location has Difficulties (the player unlocks them through play) and trip lengths.
-// lengths: min = minutes, events = how many choices pop up, talks = how many conversations, reefs = pay for a trip where nobody
-// makes choices, at difficulty 1. Good choices add a % bonus on top of that pay.
-// difficulties: level, reefs = pay multiplier. Only level 1 exists so far.
+// A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
+// lengths: min = minutes, events = how many choices pop up (0 = none: a trip for when the player is away),
+//   talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
+// events (on the location) = general events, used at every difficulty.
+// difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
+//   river = draw the Haven River in the scene. Only level 1 exists so far.
 const LOCATIONS = {
   veiled_edge: {
     id: 'veiled_edge', name: 'Veiled Desert Lowlands', region: 'Veiled Desert, Duellum',
     blurb: 'The Veiled Desert covers most of the continent, kept dry by the Korik Mountains to the south and a general lack of moisture. It is not bare rock: the ground is hardened, rust-colored soil mixed with brownish stone. A few tough plants and small trees dot it in specks of olive green. Fog is common, especially near the coast, and it hides the way ahead. That little moisture is enough for the creatures and plants adapted to it, but not for big animals or big cities. Only the Haven and Ukan river valleys run green, and life thickens the farther you travel from the mountains.',
     difficulties: [
-      { level: 1, reefs: 1 }
+      { level: 1, name: 'Haven River', reefs: 1, river: true,
+        blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
+        events: ['reed_boat', 'clogged_channel'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  events: 2, talks: 2, reefs: 2 },
       { id: 'mid',   name: 'Campaign',  min: 10, events: 3, talks: 5, reefs: 5 },
-      { id: 'long',  name: 'Chronicle', min: 60, events: 5, talks: 9, reefs: 20 }
+      { id: 'long',  name: 'Chronicle', min: 60, events: 0, talks: 9, reefs: 20 }
     ],
-    events: ['vein_line', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan', 'desert_rain']
+    events: ['glitter_line', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan']
   }
 };
 
 // ---- Events ----
-// Each choice has `out` (a sure result) or `risk` ({chance, ok, bad}). `need` = a tag value (race, origin or occupation):
-// the choice is only offered when someone on the team has it. Exactly one choice per event is `def: true`: that is what the team
-// does when nobody chooses in time, and it is always safe.
-// A result can give: bonus (adds this % to the trip's pay) and injure (the {a} character rests after the trip).
+// Every event has exactly 3 options, in this order:
+//   1. SAFE: no reward, no consequence. It is what the team does if nobody chooses in time (`def: true`).
+//   2. RISKY: `risk` = { chance, mods, ok, bad }. `chance` is the base chance of success (0 to 1). `mods` = [{ tag, add, note }]:
+//      if anyone on the team has that tag value, `add` is added to the chance (items can be added the same way later).
+//   3. SPECIAL: needs a tag value (`need`) on the team (items can be added later). Shown grayed out when nobody has it.
+// A result can give: reefs (a whole number, can be negative) and injure (the {a} character rests after the trip).
 const EVENTS = {
-  vein_line: {
+  // ---------- general events (any difficulty) ----------
+  glitter_line: {
     title: 'A Line of Glitter', scene: 'glitter',
     text: 'The rust-red ground ahead is cut by a perfectly straight, glittering line, where the stone has fused into glass. It runs off toward the horizon like a ruler stroke.',
     choices: [
-      { label: 'Note it and keep moving', def: true, out: { text: '{a} notes the line and the team walks on. Somebody will pay for that.', bonus: 5 } },
-      { label: 'Chart the line\'s course', need: 'Cartographer', out: { text: '{t} paces the line out and sketches it onto a clean page. A straight vein like that is worth money to anyone who can find it again.', bonus: 25 } },
-      { label: 'Break off a big piece of glass', risk: { chance: 0.6,
-        ok:  { text: 'It comes away in one heavy, glittering piece. Worth the extra weight.', bonus: 40 },
-        bad: { text: 'The glass shatters, and a splinter finds {a}\'s hand. Nothing serious, but it will need rest.', injure: true } } }
+      { label: 'Walk past it', def: true, out: { text: 'The team steps over the line and walks on.' } },
+      { label: 'Pry loose a piece of the glass',
+        risk: { chance: 0.5, mods: [{ tag: 'Alchemist', add: 0.25, note: 'knows how fused glass cracks' }],
+          ok:  { text: 'It comes away in one heavy, glittering piece. Somebody will pay well for it.', reefs: 2 },
+          bad: { text: 'The glass shatters, and a splinter finds {a}\'s hand. It will need rest.', injure: true } } },
+      { label: 'Chart the vein\'s course', need: 'Cartographer', out: { text: '{t} paces the line out and sketches it onto a clean page. A straight vein like that is worth money to anyone who can find it again.', reefs: 2 } }
     ]
   },
   cactus_stand: {
     title: 'A Stand of Cactus', scene: 'cacti',
     text: 'In a crack where the ground has trapped a little soil, a cluster of squat cacti grows, fat with water. A woody bush leans over them for shade.',
     choices: [
-      { label: 'Rest in the shade for a while', def: true, out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.', bonus: 5 } },
-      { label: 'Pick the safe ones for water and medicine', need: 'Herbalist', out: { text: '{t} knows which of them are safe to cut. The flasks fill, and a few useful stems go into the bag.', bonus: 25 } },
-      { label: 'Cut one open for water', risk: { chance: 0.5,
-        ok:  { text: 'Cool, clean water. A lucky guess.', bonus: 20 },
-        bad: { text: 'Bitter sap. {a} spends the rest of the afternoon feeling sick, and will need rest.', injure: true } } }
+      { label: 'Rest in the shade for a while', def: true, out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
+      { label: 'Cut one open for water',
+        risk: { chance: 0.45, mods: [{ tag: 'Herbalist', add: 0.35, note: 'knows which ones are safe' }],
+          ok:  { text: 'Cool, clean water. The flasks are full again, and the team makes better time.', reefs: 2 },
+          bad: { text: 'Bitter sap. {a} spends the rest of the afternoon sick, and will need rest.', injure: true } } },
+      { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along. The team makes up the time and then some.', reefs: 2 } }
     ]
   },
   waystone: {
     title: 'A Half-buried Waystone', scene: 'waystone',
     text: 'A squat stone, carved in old imperial script, leaning in the rust-red ground. It gives a distance to Seneo that is wrong by about a third.',
     choices: [
-      { label: 'Copy the inscription', def: true, out: { text: '{a} copies the carving carefully. The Wayfarers pay a small bounty for these.', bonus: 10 } },
-      { label: 'Correct the distance on the map', need: 'Cartographer', out: { text: '{t} paces back to a known ridge and works out the true distance. "Off by a third. Wonderful." The corrected figure is worth a good deal.', bonus: 30 } },
-      { label: 'Dig around the base', risk: { chance: 0.5,
-        ok:  { text: 'A hand\'s depth down, a little clay pot of old reefs. Somebody left an offering here, a long time ago.', bonus: 40 },
-        bad: { text: 'Nothing but hard ground, and a sore back for {a}.' } } }
+      { label: 'Walk past it', def: true, out: { text: 'The team leaves the stone to its slow lean.' } },
+      { label: 'Dig around the base',
+        risk: { chance: 0.4, mods: [{ tag: 'Cartographer', add: 0.2, note: 'can guess where an offering would be left' }],
+          ok:  { text: 'A hand\'s depth down, a little clay pot of old reefs. Somebody left an offering here, a long time ago.', reefs: 2 },
+          bad: { text: 'Nothing but hard ground, and a lost hour. The Wayfarers pay by the day, and the pay shrinks.', reefs: -1 } } },
+      { label: 'Read the old survey marks', need: 'Seneo', out: { text: '{t} grew up with stones like this one on the road signs. The old marks name a spring nobody has used in cycles, and the Wayfarers pay for that kind of knowledge.', reefs: 2 } }
     ]
   },
   the_veil: {
@@ -92,28 +102,49 @@ const EVENTS = {
     text: 'The horizon goes soft, then disappears. A wall of fine red dust is coming in on the wind, slow and silent.',
     choices: [
       { label: 'Shelter behind a boulder and wait', def: true, out: { text: 'The team sits with scarves over their faces until the world comes back. Lost time, nothing worse.' } },
-      { label: 'Navigate by the ridges', need: 'Cartographer', out: { text: '{t} had fixed three ridges on the map before the dust arrived, and walks a straight line through it. They come out far ahead.', bonus: 25 } },
-      { label: 'Push through blind', risk: { chance: 0.55,
-        ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', bonus: 25 },
-        bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, but walking.', injure: true } } }
+      { label: 'Push through blind',
+        risk: { chance: 0.5, mods: [{ tag: 'Cartographer', add: 0.2, note: 'fixed the ridges on the map before the dust came' }],
+          ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', reefs: 2 },
+          bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, but walking.', injure: true } } },
+      { label: 'Lead the way by sight', need: 'Dilucid Human', out: { text: '{t}\'s wide pupils pick shapes out of the dim, and the team follows a steady line through the dust. They come out far ahead.', reefs: 2 } }
     ]
   },
   salt_caravan: {
     title: 'A Salt Caravan', scene: 'caravan',
     text: 'Three wagons wrapped in cream canvas, heading inland with salt from the coast, pulled by strong desert donkeys. The caravaners wave. One of them is already boiling water.',
     choices: [
-      { label: 'Wave back and keep walking', def: true, out: { text: 'Friendly waves in both directions. Out here, that counts for something.', bonus: 5 } },
-      { label: 'Share their tea and trade rumors', out: { text: 'An hour of tea and gossip. The caravaners know every well in the desert, and the team leaves in good spirits.', bonus: 20 } },
-      { label: 'Trade herbal tinctures', need: 'Herbalist', out: { text: '{t} turns out to be a shameless salesman. Three tins of salve sell before the tea has cooled.', bonus: 35 } }
+      { label: 'Wave back and keep walking', def: true, out: { text: 'Friendly waves in both directions. Out here, that counts for something.' } },
+      { label: 'Ask for a lift on a wagon',
+        risk: { chance: 0.5, mods: [{ tag: 'Seneo', add: 0.2, note: 'speaks the coast traders\' slang' }],
+          ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', reefs: 2 },
+          bad: { text: 'The driver shakes their head, and an hour of haggling gets the team nowhere. The pay shrinks.', reefs: -1 } } },
+      { label: 'Trade herbal tinctures', need: 'Herbalist', out: { text: '{t} turns out to be a shameless salesman. Three tins of salve sell before the tea has cooled.', reefs: 2 } }
     ]
   },
-  desert_rain: {
-    title: 'Rain', scene: 'rain',
-    text: 'Rain. Real rain, out here, which almost never happens. Fat drops darken the rust-red ground, and the whole desert smells like warm iron.',
+
+  // ---------- Difficulty 1: the Haven River ----------
+  reed_boat: {
+    title: 'A Reed Boat', scene: 'boat',
+    text: 'The Haven River bends ahead, wide and slow and the color of tea. A reed boat lies half-pulled onto the bank, with nobody in sight. The far bank is greener, and the path there looks shorter.',
     choices: [
-      { label: 'Stand in it and enjoy it', def: true, out: { text: 'Everyone stands with their faces turned up until it passes. Nobody says anything. Nobody needs to.', bonus: 15 } },
-      { label: 'Catch it in every flask you have', out: { text: 'Every container is uncorked and held up to the sky. Not much, but it is rain from the desert, and people will pay for that.', bonus: 15 } },
-      { label: 'Gather the seed pods that burst open', need: 'Herbalist', out: { text: '{t} spots seed pods splitting open on the nearest bush, and collects handfuls before the rain stops. Herbalists pay well for rain-fed seed.', bonus: 40 } }
+      { label: 'Stay on this bank and keep walking', def: true, out: { text: 'The team follows the bank the long way round. Nothing gained, nothing lost.' } },
+      { label: 'Wade across at the shallows',
+        risk: { chance: 0.45, mods: [{ tag: 'Anphian', add: 0.4, note: 'swims and breathes easily in water' }, { tag: 'Cartographer', add: 0.15, note: 'knows where the old fords are marked' }],
+          ok:  { text: 'The water stays below the knees the whole way. The far bank path is shorter, and the team saves hours.', reefs: 2 },
+          bad: { text: 'A hidden drop-off, and {a} goes under. They are fished out, soaked and shaken, and will need rest.', injure: true } } },
+      { label: 'Pole the boat across', need: 'Fisher', out: { text: '{t} has spent a life in boats like this one. The crossing is smooth, and quick.', reefs: 2 } }
+    ]
+  },
+  clogged_channel: {
+    title: 'A Clogged Channel', scene: 'channel',
+    text: 'A farmer stands over a ditch that feeds her millet field. It is choked with reeds, and the water has begun to spill across the path. She looks up hopefully.',
+    choices: [
+      { label: 'Wish her luck and keep walking', def: true, out: { text: 'The farmer waves, a little disappointed. The team walks on.' } },
+      { label: 'Pull the reeds out by hand',
+        risk: { chance: 0.5, mods: [{ tag: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
+          ok:  { text: 'The reeds come out in great wet armfuls, and the water runs straight again. The farmer presses a few reefs into everyone\'s hands.', reefs: 2 },
+          bad: { text: '{a} slips into the ditch and wrenches an ankle. It will need rest.', injure: true } } },
+      { label: 'Tell her what is choking the ditch', need: 'Herbalist', out: { text: '{t} knows this reed. A single cut at the root clears the channel in minutes, and the farmer sends them off with a purse of thanks.', reefs: 2 } }
     ]
   }
 };

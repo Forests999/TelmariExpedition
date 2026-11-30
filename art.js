@@ -317,6 +317,24 @@ function drawWaystone(c, x, y) {
     [x + 2, y - 14, 4, 1, '#5a4a58', 1], [x + 2, y - 11, 5, 1, '#5a4a58', 1], [x + 2, y - 8, 3, 1, '#5a4a58', 1], [x + 1, y - 17, 3, 1, '#c8bac0', 1]], 0, 0, 1);
   R(c, x - 3, y - 3, 16, 3, '#c9704a'); R(c, x - 3, y - 3, 16, 1, '#d98a5c');
 }
+// The Haven River (Difficulty 1): a green bank, a band of water with moving ripples, and a near bank
+function drawRiver(c, t, scroll) {
+  const gy = DES.ground;
+  R(c, 0, gy + 1, W, 3, '#6f9a52');
+  for (let x = -(Math.floor(scroll) % 9); x < W; x += 9) { const hh = 2 + Math.floor(hash(Math.floor((x + scroll) / 9) + 321) * 3); R(c, x, gy + 1 - hh, 1, hh, '#4f7a3c'); R(c, x + 3, gy - hh, 1, hh + 1, '#7fae5c'); }
+  R(c, 0, gy + 4, W, 9, '#4f93b0'); R(c, 0, gy + 4, W, 1, '#7fbfd4'); R(c, 0, gy + 12, W, 1, '#3d7a96');
+  for (let i = 0; i < 16; i++) {
+    const x = Math.floor(((hash(i + 900) * W * 2 - scroll * 0.6 - t * 0.012 * (0.5 + hash(i + 950))) % W + W) % W), y = gy + 6 + Math.floor(hash(i + 990) * 6);
+    R(c, x, y, 5, 1, '#7fbfd4');
+  }
+  R(c, 0, gy + 13, W, 3, '#6f9a52'); R(c, 0, gy + 13, W, 1, '#8fb870');
+}
+// a small reed boat; the rower bobs a little
+function drawReedBoat(c, x, y, t) {
+  const b = Math.round(Math.sin(t / 500));
+  drawParts(c, [[x, y - 4 + b, 22, 4, '#c9a860'], [x - 3, y - 6 + b, 4, 3, '#c9a860'], [x + 21, y - 6 + b, 4, 3, '#c9a860'], [x + 3, y - 3 + b, 16, 1, '#a88848', 1],
+    [x + 9, y - 10 + b, 4, 6, '#e9d9b0'], [x + 8, y - 12 + b, 6, 2, '#8a5a34']], 0, 0, 1);
+}
 // world x of the scroll (ground pixels walked). Props are placed in world coordinates.
 function drawDesert(c, t, scroll, fx) {
   c.drawImage(DESERT_BG, 0, 0);
@@ -347,9 +365,11 @@ function drawDesert(c, t, scroll, fx) {
     }
     if (row % 2 === 0) { c.globalAlpha = 0.18; R(c, 0, y + 3, W, 2, ROCK.dark); c.globalAlpha = 1; }
   }
+  const river = !!(fx && fx.river);
+  if (river) drawRiver(c, t, scroll);
   // scattered rocks, cacti and woody scrub (only now and then)
   for (let seg = Math.floor(off3 / 30) - 1; seg < (off3 + W) / 30 + 1; seg++) {
-    const hs = hash(seg + 5000), x = seg * 30 - off3 + Math.floor(hash(seg + 6000) * 18), y = gy + 6 + Math.floor(hash(seg + 7000) * 12);
+    const hs = hash(seg + 5000), x = seg * 30 - off3 + Math.floor(hash(seg + 6000) * 18), y = (river ? gy + 19 : gy + 6) + Math.floor(hash(seg + 7000) * (river ? 8 : 12));
     if (hs < 0.16) drawRock(c, x, y); else if (hs < 0.23) drawCactus(c, x, y, hs < 0.19 ? 0 : 1); else if (hs < 0.28) drawBush(c, x, y, false);
   }
   // props from events (in world coordinates)
@@ -359,6 +379,8 @@ function drawDesert(c, t, scroll, fx) {
     if (p.kind === 'waystone') drawWaystone(c, x, gy + 14);
     else if (p.kind === 'caravan') { drawWagon(c, x, gy + 10); drawWagon(c, x + 34, gy + 8); drawParts(c, LOOKS.caravaner(0, (t % 3000) < 150), x + 70, gy + 12, -1); R(c, x + 62, gy + 9, 4, 3, '#3a2418'); for (let k = 0; k < 3; k++) { const ph = ((t / 1400) + k / 3) % 1; c.globalAlpha = 0.6 * (1 - ph); R(c, x + 63 + Math.sin(ph * 6) * 2, gy + 6 - ph * 14, 2, 2, '#f4ecd8'); } c.globalAlpha = 1; }
     else if (p.kind === 'cacti') { drawBush(c, x, gy + 10, true); drawCactus(c, x + 18, gy + 12, 0); drawCactus(c, x + 28, gy + 11, 1); drawCactus(c, x + 40, gy + 13, 0); drawCactus(c, x + 48, gy + 10, 0); }
+    else if (p.kind === 'boat') drawReedBoat(c, x, gy + 12, t);
+    else if (p.kind === 'channel') { R(c, x - 4, gy + 14, 70, 4, '#3d7a96'); R(c, x - 4, gy + 14, 70, 1, '#7fbfd4'); for (let k = 0; k < 6; k++) drawParts(c, [[x + 8 + k * 9, gy + 8, 1, 7, '#4f7a3c'], [x + 10 + k * 9, gy + 10, 1, 5, '#7fae5c']], 0, 0, 1); R(c, x + 26, gy + 15, 14, 3, '#6a4630'); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
 }

@@ -8,17 +8,17 @@ Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://fore
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
 - Keep this file up to date as one current reference (not a change log).
 - Commit as Forests999 with the GitHub noreply email (set in this repo's git config). Never use the owner's real name or email.
-- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.3).
+- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.4).
 - Content (characters, events, dialogue) lives in `data.js`. Keep rules out of it.
 - Telmari canon comes from the owner. Do not invent major lore. Invented content is marked PLACEHOLDER. Write "magick" for the phenomenon, "alchemy" for its study, "cycle" for a year.
 
-## Current scope (prototype v0.2)
+## Current scope (prototype v0.4)
 Kept small on purpose so the owner can give feedback:
 - 2 characters: **Johr Waanu** (male Dilucid human, Origin Location Seneo, Herbalist; raised in Greennotch, dreams of the jungle plants of Umaer) and **Ashala Neemo** (Solian human woman, Seneo, Cartographer; left mapping the Mistcloaked Isle after dragon reports). Both wear Seneo "pull tunics" (collarless, loose, knee length, tailored, with flowers or greenery).
 - **Tags**: only race, origin (shown as "Origin Location") and occupation so far (`TAG_KINDS`, `TAG_LABELS`). They show on cards and profiles. Event choices can require a tag value (`need: 'Herbalist'`).
 - 1 location: **Veiled Desert Lowlands** (summary paraphrased from the owner's text): hardened rust-colored soil mixed with brownish stone, no sand, only short cacti and short woody scrub. Trip lengths: **Survey** 3 min, 2 reefs; **Campaign** 10 min, 5 reefs; **Chronicle** 1 hr, 20 reefs.
-- **Difficulties** (not tiers) belong to locations and unlock through play. Only Difficulty 1 exists. `S.diff[loc]` stores the highest unlocked; there is no unlock rule yet, the owner will decide it.
-- Pay is **reefs only** (round pieces of coral). A trip pays its fixed amount when nobody makes choices; good choices add a **% bonus to pay** (`bonus` in event results), rounded to whole reefs. Injuries are the only penalty. **No items, stash or codex** (removed on purpose; the owner will add them back as they choose). No base upgrades, recruiting or crafting yet.
+- **Difficulties** (not tiers) belong to locations and unlock through play. Only Difficulty 1 exists: **Haven River** (following the river, the easiest travel; it draws a river in the picture via `river: true`). `S.diff[loc]` stores the highest unlocked; there is no unlock rule yet, the owner will decide it.
+- Pay is **reefs only** (round pieces of coral). A trip pays its fixed amount when nobody makes choices; choices add or remove **whole reefs** (`reefs` in event results; percentages vanish at small pay). Injuries and -1 reef are the only penalties. **No items, stash or codex** (removed on purpose; the owner will add them back as they choose). No base upgrades, recruiting or crafting yet.
 - Setting for art: Seneo sits at 78.4°W (the terminator is 90°W), so the sun is low (~12° up). The sky is mostly blue with a wide warm golden band near the horizon, no stars.
 
 ## Tech
@@ -30,16 +30,16 @@ Kept small on purpose so the owner can give feedback:
 - Testing tips: drive trips by setting `S.exp.start = Date.now() - ms`, then `tick()`. Back up and restore the owner's save if they have one.
 
 ## Files
-- `data.js`: `GROUP` (group name), `CHARACTERS` (with `tags`), `TAG_KINDS`, `tagHolder`, `TAG_LABELS`, `LOCATIONS` (difficulties, lengths, event pool), `EVENTS` (choices with `out` or `risk`, one `def: true` safe default each, optional `need` tag value), `DIALOGUE` (pair, solo, hall lines).
+- `data.js`: `GROUP` (group name), `CHARACTERS` (with `tags`), `TAG_KINDS`, `tagHolder`, `TAG_LABELS`, `LOCATIONS` (difficulties, lengths, event pool), `EVENTS` (exactly 3 choices each: 1 safe `def: true` with `out`; 2 risky with `risk: {chance, mods, ok, bad}`, where `mods` are `{tag, add, note}` chance changes for tags the team holds; 3 special with `need` tag value, shown grayed out when nobody has it). General events are `LOCATIONS.x.events`; each difficulty has its own `events` too. Lengths set `events` count (Survey 2, Campaign 3, Chronicle 0, meant for when the player is away), `DIALOGUE` (pair, solo, hall lines).
 - `art.js`: sky/sun, `drawParts` (sprites as rectangle lists with an automatic outline), `LOOKS` (sprites, 4 walk frames), icons (`ICON_PARTS`: reefs, rest), the hall (`paintHallBG`, `drawHallLive`, `drawSleeper`) with the wall map (`MAP_ROWS`, a 56x24 pixel version of the owner's Umaer map: 0 deep water, 1 shallow, 3 lowland, 4 hills, 5 mountains), the desert (`drawDesert` with parallax, cacti, scrub, event props, `drawWeather`).
 - `game.js`: save/load, expeditions, modals, panel screens (`hall`, `plan`, `exp`), the clock (`tick`), drawing loop (`frame`).
 
 ## How expeditions work
 - `makeExp` rolls everything from a seed when the team sets out: which events, when they happen, risk rolls, who `{a}` is, and the conversations. The trip is just `start + elapsed`, so it plays out the same whether the player watches, leaves, or closes the game.
-- An event pops up at its time and waits `EVENT_TIMEOUT` (25 s). If nobody chooses (or the game was closed), the `def` choice is taken automatically. Defaults are always safe; other choices give more, some are risky (mild bad outcomes only: nothing, or an injury).
+- An event pops up at its time and waits `EVENT_TIMEOUT` (25 s). If nobody chooses (or the game was closed), the `def` choice is taken automatically. Option 1 is always the safe default (no reward, no consequence). Risky failure is an injury or -1 reef.
 - Text tokens in results: `{a}` random team member, `{b}` the other one, `{t}` the member who has the tag a choice needs.
 - While an event waits, the team stops walking (`walkTime`). Event props (waystone, caravan, cactus stand, glitter line) stay in the world and scroll past; the veil and rain are weather overlays.
-- On return (`finishTrip`): base pay (length reefs × difficulty multiplier × (1 + total event bonus %), rounded); injured characters rest `REST_MS` (3 min) and sleep in their bed in the hall.
+- On return (`finishTrip`): base pay (length reefs × difficulty multiplier, rounded) plus the total event reefs, never below 0; injured characters rest `REST_MS` (3 min) and sleep in their bed in the hall.
 - Only one expedition at a time.
 
 ## Writing the characters

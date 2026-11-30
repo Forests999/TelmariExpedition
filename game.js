@@ -48,7 +48,9 @@ function makeExp(team, lenId, diffLevel) {
   const L = LOCATIONS[LOC_ID], len = L.lengths.find(l => l.id === lenId), dur = len.min * 60000;
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
-  const ids = shuffle(L.events.slice(), r).slice(0, len.events);
+  // events: the general ones for the location plus the ones for the chosen difficulty
+  const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
+  const ids = shuffle(L.events.concat(dif.events || []), r).slice(0, len.events);
   const evs = ids.map((id, i) => {
     let t = dur * (i + 0.5 + (r() - 0.5) * 0.3) / len.events;
     t = Math.round(Math.max(12000, Math.min(dur - EVENT_TIMEOUT - 5000, t)));
@@ -67,11 +69,18 @@ function makeExp(team, lenId, diffLevel) {
   return { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, evs, talk, done: false };
 }
 function elapsed(e) { return Math.min(now() - e.start, e.dur); }
-function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => [i, ch]).filter(([, ch]) => !ch.need || tagHolder(team, ch.need)); }
+// all 3 options; a special option is `locked` (shown grayed out) when nobody on the team meets its requirement
+function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !tagHolder(team, ch.need) })); }
 function defIndex(ev) { return EVENTS[ev.id].choices.findIndex(ch => ch.def); }
-function outcome(ev) {
+// chance of success of a risky option: base chance plus every modifier whose tag someone on the team has
+function riskInfo(ch, team) {
+  let chance = ch.risk.chance; const active = [];
+  for (const m of ch.risk.mods || []) if (tagHolder(team, m.tag)) { chance += m.add; active.push(m); }
+  return { chance: Math.min(0.95, Math.max(0.05, chance)), active };
+}
+function outcome(ev, team) {
   const ch = EVENTS[ev.id].choices[ev.c];
-  if (ch.risk) { const ok = ev.roll < ch.risk.chance; return Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); }
+  if (ch.risk) { const ok = ev.roll < riskInfo(ch, team).chance; return Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); }
   return Object.assign({ ok: true }, ch.out);
 }
 function fill(text, ev, team) {
@@ -94,17 +103,17 @@ function chooseEvent(ev, i, auto) {
 }
 function lootText(o) {
   const bits = [];
-  if (o.bonus) bits.push(`+${o.bonus}% pay`);
+  if (o.reefs) bits.push(`${icon('reefs')}${o.reefs > 0 ? '+' : '-'}${Math.abs(o.reefs)} ${Math.abs(o.reefs) === 1 ? 'reef' : 'reefs'}`);
   if (o.injure) bits.push(`${icon('rest')}needs rest`);
   return bits.join(' · ');
 }
 // everything gained so far on this trip
 function tally(e) {
-  const T = { bonus: 0, injured: [] };
+  const T = { reefs: 0, injured: [] };
   for (const ev of e.evs) {
     if (ev.c === null) continue;
-    const o = outcome(ev);
-    T.bonus += o.bonus || 0;
+    const o = outcome(ev, e.team);
+    T.reefs += o.reefs || 0;
     if (o.injure && !T.injured.includes(ev.a)) T.injured.push(ev.a);
   }
   return T;
@@ -119,7 +128,7 @@ function buildLog(e, upTo) {
     const E = EVENTS[ev.id];
     out.push({ t: ev.t, kind: 'event', title: E.title, text: E.text });
     if (ev.c !== null) {
-      const ch = E.choices[ev.c], o = outcome(ev);
+      const ch = E.choices[ev.c], o = outcome(ev, e.team);
       out.push({ t: ev.ct, kind: 'result', auto: ev.auto, choice: ch.label, text: fill(o.text, ev, e.team), loot: lootText(o), bad: !o.ok });
     }
   }
@@ -141,9 +150,9 @@ function finishTrip() {
   const e = S.exp; if (!e) return;
   for (const ev of e.evs) if (ev.c === null) chooseEvent(ev, defIndex(ev), true);
   const len = lengthOf(e), dif = diffOf(e), T = tally(e);
-  // pay with nobody choosing = len.reefs (x difficulty); good choices add a % bonus on top
+  // base pay = what the team earns if nobody ever chooses (length x difficulty); choices on the road add or remove whole reefs
   const base = Math.round(len.reefs * dif.reefs);
-  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, bonus: T.bonus, reefs: Math.round(len.reefs * dif.reefs * (1 + T.bonus / 100)), injured: T.injured, log: buildLog(e, e.dur) };
+  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), injured: T.injured, log: buildLog(e, e.dur) };
   S.reefs += rep.reefs;
   for (const id of T.injured) S.rest[id] = now() + REST_MS;
   S.last = rep; S.exp = null; S.trips++;
@@ -160,20 +169,31 @@ function openModal(html, kind) { const m = $('modal'); m.innerHTML = `<div class
 function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; modalKind = null; modalEv = null; }
 function openEvent(ev) {
   const e = S.exp, E = EVENTS[ev.id], def = defIndex(ev);
-  const btns = choicesFor(ev, e.team).map(([i, ch]) => {
-    const tags = (ch.need ? `<span class="chip tag-chip">${esc(ch.need)}</span>` : '') + (ch.risk ? '<span class="chip risky">Risky</span>' : '') + (i === def ? '<span class="chip safe">Safe</span>' : '');
-    return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${tags}</button>`;
+  const btns = choicesFor(ev, e.team).map(({ i, ch, locked }) => {
+    let chips = '', note = '';
+    if (i === def) chips = '<span class="chip safe">Safe</span>';
+    if (ch.risk) {
+      const ri = riskInfo(ch, e.team);
+      chips = `<span class="chip risky">Risky · ${Math.round(ri.chance * 100)}%</span>`;
+      const notes = (ch.risk.mods || []).map(m => ri.active.includes(m) ? `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.note}` : '');
+      note = notes.filter(Boolean).join(' · ');
+    }
+    if (ch.need) {
+      chips = `<span class="chip tag-chip">${locked ? 'Needs ' : ''}${esc(ch.need)}</span>`;
+      if (!locked && ch.out && ch.out.reefs) note = '';
+    }
+    return `<button class="choice${locked ? ' locked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
   }).join('');
   openModal(`<p class="kicker">Something on the road</p><h2>${esc(E.title)}</h2><p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
     <div class="timer"><i id="evBar"></i></div>
     <p class="hint">If nobody chooses in <b id="evLeft"></b>, the team will: <i>${esc(E.choices[def].label)}</i>.</p>`, 'event');
   modalEv = ev;
-  for (const b of document.querySelectorAll('.choice')) b.onclick = () => { chooseEvent(ev, +b.dataset.i, false); showResult(ev); };
+  for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i, false); showResult(ev); };
   updateEventTimer();
 }
 function showResult(ev) {
-  const e = S.exp, E = EVENTS[ev.id], o = outcome(ev), ch = E.choices[ev.c];
+  const e = S.exp, E = EVENTS[ev.id], o = outcome(ev, e.team), ch = E.choices[ev.c];
   openModal(`<p class="kicker">${ev.auto ? 'Time ran out, so the team chose' : 'You chose'}</p><h2>${esc(ch.label)}</h2>
     <p class="story${o.ok ? '' : ' bad'}">${esc(fill(o.text, ev, e.team))}</p>
     ${lootText(o) ? `<p class="loot">${lootText(o)}</p>` : ''}
@@ -190,7 +210,7 @@ function updateEventTimer() {
 }
 function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
-  const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} reefs</b> <small>${rep.base} base pay${rep.bonus ? `, +${rep.bonus}% from choices on the road` : ''}</small></li>`];
+  const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} reefs</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices on the road` : ''}</small></li>`];
   for (const id of rep.injured) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[id].short} needs rest</b> <small>${REST_MS / 60000} min</small></li>`);
   openModal(`<p class="kicker">Field report · Difficulty ${rep.diff} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
     <p class="sub">${names(rep.team)}</p>
@@ -209,8 +229,8 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.3</p>
-    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Along the way, choices pop up. Pick one for a better reward, or ignore it and the team will play it safe. Characters chat as they walk.</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.4</p>
+    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Along the way, choices pop up. Each one has a safe option, a risky one, and sometimes a special one that needs the right person. Ignore it and the team plays it safe. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -270,10 +290,10 @@ function planHTML() {
     <div class="card loc on"><p class="kicker">${esc(L.region)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
     <div class="card loc locked"><p class="hint">More places will open up as you play.</p></div>
     <h3>3 · Difficulty</h3>
-    <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level}</button>`).join('')}</div>
-    <p class="hint">Higher difficulties unlock through play.</p>
+    <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level} · ${esc(d.name)}</button>`).join('')}</div>
+    <p class="hint">${esc((diffs.find(d => d.level === plan.diff) || diffs[0]).blurb)} Higher difficulties unlock through play.</p>
     <h3>4 · How long</h3>
-    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${l.events} events · ${Math.round(l.reefs * (diffs.find(d => d.level === plan.diff) || diffs[0]).reefs)} reefs</small></button>`).join('')}</div>
+    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${l.events ? l.events + ' events' : 'No events'} ·${Math.round(l.reefs * (diffs.find(d => d.level === plan.diff) || diffs[0]).reefs)} reefs</small></button>`).join('')}</div>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out' : 'Pick at least one adventurer'}</button>`;
 }
 function expHTML() {
@@ -281,7 +301,7 @@ function expHTML() {
   return `<div class="row head"><div><p class="kicker">Difficulty ${e.diff} · ${esc(len.name)} · ${names(e.team)}</p><h2>${esc(L.name)}</h2></div><button class="small ghost" id="hallBtn">Hall</button></div>
     <div class="card"><div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div></div>
     ${e.done ? '<button class="big" id="homeBtn">Welcome them home</button>' : ''}
-    <h3>Bonus so far</h3><div id="sofar" class="sofar"></div>
+    ${e.evs.length ? '<h3>Reefs from choices</h3><div id="sofar" class="sofar"></div>' : '<p class="hint">A Chronicle has no pop-up events. Leave it running and come back for the pay.</p>'}
     <h3>Field log</h3><div class="log" id="log"></div>`;
 }
 function wire() {
@@ -324,8 +344,8 @@ function renderLive(force) {
   const so = $('sofar');
   if (so) {
     const T = tally(e), bits = [];
-    if (T.bonus) bits.push(`+${T.bonus}% pay`);
-    const html = bits.length ? bits.map(b => `<span>${b}</span>`).join('') : '<p class="hint">No bonus yet. Base pay of ' + lengthOf(e).reefs + ' reefs comes on return.</p>';
+    if (T.reefs) bits.push(`${T.reefs > 0 ? '+' : '-'}${Math.abs(T.reefs)} ${Math.abs(T.reefs) === 1 ? 'reef' : 'reefs'}`);
+    const html = bits.length ? bits.map(b => `<span>${b}</span>`).join('') : '<p class="hint">Nothing yet. Base pay comes on return.</p>';
     if (force || html !== lastSofar) { lastSofar = html; so.innerHTML = html; }
   }
 }
@@ -390,7 +410,8 @@ function drawHall(t) {
   }
 }
 function expFX(e, el) {
-  const fx = { props: [], weather: null, k: 0 };
+  const dif = LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff);
+  const fx = { props: [], weather: null, k: 0, river: !!(dif && dif.river) };
   for (const ev of e.evs) {
     if (ev.t > el) continue;
     const sc = EVENTS[ev.id].scene, at = walkTime(e, ev.t) * DES.speed;
@@ -424,7 +445,8 @@ function drawExpedition(t) {
 }
 // A preview of the desert while planning: the chosen team walking
 function drawPlanPreview(t) {
-  drawDesert(cx, t, t * 0.012, null);
+  const pd = LOCATIONS[LOC_ID].difficulties.find(d => d.level === plan.diff);
+  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) });
   const xs = plan.team.length > 1 ? [150, 126] : [140];
   CHAR_ORDER.filter(id => plan.team.includes(id)).forEach((id, n) => drawChar(cx, id, xs[n], DES.feet + n, { frame: Math.floor(t / 220) % 4, face: 1, blink: blinkOf(id, t), t }));
   drawDust(cx, t);
