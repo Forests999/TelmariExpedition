@@ -2,7 +2,7 @@
 
 An active idle game set in Telmari, a tidally locked homebrew fantasy world. The player sends adventurers from the Seneo Expedition Society on timed expeditions, makes optional choices when events pop up, watches the characters talk, and collects rewards. `TELMARI_GAME_SPEC.md` is the original (AI-written) design brief and world primer. Treat its design ideas as suggestions, not decisions; the owner is deciding the design step by step.
 
-Repo: Forests999/TelmariExpedition (GitHub Pages from `main`, once published).
+Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://forests999.github.io/TelmariExpedition/ (GitHub Pages from `main`; pushing to `main` updates it).
 
 ## Working style
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
