@@ -145,7 +145,10 @@ const ICON_PARTS = {
   // items (keyed by the item's name): a torn scrap of map, and a violet crystal
   'Crude Map': [[0, 0, 7, 6, '#e6d6ae'], [3, 0, 1, 6, '#c9b78a', 1], [1, 2, 2, 1, '#6aa8d2', 1], [4, 3, 2, 1, '#8aa462', 1], [5, 1, 1, 1, '#c2553f', 1], [1, 4, 1, 1, '#8aa462', 1]],
   'Lore Fragment': [[1, 0, 6, 7, '#b8b0a0'], [0, 1, 1, 5, '#b8b0a0'], [7, 2, 1, 4, '#9a9284'], [2, 2, 4, 1, '#5a4a3a', 1], [2, 4, 3, 1, '#5a4a3a', 1], [3, 6, 3, 1, '#7a6a58', 1]],
-  'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]]
+  'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]],
+  'Rabbit\'s Foot': [[1, 3, 6, 4, '#cdbd9a'], [0, 2, 2, 2, '#cdbd9a'], [2, 1, 2, 2, '#cdbd9a'], [5, 1, 2, 2, '#cdbd9a'], [3, 4, 3, 2, '#e8a0a0', 1], [0, 2, 1, 1, '#e8a0a0', 1], [2, 1, 1, 1, '#e8a0a0', 1], [5, 1, 1, 1, '#e8a0a0', 1], [3, 6, 1, 1, '#a8956e', 1]],
+  'Mutated Desert Rose': [[1, 0, 5, 4, '#d9608a'], [2, 1, 3, 2, '#f09ab8', 1], [3, 2, 1, 1, '#b0386a', 1], [2, 4, 3, 3, '#b98aff'], [3, 4, 1, 3, '#efe0ff', 1], [0, 5, 2, 1, '#6aa84a'], [5, 5, 2, 1, '#6aa84a']],
+  'Cactus Fruit': [[1, 1, 5, 6, '#d6417a'], [2, 0, 3, 1, '#6aa84a'], [1, 2, 1, 1, '#f08ab0', 1], [4, 4, 1, 1, '#8a2050', 1], [3, 3, 1, 1, '#8a2050', 1], [2, 5, 1, 1, '#8a2050', 1]]
 };
 const ICONS = {};
 function buildIcons() {
@@ -488,6 +491,8 @@ function drawDesert(c, t, scroll, fx, chars) {
     else if (p.kind === 'abandoned boat') add(gy + 12, () => drawAbandonedBoat(c, x, gy + 12, t));
     else if (p.kind === 'distant caravan') add(gy + 3, () => drawFarCaravan(c, x, gy + 3));
     else if (p.kind === 'small farm village') { add(gy + 9, () => drawVillage(c, x, gy + 9)); }
+    else if (p.kind === 'flowery meadow') add(gy + 10, () => drawMeadow(c, x, gy + 10, t));
+    else if (p.kind === 'crystal desert rose') add(gy + 11, () => drawCrystalRose(c, x, gy + 11, t));
     else if (p.kind === 'channel') { R(c, x - 4, gy + 14, 70, 4, '#3d7a96'); R(c, x - 4, gy + 14, 70, 1, '#7fbfd4'); for (let k = 0; k < 6; k++) drawParts(c, [[x + 8 + k * 9, gy + 8, 1, 7, '#4f7a3c'], [x + 10 + k * 9, gy + 10, 1, 5, '#7fae5c']], 0, 0, 1); R(c, x + 26, gy + 15, 14, 3, '#6a4630'); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
@@ -591,4 +596,120 @@ function drawShop(c, t) {
   const b = Math.floor(t / 1400) % 2;   // a little breathing
   drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 2);
   paintShopCounter(c);
+}
+
+// =====================================================================
+// MORE EVENT PROPS (Haven River): the flowery meadow and the crystal desert rose
+// =====================================================================
+// a small meadow: a green patch with wildflowers, two blooming cacti, a stalky tree, and a jackalope (a rabbit with antlers) by the trunk
+function drawMeadow(c, x, y, t) {
+  R(c, x - 8, y - 1, 84, 5, '#6f9a52'); R(c, x - 8, y - 1, 84, 1, '#8fb870');
+  for (let i = 0; i < 26; i++) {
+    const fx = x - 6 + Math.floor(hash(i + 1200) * 78), fy = y - 1 + Math.floor(hash(i + 1300) * 4), col = ['#f2d27a', '#e8806a', '#c9a2ff', '#f4ecd8', '#f09ab8'][i % 5];
+    R(c, fx, fy - 3, 1, 3, '#4f7a3c'); R(c, fx - 1, fy - 4, 3, 2, col); R(c, fx, fy - 4, 1, 1, '#fff3cf');
+  }
+  const cactus = (cx0, h) => {
+    drawParts(c, [[cx0, y - h, 5, h, '#5fa05a'], [cx0 - 3, y - h + 4, 3, 2, '#5fa05a'], [cx0 - 3, y - h + 2, 2, 3, '#5fa05a'], [cx0 + 5, y - h + 6, 3, 2, '#5fa05a'], [cx0 + 6, y - h + 4, 2, 3, '#5fa05a'], [cx0 + 3, y - h, 1, h, '#3f7a44', 1]], 0, 0, 1);
+    R(c, cx0 + 1, y - h - 2, 3, 2, '#e8806a'); R(c, cx0 + 2, y - h - 3, 1, 1, '#f2d27a'); R(c, cx0 - 3, y - h + 1, 2, 1, '#f09ab8'); R(c, cx0 + 6, y - h + 3, 2, 1, '#f2d27a');
+  };
+  cactus(x + 6, 13); cactus(x + 24, 10);
+  // the stalky tree
+  drawParts(c, [[x + 56, y - 26, 3, 26, '#7a5a3a'], [x + 57, y - 26, 1, 26, '#9a7a52', 1], [x + 49, y - 36, 17, 8, '#5a9a44'], [x + 52, y - 40, 11, 5, '#7fba5c'], [x + 46, y - 33, 5, 4, '#4f8a3c']], 0, 0, 1);
+  // the jackalope: it sits by the trunk and its ears twitch now and then
+  const tw = (t % 2600) < 160 ? 1 : 0, hop = (t % 5200) < 260 ? 2 : 0;
+  drawParts(c, [[0, -6, 8, 5, '#b08a5c'], [6, -9, 5, 5, '#b08a5c'], [8, -8, 1, 1, '#140d20', 1], [0, -1, 3, 1, '#8a6a42'], [5, -1, 3, 1, '#8a6a42'], [-2, -6, 2, 2, '#f4ecd8'],
+    [6, -13 + tw, 2, 4, '#b08a5c'], [9, -13 + tw, 2, 4, '#b08a5c'], [7, -16, 1, 3, '#e8dcc0', 1], [5, -17, 1, 1, '#e8dcc0', 1], [10, -16, 1, 3, '#e8dcc0', 1], [12, -17, 1, 1, '#e8dcc0', 1]], x + 40, y + 1 - hop, 1);
+}
+// a desert rose with a crystal base: fat pale leaves on the ground, violet crystals rising from the middle, and a pink flower on top
+function drawCrystalRose(c, x, y, t) {
+  const sp = Math.sin(t / 260);
+  drawParts(c, [[0, -4, 7, 4, '#86a864'], [14, -5, 8, 5, '#86a864'], [4, -7, 8, 6, '#9ab874'], [10, -7, 8, 6, '#9ab874'], [2, -3, 18, 3, '#6f9a52', 1]], x, y, 1);
+  drawParts(c, [[6, -16, 3, 14, '#b98aff'], [10, -22, 4, 20, '#d0aaff'], [15, -13, 3, 11, '#b98aff'], [3, -9, 3, 7, '#8b6bb8'], [11, -21, 1, 18, '#efe0ff', 1], [7, -15, 1, 11, '#efe0ff', 1]], x, y, 1);
+  drawParts(c, [[7, -25, 12, 5, '#e07aa0'], [9, -28, 8, 4, '#f09ab8'], [11, -27, 4, 1, '#fff0f5', 1], [12, -24, 2, 2, '#f2d27a', 1]], x, y, 1);
+  if (sp > 0.4) { R(c, x + 4, y - 18, 1, 1, '#ffffff'); R(c, x + 16, y - 20, 1, 1, '#ffffff'); }
+  if (sp < -0.4) { R(c, x + 12, y - 30, 1, 1, '#ffffff'); R(c, x + 18, y - 10, 1, 1, '#ffffff'); }
+}
+
+// =====================================================================
+// THE BATH HOUSE: a calm courtyard of warm stone and teal tile, a still pool, and a great deal of greenery
+// =====================================================================
+const BATH = { pool: [26, 100, 268, 66] };   // x, y, width, height of the water
+let BATH_BG = null;
+function paintBathBG() {
+  const [cv, c] = makeCanvas(W, H);
+  // back wall: warm plaster with a teal tile band along the bottom
+  R(c, 0, 0, W, 92, '#d8c4a0');
+  for (let y = 0; y < 60; y += 6) R(c, 0, y + 5, W, 1, '#cbb690');
+  R(c, 0, 62, W, 30, '#2f7a73');
+  for (let x = 0; x < W; x += 10) for (let y = 62; y < 92; y += 10) { const alt = ((x / 10 + y / 10) % 2) === 0; R(c, x, y, 10, 10, alt ? '#2f7a73' : '#3b9088'); R(c, x + 4, y + 4, 2, 2, alt ? '#7fd0c4' : '#efe4c8'); }
+  R(c, 0, 60, W, 2, '#efe4c8'); R(c, 0, 92, W, 2, '#1f5a52');
+  // three arched openings with the golden evening sky and distant foliage
+  for (const ax of [28, 134, 240]) {
+    const aw = 52, top = 8;
+    for (let y = top; y < 60; y++) {
+      const g = Math.min(SKY.length - 1, Math.floor((y - top) / 52 * SKY.length));
+      let inset = 0; if (y < top + 14) inset = Math.round(14 - Math.sqrt(Math.max(0, 14 * 14 - (14 - (y - top)) * (14 - (y - top)))));
+      R(c, ax + inset, y, aw - inset * 2, 1, SKY[g]);
+    }
+    for (let i = 0; i < 9; i++) { const lx = ax + 4 + Math.floor(hash(ax + i) * 44); R(c, lx, 44 + Math.floor(hash(ax + i + 50) * 8), 7, 9, '#3f7a44'); R(c, lx + 1, 43 + Math.floor(hash(ax + i + 50) * 8), 4, 3, '#5fa05a'); }
+    R(c, ax - 3, 18, 3, 42, '#c0a878'); R(c, ax + aw, 18, 3, 42, '#c0a878'); R(c, ax - 3, 56, aw + 6, 4, '#b89c68');
+    for (let y = 0; y < 8; y++) R(c, ax - 3 + y, top + 2 + (7 - y), 1, 1, '#c0a878');
+  }
+  // a wooden beam across the top, with hanging vines and flowers
+  R(c, 0, 0, W, 5, '#7a5230'); R(c, 0, 0, W, 1, '#a8744a'); R(c, 0, 5, W, 1, '#4a2c1c');
+  for (let x = 2; x < W; x += 5) {
+    const len = 8 + Math.floor(hash(x + 77) * 34), col = ['#4f8a3c', '#5fa05a', '#3f7a44', '#7fba5c'][x % 4];
+    R(c, x, 5, 1, len, col);
+    for (let k = 6; k < len; k += 5) { R(c, x + (k % 2 ? 1 : -2), 5 + k, 2, 2, col); }
+    if (hash(x + 33) < 0.18) { R(c, x - 1, 5 + len, 3, 3, ['#f09ab8', '#f2d27a', '#c9a2ff'][x % 3]); R(c, x, 6 + len, 1, 1, '#fff3cf'); }
+  }
+  // two hanging lanterns
+  for (const lx of [92, 214]) { R(c, lx, 5, 1, 14, '#3b2a2a'); drawParts(c, [[lx - 4, 19, 9, 11, '#e8a33d'], [lx - 2, 21, 5, 7, '#fff3cf', 1], [lx - 3, 17, 7, 2, '#5a3a22']], 0, 0, 1); }
+  c.globalAlpha = 0.10; c.fillStyle = '#f7c35e'; for (const lx of [92, 214]) for (let r = 34; r > 6; r -= 7) c.fillRect(lx - r, 24 - r / 2, r * 2, r); c.globalAlpha = 1;
+  // plants in clay pots along the wall: ferns and broad leaves
+  const fern = (fx, fy, n) => { for (let i = -n; i <= n; i++) { const h = 14 - Math.abs(i) * 2 + (i % 2 ? 1 : 0); for (let s = 0; s < h; s++) { R(c, fx + i * 2 + Math.round(i * s / 6), fy - s, 2, 1, s % 3 ? '#4f8a3c' : '#6fb04c'); } } };
+  for (const px of [8, 70, 184, 296]) { drawParts(c, [[px - 6, 82, 13, 10, '#b5593a'], [px - 7, 80, 15, 3, '#c9704a'], [px - 5, 91, 11, 1, '#7a3a2a', 1]], 0, 0, 1); fern(px, 80, 5); }
+  // courtyard floor of warm stone all around the pool
+  R(c, 0, 94, W, 86, '#c4ae80');
+  for (let y = 100; y < 168; y += 12) R(c, 0, y, W, 1, '#b39a6a');
+  for (let y = 100, r = 0; y < 168; y += 12, r++) for (let x = (r % 2) * 14; x < W; x += 28) R(c, x, y, 1, 12, '#b39a6a');
+  // the pool: a stone rim around still water
+  const [px, py, pw, ph] = BATH.pool;
+  R(c, px - 10, py - 8, pw + 20, ph + 20, '#b89c68'); R(c, px - 10, py - 8, pw + 20, 3, '#e0c898'); R(c, px - 10, py - 5, pw + 20, 2, '#c8ae78');
+  R(c, px - 6, py - 4, pw + 12, ph + 12, '#8a7048');
+  R(c, px - 2, py - 2, pw + 4, ph + 4, '#c8ae78');
+  for (let y = 0; y < ph; y++) { const k = y / ph; R(c, px, py + y, pw, 1, k < 0.2 ? '#7fd8cc' : k < 0.5 ? '#5cc2bc' : k < 0.8 ? '#3fa5a8' : '#2f8c98'); }
+  // checker dither between the water bands
+  for (let y = 0; y < ph; y += 1) for (let x = (y % 2); x < pw; x += 2) if (Math.abs(y - ph * 0.2) < 2 || Math.abs(y - ph * 0.5) < 2 || Math.abs(y - ph * 0.8) < 2) R(c, px + x, py + y, 1, 1, '#9fe6dc');
+  // stone floor in front of the pool
+  R(c, 0, 168, W, 12, '#c4ae80'); R(c, 0, 168, W, 2, '#e0c898');
+  for (let x = 0; x < W; x += 20) R(c, x, 170, 1, 10, '#a88c5c'); R(c, 0, 174, W, 1, '#a88c5c'); R(c, 0, 178, W, 1, '#a88c5c');
+  // big leaves in the corners of the picture
+  // big fronds curling in from the bottom corners of the picture
+  const frond = (x0, y0, ang, len) => { for (let s = 0; s < len; s++) { const x = x0 + Math.cos(ang) * s, y = y0 - Math.sin(ang) * s + (s * s) / (len * 3), w = Math.max(1, Math.round(4 * (1 - s / len)) + 1); R(c, x, y, w, w, s % 5 === 0 ? '#6fb04c' : (s % 2 ? '#3f7a44' : '#4f8a3c')); } };
+  for (const [bx, dir] of [[6, 1], [314, -1]]) for (const [a, l] of [[0.5, 34], [0.9, 40], [1.3, 36], [0.2, 28], [1.7, 26]]) frond(bx, 176, dir > 0 ? a : Math.PI - a, l);
+  BATH_BG = cv;
+}
+function drawBath(c, t) {
+  c.drawImage(BATH_BG, 0, 0);
+  const [px, py, pw, ph] = BATH.pool;
+  // slow ripples
+  for (let i = 0; i < 18; i++) {
+    const rx = px + 4 + Math.floor(hash(i + 400) * (pw - 24)), ry = py + 4 + Math.floor(hash(i + 450) * (ph - 8)), ph2 = (t / 1800 + hash(i + 500)) % 1;
+    c.globalAlpha = 0.5 * (1 - ph2); const w = 4 + Math.floor(ph2 * 12); R(c, rx - Math.floor(w / 2), ry, w, 1, '#d8fff4'); c.globalAlpha = 1;
+  }
+  // floating flowers and lily pads, bobbing a little
+  const FL = [[60, 118, '#f09ab8'], [110, 140, '#f2d27a'], [168, 112, '#f4ecd8'], [214, 136, '#f09ab8'], [262, 120, '#c9a2ff'], [88, 152, '#f4ecd8'], [236, 154, '#f2d27a']];
+  FL.forEach(([fx, fy, col], i) => {
+    const bx = Math.round(Math.sin(t / 1700 + i) * 2), by = Math.round(Math.sin(t / 1300 + i * 2) * 1);
+    R(c, fx - 5 + bx, fy + 1 + by, 11, 3, '#3f7a44'); R(c, fx - 4 + bx, fy + by, 9, 1, '#5fa05a'); R(c, fx + bx, fy + by, 1, 4, '#2f5a38');
+    R(c, fx - 1 + bx, fy - 2 + by, 3, 3, col); R(c, fx + bx, fy - 1 + by, 1, 1, '#fff3cf');
+  });
+  // steam rising off the water
+  for (let i = 0; i < 14; i++) {
+    const ph2 = (t / 5200 + hash(i + 600)) % 1, sx = px + 8 + Math.floor(hash(i + 650) * (pw - 20)) + Math.round(Math.sin(t / 900 + i) * 3), sy = py + 6 - ph2 * 60;
+    c.globalAlpha = 0.28 * Math.sin(ph2 * Math.PI); R(c, sx, sy, 8, 2, '#ffffff'); R(c, sx + 2, sy - 2, 5, 2, '#ffffff'); c.globalAlpha = 1;
+  }
+  // golden light drifting across the water
+  c.globalAlpha = 0.10; R(c, px, py, pw, 5, '#fff3cf'); c.globalAlpha = 1;
 }

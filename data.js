@@ -31,23 +31,26 @@ const STAT_KEYS = ['charisma', 'combat', 'intelligence', 'stamina'];   // alphab
 const STAT_LABELS = { charisma: 'Charisma', combat: 'Combat', intelligence: 'Intelligence', stamina: 'Stamina' };
 // which team member (if any) carries a tag value
 function tagList(id, kind) { return [].concat(CHARACTERS[id].tags[kind]); }   // a tag kind can hold one value or several
-function tagHolder(team, value) { return team.find(id => TAG_KINDS.some(k => tagList(id, k).includes(value))) || null; }
+function tagHolder(team, value) { return team.find(id => CHARACTERS[id].name === value || TAG_KINDS.some(k => tagList(id, k).includes(value))) || null; }   // a requirement can also be a character's name
 
 // ---- Risky option difficulty: every risky option uses one of these success rates ----
 const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Difficult', chance: 0.4 }, extreme: { name: 'Extreme', chance: 0.2 } };
 // ---- Event rarity: w = how likely it is to be drawn compared with the others ----
 const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon', w: 3 }, rare: { name: 'Rare', w: 1 } };
-// ---- Items. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
+// ---- Items. sell = what the Shop pays in Reefs. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
 const ITEMS = {
-  'Crude Map': { text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. Some events can also use one up. It is used up when it helps.' },
-  'Lore Fragment': { text: 'A scrap of old knowledge, copied down or pieced together on the road. It has no use yet. (PLACEHOLDER)' },
-  'Rare Mineral': { text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' }
+  'Crude Map': { sell: 1, text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. Some events can also use one up. It is used up when it helps.' },
+  'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road. It has no use yet. (PLACEHOLDER)' },
+  'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' },
+  'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
+  'Mutated Desert Rose': { sell: 20, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
+  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' }
 };
 
 // ---- Locations ----
 // A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
-// lengths: min = minutes. (Every trip has 2 to 4 events at the end, plus one live event if the page is open.)
-//   talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
+// lengths: min = minutes. (Every trip has a number of events at the end, plus one live event if the page is open.)
+//   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
 // events (on the location) = general events, used at every difficulty.
 // difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
 //   river = draw the Haven River in the scene. Only level 1 exists so far.
@@ -58,12 +61,12 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['abandoned_boat', 'farming_village'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose'] }
     ],
     lengths: [
-      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2 },
-      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5 },
-      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 20 }
+      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
+      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
+      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 20, events: [4, 8] }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan']
   }
@@ -77,9 +80,10 @@ const LOCATIONS = {
 //   3. SPECIAL: needs a requirement (`need`). Shown grayed out when the team does not meet it.
 // A requirement (`need`) is written in the same notation as the planner sheet. Parts are joined with " + " and all must be met:
 //   a tag ("Herbalist"), "Highest Stamina 5+", "Average Charisma 4+", "Cartographer Intelligence 5+" (the stat of the character with that tag),
-//   or an item the team carries ("Crude Map", or "Crude Map (used up)" to use it up).
+//   a character's name ("Johr"), or an item the team carries ("Crude Map", or "Crude Map (used up)" to use it up).
 // A result can give: reefs (a whole number, can be negative), item (an item name, +1), cond (a condition, given to the {a} character
-// or to the {t} character if `who: 't'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip).
+// or to the {t} character if `who: 't'`, or to everyone on the team if `who: 'all'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip),
+// perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead).
 const EVENTS = {
   // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
   strange_mineral: {
@@ -115,7 +119,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.2, note: 'can estimate where the settlement is' }],
           ok:  { text: 'A long-lost settlement is found, though only a few bricks remain. At least these ruins can be used as a future landmark.', item: 'Crude Map' },
           bad: { text: 'Nothing but hard ground, and a lost hour. The Wayfarers pay by the day, and the pay shrinks.', reefs: -2 } } },
-      { label: 'Piece together the faded script', need: 'Cartographer Intelligence 5+', out: { text: '{t} traces the worn letters with a finger and matches them to the survey marks on the road. The old settlement was real, and a spring still lies near it. {t} copies the old marks into a journal.', item: 'Lore Fragment' } }
+      { label: 'Piece together the faded script', need: 'Cartographer Intelligence 6+', out: { text: '{t} traces the worn letters with a finger and matches them to the survey marks on the road. The old settlement was real, and a spring still lies near it. {t} copies the old marks into a journal.', item: 'Lore Fragment' } }
     ]
   },
   desert_fog: {
@@ -136,9 +140,9 @@ const EVENTS = {
     choices: [
       { label: 'Wave and keep walking', def: true, out: { text: 'The caravan rolls on without noticing. A pleasant sight to pass the time.' } },
       { label: 'Catch up and ask for a lift',
-        risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speaks Parse, a pidgin language of the region, to the trader' }],
+        risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speak Parse, a pidgin language of the region, to the trader' }],
           ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
-          bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of reefs the team spent haggling.', reefs: -2 } } },
+          bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of Reefs the team spent haggling.', reefs: -2 } } },
       { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
     ]
   },
@@ -150,21 +154,45 @@ const EVENTS = {
       { label: 'Leave the boat alone', def: true, out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
       { label: 'Search the crates',
         risk: { tier: 'difficult', mods: [],
-          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of reefs.', reefs: 3 },
+          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of Reefs.', reefs: 3 },
           bad: { text: 'The merchant who was sailing the boat returns from collecting berries and catches {a} looting their goods. {a} feels ashamed and flees the scene.', cond: 'ashamed' } } },
-      { label: 'Pole the boat downriver', need: 'Highest Stamina 6+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 5 } }
+      { label: 'Pole the boat downriver', need: 'Highest Stamina 5+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 5 } }
     ]
   },
   farming_village: {
     title: 'A Clogged Channel', scene: 'small farm village', rarity: 'common',
-    text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a place of rest, if time permits.',
+    text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a chance to make a few Reefs, if time permits.',
     choices: [
       { label: 'Walk on through', def: true, out: { text: 'The villagers wave from the fields. The team walks on.' } },
       { label: 'Lend a hand with the harvest',
         risk: { tier: 'hard', mods: [{ need: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
-          ok:  { text: 'A few hours of work, and the villagers press a reef into everyone\'s hands.', reefs: 2 },
+          ok:  { text: 'A few hours of work, and the villagers press a Reef into everyone\'s hands.', reefs: 1, perChar: true },
           bad: { text: 'A long afternoon in the sun, and nobody has much to show for it. {a} is exhausted by the work.', cond: 'tired' } } },
       { label: 'Spend an evening swapping stories', need: 'Average Charisma 4+', out: { text: 'The team settles in for a meal, and between them the stories keep the whole table laughing. A few of the villagers share tales that may hold some truth.', item: 'Lore Fragment' } }
+    ]
+  },
+  jackalope_meadow: {
+    title: 'Flowery Meadow', scene: 'flowery meadow', rarity: 'common',
+    text: 'Ahead, a large green space flourishes with colorful wildflowers, blooming cacti, and buzzing insects. There is a blur as some creature darts behind a stalky tree.',
+    choices: [
+      { label: 'Enjoy the moment', def: true, out: { text: 'The adventurers take in the moment of peace and beauty before continuing onward.' } },
+      { label: 'Investigate the animal',
+        risk: { tier: 'hard', mods: [],
+          ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'inspired', who: 'all' },
+          bad: { text: 'Something slipped out of {a}\'s pack while they crept into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
+      { label: 'Slay the animal', need: 'Highest Combat 4+', out: { text: 'The creature is a jackalope, and its paws are rumored to hold good luck. With a carefully planned ambush, {t} quickly captures and slays the beast.', item: 'Rabbit\'s Foot' } }
+    ]
+  },
+  desert_rose: {
+    title: 'Desert Rose', scene: 'crystal desert rose', rarity: 'rare',
+    text: 'A strange plant is spotted. It vaguely resembles a native desert rose plant from Seneo, but has a strange crystalline structure near its base.',
+    choices: [
+      { label: 'Acknowledge and move on', def: true, out: { text: 'While a cool sight, the plant is not the purpose of this adventure, and the team moves on.' } },
+      { label: 'Harvest the plant',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'can separate the crystals from the plant' }],
+          ok:  { text: 'The harvested crystalline mineral may be valuable to someone.', reefs: 2 },
+          bad: { text: 'There is debate on whether to harvest the mineral or the plant material. Attempting to do both yields nothing of value.' } } },
+      { label: 'Identify the plant', need: 'Johr', out: { text: 'An expert on local plants, {t} identifies the plant as a rare mutation. Perhaps a wealthy family in Seneo will pay well for it, wanting to claim exclusive growing rights.', item: 'Mutated Desert Rose' } }
     ]
   }
 };
@@ -201,7 +229,7 @@ const DIALOGUE = {
     ]
   },
   // the Seneo shopkeeper (PLACEHOLDER lines)
-  shop: ['Fresh goods are on their way. Come by again soon.', 'The counter is bare today, but not for long.', 'Reefs are always welcome here.', 'Mind the step. And the herbs.'],
+  shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],

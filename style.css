@@ -236,3 +236,20 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .hint.good { color: #8fe0c4; }
 .stat b.low { color: #f0a8c8; }
 .stat b.low em { font-style: normal; opacity: .7; font-size: .85em; }
+
+/* ---- v0.11: text must stay inside its box (phones), selling, the Bath House ---- */
+.choices, .rewards, .roster, .sell, .bag { grid-template-columns: minmax(0, 1fr); }
+.sheet, .sheet *, .choice, .choice > *, .story, .card, .rewards li, .hint { min-width: 0; overflow-wrap: anywhere; }
+.choice span:first-child { min-width: 0; flex: 1 1 8em; }
+.choice .chip { flex: none; max-width: 100%; white-space: normal; }
+.stat b.high { color: #8fe0c4; }
+.stat b.high em { font-style: normal; opacity: .7; font-size: .85em; }
+.sell { display: grid; gap: 6px; }
+.sellrow { display: flex; align-items: center; gap: 8px; text-align: left; padding: 8px 12px; background: var(--surface); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); font-family: var(--pixel); font-size: 15px; }
+.sellrow span:nth-child(2) { flex: 1; }
+.sellrow:hover { box-shadow: inset 0 0 0 2px var(--amber); }
+.sellrow .chip { color: var(--amber); font-size: 13px; }
+.char .small { flex: none; }
+.char .small:disabled { background: var(--surface2); color: var(--muted); box-shadow: none; }
+#tabs { flex-wrap: wrap; }
+@media (max-width: 520px) { .tab { font-size: 14px; padding: 6px 10px 5px; } }

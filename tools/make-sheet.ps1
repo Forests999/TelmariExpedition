@@ -17,10 +17,11 @@ $readme = @(
   @(''),
   @('Rules for editing'),
   @('1. Events tab: ONE ROW PER EVENT, with everything about it on that row. The row reads left to right: the event (id, where, title, rarity, art scene, intro), then the SAFE option (green), the RISKY option (red) and the SPECIAL option (purple). Headers are colored so you can see which option you are in.'),
+  @('1b. The rows below the last event are already formatted (colors, wrapping, dropdowns). To add an event, just type in the next empty row.'),
   @('2. Do not change the event_id (it is how Claude matches a row to the game). To add an event, add a new row with a new id. "Where" is the whole location (any difficulty; these currently all belong to the Veiled Desert Lowlands and will not apply to other locations) or "Difficulty 1 - Haven River".'),
-  @('3. Safe = the default if nobody chooses: no reward, no penalty. Risky = a Risk tier (Hard / Difficult / Extreme, see the Risk tiers tab) sets the base chance, up to two odds bonuses add to it (put 30 for +30%); on success give reefs and/or an item; on failure a reef loss and/or a condition. Special = needs a tag or stat requirement, shown grayed out if nobody on the team meets it.'),
-  @('4. The "other effects / rewards (describe)" columns are for anything that is not just reefs or an item. Write it in plain words, as you would explain it to a person (for example "the team finds a hidden shortcut and the trip gets 20% shorter" or "Ashala becomes Cursed until the next Chronicle"). Claude reads it and tells you how it would work in the game before building it.'),
-  @('5. Requirements and odds bonuses use the notation on the Requirement notation tab: a tag (Herbalist), Highest Stamina 5+, Average Charisma 3+, Cartographer Intelligence 4+, or an item (Crude Map, or Crude Map (used up) to spend it).'),
+  @('3. Safe = the default if nobody chooses: no reward, no penalty. Risky = a Risk tier (Hard / Difficult / Extreme, see the Risk tiers tab) sets the base chance, up to two odds bonuses add to it (put 30 for +30%); on success give Reefs and/or an item (Reefs can also be written as "1 per character", paid once for each character on the trip); on failure a reef loss and/or a condition. Special = needs a tag or stat requirement, shown grayed out if nobody on the team meets it.'),
+  @('4. The "other effects / rewards (describe)" columns are for anything that is not just reefs or an item. Write it in plain words, as you would explain it to a person (for example "the team finds a hidden shortcut and the trip gets 20% shorter" or "Ashala becomes Cursed until the next Chronicle"; a lost item or a condition for everyone on the trip also goes here). Claude reads it and tells you how it would work in the game before building it.'),
+  @('5. Requirements and odds bonuses use the notation on the Requirement notation tab: a tag (Herbalist), a character''s name (Johr), Highest Stamina 5+, Average Charisma 3+, Cartographer Intelligence 4+, or an item (Crude Map, or Crude Map (used up) to spend it).'),
   @('6. Result text can use {a} = random team member, {b} = the other one, {t} = the character who meets the first requirement, {u} = the second.'),
   @('7. Failure condition is tired, poisoned, injured, ashamed, inspired, cursed, missing, or blank (Conditions tab explains each). Conditions given by successes or specials go in the other-effects column, in words. Failure reefs is a negative whole number, or blank.'),
   @('8. Tags, Conditions, Items and Rules tabs are mostly reference. Tags are created by giving a character a Race / Origin Location / Occupation, in the Characters tab.'),
@@ -31,18 +32,18 @@ $readme = @(
 )
 $sheets = @(
   @{ n = 'Read me'; rows = $readme; w = @(120); plain = $true },
-  @{ n = 'Events'; rows = $j.evflat; groupRow = $true; split = 3
+  @{ n = 'Events'; rows = $j.evflat; groupRow = $true; split = 3; pad = 200
      w = @(18, 26, 22, 10, 14, 60, 26, 50, 30, 26, 11, 20, 9, 30, 20, 9, 30, 9, 14, 50, 30, 9, 12, 50, 30, 26, 28, 9, 14, 50, 30, 40)
      groups = @(@{ from = 0; to = 5; label = 'EVENT'; g = 0 }, @{ from = 6; to = 8; label = 'SAFE OPTION (option 1: the default, no reward or penalty)'; g = 1 }, @{ from = 9; to = 24; label = 'RISKY OPTION (option 2: a Risk tier sets the base chance; odds bonuses add to it)'; g = 2 }, @{ from = 25; to = 30; label = 'SPECIAL OPTION (option 3: needs a tag or stat requirement; grayed out if nobody meets it)'; g = 3 }, @{ from = 31; to = 31; label = 'NOTES'; g = 4 })
      dv = @(@{ col = 'B'; list = 'Veiled Desert Lowlands (all difficulties),Difficulty 1 - Haven River' }, @{ col = 'D'; list = 'Common,Uncommon,Rare' }, @{ col = 'K'; list = 'Hard,Difficult,Extreme' }, @{ col = 'W'; list = 'tired,poisoned,injured,ashamed,inspired,cursed,missing' }) },
   @{ n = 'Requirement notation'; rows = $j.notation; w = @(26, 40, 90, 50) },
   @{ n = 'Tags'; rows = $j.tags; w = @(18, 20, 22, 70) },
   @{ n = 'Characters'; rows = $j.chars; w = @(10, 14, 16, 16, 16, 9, 12, 9, 9, 90) },
-  @{ n = 'Lengths'; rows = $j.lengths; w = @(8, 14, 10, 14, 12) },
+  @{ n = 'Lengths'; rows = $j.lengths; w = @(8, 14, 10, 14, 12, 14, 14) },
   @{ n = 'Difficulties'; rows = $j.diffs; w = @(8, 18, 14, 36, 80) },
   @{ n = 'Locations'; rows = $j.loc; w = @(16, 26, 24, 50, 90) },
   @{ n = 'Conditions'; rows = $j.conds; w = @(14, 80, 16, 60) },
-  @{ n = 'Items'; rows = $j.items; w = @(18, 50, 70, 60) },
+  @{ n = 'Items'; rows = $j.items; w = @(20, 46, 70, 12, 50) },
   @{ n = 'Risk tiers'; rows = $j.tiers; w = @(14, 18) },
   @{ n = 'Rarity'; rows = $j.rar; w = @(14, 30) },
   @{ n = 'Rules'; rows = $j.rules; w = @(36, 12, 80) }
@@ -88,6 +89,8 @@ function SheetXml($sh) {
     }
     [void]$sb.Append('</row>')
   }
+  # empty rows below the data are already formatted, so new events can be typed straight in
+  if ($sh.pad) { for ($rr = $r + 1; $rr -le $sh.pad + 2; $rr++) { [void]$sb.Append("<row r=""$rr"">"); for ($c = 0; $c -lt $sh.w.Count; $c++) { [void]$sb.Append("<c r=""$(ColName $c)$rr"" s=""$(8 + $grp[$c])""/>") }; [void]$sb.Append('</row>') } }
   [void]$sb.Append('</sheetData>')
   if ($sh.dv) {
     $first = $off + 2
