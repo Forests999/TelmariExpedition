@@ -16,23 +16,25 @@ $readme = @(
   @('Each tab is one table. Edit the cells, then download the file (File > Download > Microsoft Excel .xlsx) into the game folder and tell Claude "read the sheet". Claude compares it with the game and applies your changes.'),
   @(''),
   @('Rules for editing'),
-  @('1. Do not change the id columns (event_id, id, Level). They are how Claude matches a row to the game. To add a new event, add new rows with a new id.'),
-  @('2. Events tab: title, where it can happen, rarity (Common / Uncommon / Rare, see the Rarity tab), art scene and intro text. "Where" is the whole location (any difficulty; these currently all belong to the Veiled Desert Lowlands and will not apply to other locations) or "Difficulty 1 - Haven River".'),
-  @('3. Options tab: every event has 3 options. 1 = Safe (default, no reward). 2 = Risky (a Risk tier of Hard / Difficult / Extreme, rewards, and what happens on failure). 3 = Special (needs what is in "Requires": tags and/or stat requirements, see the Requirement notation tab; separate several with " + "; each tag must be a different character).'),
-  @('4. Odds bonuses tab: a tag or stat requirement on the team that adds to a risky option''s chance on top of its tier. Put 30 for +30%. It uses the same notation as the Requires column. The Risk tiers tab sets the base chance for each tier.'),
-  @('5. Result text can use {a} = random team member, {b} = the other one, {t} = the character who meets the first requirement, {u} = the second.'),
-  @('6. Failure condition is tired, poisoned, injured, cursed, missing, or blank. Failure reefs is a negative whole number, or blank.'),
-  @('7. Tags, Conditions, Items and Rules tabs are mostly reference. Tags are created by giving a character a Race / Origin Location / Occupation, in the Characters tab.'),
-  @('8. Lengths: trip time, conversations, and base reefs for a trip when nobody chooses. Every trip has 2 to 4 events at the end (see the Rules tab). Difficulties: name, reef multiplier, which events only appear there.'),
-@('9. Requirement notation tab: how to write stat requirements. Examples: Highest Stamina 5+ (the strongest on the team), Average Charisma 3+ (the team average), Cartographer Intelligence 4+ (the stat of the character with that tag).'),
+  @('1. Events tab: ONE ROW PER EVENT, with everything about it on that row. The row reads left to right: the event (id, where, title, rarity, art scene, intro), then the SAFE option (green), the RISKY option (red) and the SPECIAL option (purple). Headers are colored so you can see which option you are in.'),
+  @('2. Do not change the event_id (it is how Claude matches a row to the game). To add an event, add a new row with a new id. "Where" is the whole location (any difficulty; these currently all belong to the Veiled Desert Lowlands and will not apply to other locations) or "Difficulty 1 - Haven River".'),
+  @('3. Safe = the default if nobody chooses: no reward, no penalty. Risky = a Risk tier (Hard / Difficult / Extreme, see the Risk tiers tab) sets the base chance, up to two odds bonuses add to it (put 30 for +30%); on success give reefs and/or an item; on failure a reef loss and/or a condition. Special = needs a tag or stat requirement, shown grayed out if nobody on the team meets it.'),
+  @('4. The "other effects / rewards (describe)" columns are for anything that is not just reefs or an item. Write it in plain words, as you would explain it to a person (for example "the team finds a hidden shortcut and the trip gets 20% shorter" or "Ashala becomes Cursed until the next Chronicle"). Claude reads it and tells you how it would work in the game before building it.'),
+  @('5. Requirements and odds bonuses use the notation on the Requirement notation tab: a tag (Herbalist), Highest Stamina 5+, Average Charisma 3+, or Cartographer Intelligence 4+.'),
+  @('6. Result text can use {a} = random team member, {b} = the other one, {t} = the character who meets the first requirement, {u} = the second.'),
+  @('7. Failure condition is tired, poisoned, injured, cursed, missing, or blank. Failure reefs is a negative whole number, or blank.'),
+  @('8. Tags, Conditions, Items and Rules tabs are mostly reference. Tags are created by giving a character a Race / Origin Location / Occupation, in the Characters tab.'),
+  @('9. Lengths: trip time, conversations, and base reefs for a trip when nobody chooses. Every trip has 2 to 4 events at the end (see the Rules tab). Difficulties: name, reef multiplier, which events only appear there.'),
+  @('10. Use the Notes / ideas column (far right of Events) for anything else you want Claude to know about an event.'),
   @(''),
   @('Anything you add that the game does not understand yet (new conditions, items, tags with special rules) is noted by Claude when it reads the sheet, so write your idea in a cell and say so.')
 )
 $sheets = @(
   @{ n = 'Read me'; rows = $readme; w = @(120); plain = $true },
-  @{ n = 'Events'; rows = $j.events; w = @(18, 26, 26, 12, 12, 80) },
-  @{ n = 'Options'; rows = $j.options; w = @(18, 8, 10, 34, 24, 12, 12, 14, 70, 12, 14, 60); dv = @(@{ col = 'C'; list = 'Safe,Risky,Special' }, @{ col = 'F'; list = 'Hard,Difficult,Extreme' }, @{ col = 'K'; list = 'tired,poisoned,injured,cursed,missing' }) },
-  @{ n = 'Odds bonuses'; rows = $j.mods; w = @(18, 34, 14, 50) },
+  @{ n = 'Events'; rows = $j.evflat; groupRow = $true; split = 3
+     w = @(18, 26, 22, 10, 14, 60, 26, 50, 30, 26, 11, 20, 9, 30, 20, 9, 30, 9, 14, 50, 30, 9, 12, 50, 30, 26, 28, 9, 14, 50, 30, 40)
+     groups = @(@{ from = 0; to = 5; label = 'EVENT'; g = 0 }, @{ from = 6; to = 8; label = 'SAFE OPTION (option 1: the default, no reward or penalty)'; g = 1 }, @{ from = 9; to = 24; label = 'RISKY OPTION (option 2: a Risk tier sets the base chance; odds bonuses add to it)'; g = 2 }, @{ from = 25; to = 30; label = 'SPECIAL OPTION (option 3: needs a tag or stat requirement; grayed out if nobody meets it)'; g = 3 }, @{ from = 31; to = 31; label = 'NOTES'; g = 4 })
+     dv = @(@{ col = 'B'; list = 'Veiled Desert Lowlands (all difficulties),Difficulty 1 - Haven River' }, @{ col = 'D'; list = 'Common,Uncommon,Rare' }, @{ col = 'K'; list = 'Hard,Difficult,Extreme' }, @{ col = 'W'; list = 'tired,poisoned,injured,cursed,missing' }) },
   @{ n = 'Requirement notation'; rows = $j.notation; w = @(26, 40, 90, 50) },
   @{ n = 'Tags'; rows = $j.tags; w = @(18, 20, 22, 70) },
   @{ n = 'Characters'; rows = $j.chars; w = @(10, 14, 16, 16, 16, 9, 12, 9, 9, 90) },
@@ -49,18 +51,37 @@ $sheets = @(
 function SheetXml($sh) {
   $sb = New-Object System.Text.StringBuilder
   [void]$sb.Append('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">')
-  if (-not $sh.plain) { [void]$sb.Append('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') }
+  if ($sh.groupRow) { [void]$sb.Append("<sheetViews><sheetView workbookViewId=""0""><pane xSplit=""$($sh.split)"" ySplit=""2"" topLeftCell=""$(ColName $sh.split)3"" activePane=""bottomRight"" state=""frozen""/></sheetView></sheetViews>") }
+  elseif (-not $sh.plain) { [void]$sb.Append('<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>') }
   [void]$sb.Append('<cols>')
   for ($i = 0; $i -lt $sh.w.Count; $i++) { [void]$sb.Append("<col min=""$($i+1)"" max=""$($i+1)"" width=""$($sh.w[$i])"" customWidth=""1""/>") }
   [void]$sb.Append('</cols><sheetData>')
-  $r = 0
+  # which colour group each column belongs to (only for the Events tab)
+  $grp = @{}
+  if ($sh.groups) { foreach ($g in $sh.groups) { for ($c = $g.from; $c -le $g.to; $c++) { $grp[$c] = $g.g } } }
+  $off = 0
+  if ($sh.groupRow) {
+    $off = 1
+    [void]$sb.Append('<row r="1">')
+    $nc = $sh.w.Count
+    for ($c = 0; $c -lt $nc; $c++) {
+      $ref = (ColName $c) + '1'; $label = ''
+      foreach ($g in $sh.groups) { if ($g.from -eq $c) { $label = $g.label } }
+      $st = 3 + $grp[$c]
+      if ($label) { [void]$sb.Append("<c r=""$ref"" s=""$st"" t=""inlineStr""><is><t>$(X $label)</t></is></c>") } else { [void]$sb.Append("<c r=""$ref"" s=""$st""/>") }
+    }
+    [void]$sb.Append('</row>')
+  }
+  $r = $off
   foreach ($row in $sh.rows) {
     $r++
     [void]$sb.Append("<row r=""$r"">")
     $cells = @($row)
     for ($c = 0; $c -lt $cells.Count; $c++) {
       $v = $cells[$c]; $ref = (ColName $c) + $r
-      $style = if ($sh.plain) { if ($r -eq 1 -or $r -eq 3 -or $r -eq 6) { 1 } else { 2 } } elseif ($r -eq 1) { 1 } else { 2 }
+      if ($sh.plain) { $style = if ($r -eq 1 -or $r -eq 3 -or $r -eq 6) { 1 } else { 2 } }
+      elseif ($sh.groupRow) { $style = if ($r -eq 2) { 3 + $grp[$c] } else { 8 + $grp[$c] } }
+      else { $style = if ($r -eq 1) { 1 } else { 2 } }
       if ($null -eq $v -or "$v" -eq '') { [void]$sb.Append("<c r=""$ref"" s=""$style""/>") }
       elseif ($v -is [int] -or $v -is [long] -or $v -is [double]) { [void]$sb.Append("<c r=""$ref"" s=""$style""><v>$v</v></c>") }
       else { [void]$sb.Append("<c r=""$ref"" s=""$style"" t=""inlineStr""><is><t xml:space=""preserve"">$(X ([string]$v))</t></is></c>") }
@@ -69,22 +90,28 @@ function SheetXml($sh) {
   }
   [void]$sb.Append('</sheetData>')
   if ($sh.dv) {
+    $first = $off + 2
     [void]$sb.Append("<dataValidations count=""$($sh.dv.Count)"">")
-    foreach ($d in $sh.dv) { [void]$sb.Append("<dataValidation type=""list"" allowBlank=""1"" showErrorMessage=""1"" sqref=""$($d.col)2:$($d.col)500""><formula1>""$($d.list)""</formula1></dataValidation>") }
+    foreach ($d in $sh.dv) { [void]$sb.Append("<dataValidation type=""list"" allowBlank=""1"" showErrorMessage=""1"" sqref=""$($d.col)${first}:$($d.col)500""><formula1>""$($d.list)""</formula1></dataValidation>") }
     [void]$sb.Append('</dataValidations>')
   }
   [void]$sb.Append('</worksheet>')
   $sb.ToString()
 }
 
+$fills = @('<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>')
+foreach ($c in 'FF3B2A55','FF2D6A4F','FFA33B2F','FF5B3F8C','FF555555','FFE3F1E8','FFF8E3DF','FFECE6F5','FFEDEDED') { $fills += "<fill><patternFill patternType=""solid""><fgColor rgb=""$c""/></patternFill></fill>" }
+$xfs = '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
+  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
+  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'
+foreach ($fid in 2,3,4,5,6) { $xfs += "<xf numFmtId=""0"" fontId=""1"" fillId=""$fid"" borderId=""0"" xfId=""0"" applyFont=""1"" applyFill=""1"" applyAlignment=""1""><alignment vertical=""top"" wrapText=""1""/></xf>" }
+foreach ($fid in 0,7,8,9,10) { $xfs += "<xf numFmtId=""0"" fontId=""0"" fillId=""$fid"" borderId=""0"" xfId=""0"" applyFill=""1"" applyAlignment=""1""><alignment vertical=""top"" wrapText=""1""/></xf>" }
 $styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
   '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>' +
-  '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3B2A55"/></patternFill></fill></fills>' +
+  "<fills count=""$($fills.Count)"">" + ($fills -join '') + '</fills>' +
   '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
   '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-  '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
-  '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
-  '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>'
+  '<cellXfs count="13">' + $xfs + '</cellXfs></styleSheet>'
 
 $out = [System.IO.Path]::GetFullPath($Out)
 if (Test-Path $out) { Remove-Item $out -Force }
