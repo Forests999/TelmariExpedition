@@ -6,18 +6,18 @@
 const GROUP = 'The Wayfarers';   // PLACEHOLDER name of the adventuring group
 
 // ---- Characters ----
-// tags: race, origin location and occupation (more kinds of tags will be added later, as the owner decides).
+// tags: race, origin location (can be several) and occupation (more kinds of tags will be added later, as the owner decides).
 const CHARACTERS = {
   johr: {
     id: 'johr', name: 'Johr', short: 'Johr',
-    tags: { race: 'Dilucid Human', origin: 'Seneo', occupation: 'Herbalist' },
+    tags: { race: 'Dilucid Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Herbalist' },
     stats: { stamina: 4, intelligence: 5, combat: 2, charisma: 3 },
     bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer.',
     floor: 1
   },
   ashala: {
     id: 'ashala', name: 'Ashala', short: 'Ashala',
-    tags: { race: 'Solian Human', origin: 'Seneo', occupation: 'Cartographer' },
+    tags: { race: 'Solian Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Cartographer' },
     stats: { stamina: 5, intelligence: 5, combat: 1, charisma: 4 },
     bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds.',
     floor: 0
@@ -30,7 +30,8 @@ const TAG_LABELS = { race: 'Race', origin: 'Origin Location', occupation: 'Occup
 const STAT_KEYS = ['charisma', 'combat', 'intelligence', 'stamina'];   // alphabetical
 const STAT_LABELS = { charisma: 'Charisma', combat: 'Combat', intelligence: 'Intelligence', stamina: 'Stamina' };
 // which team member (if any) carries a tag value
-function tagHolder(team, value) { return team.find(id => Object.values(CHARACTERS[id].tags).includes(value)) || null; }
+function tagList(id, kind) { return [].concat(CHARACTERS[id].tags[kind]); }   // a tag kind can hold one value or several
+function tagHolder(team, value) { return team.find(id => TAG_KINDS.some(k => tagList(id, k).includes(value))) || null; }
 
 // ---- Risky option difficulty: every risky option uses one of these success rates ----
 const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Difficult', chance: 0.4 }, extreme: { name: 'Extreme', chance: 0.2 } };
@@ -38,7 +39,8 @@ const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Di
 const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon', w: 3 }, rare: { name: 'Rare', w: 1 } };
 // ---- Items. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
 const ITEMS = {
-  'Map Fragment': { text: 'A torn scrap of a survey map. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. It is used up when it helps.' },
+  'Crude Map': { text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. Some events can also use one up. It is used up when it helps.' },
+  'Lore Fragment': { text: 'A scrap of old knowledge, copied down or pieced together on the road. It has no use yet. (PLACEHOLDER)' },
   'Rare Mineral': { text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' }
 };
 
@@ -56,111 +58,113 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['reed_boat', 'clogged_channel'] }
+        events: ['abandoned_boat', 'farming_village'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2 },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5 },
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 20 }
     ],
-    events: ['strange_mineral', 'cactus_stand', 'waystone', 'the_veil', 'salt_caravan']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan']
   }
 };
 
 // ---- Events ----
 // Every event has exactly 3 options, in this order:
 //   1. SAFE: no reward, no consequence. It is what the team does if nobody chooses in time (`def: true`).
-//   2. RISKY: `risk` = { tier, mods, ok, bad }. `tier` is hard, difficult or extreme (see RISK_TIERS). `mods` = [{ tag, add, note }]:
-//      if anyone on the team has that tag value, `add` is added to the chance. A mod can also use `item` (carried by the team) or `stat` + `min` (a team member's stat).
-//   3. SPECIAL: needs a tag value (`need`) on the team (items can be added later). Shown grayed out when nobody has it.
-// A result can give: reefs (a whole number, can be negative), item (an item name, +1), and cond ('tired', 'poisoned' or 'injured', given to the {a} character).
-// `need` can be one tag value or a list of them (all required, each held by a different character).
+//   2. RISKY: `risk` = { tier, mods, ok, bad }. `tier` is hard, difficult or extreme (see RISK_TIERS). `mods` = [{ need, add, note }]:
+//      if the team meets the requirement `need`, `add` is added to the chance and `note` is shown to the player.
+//   3. SPECIAL: needs a requirement (`need`). Shown grayed out when the team does not meet it.
+// A requirement (`need`) is written in the same notation as the planner sheet. Parts are joined with " + " and all must be met:
+//   a tag ("Herbalist"), "Highest Stamina 5+", "Average Charisma 4+", "Cartographer Intelligence 5+" (the stat of the character with that tag),
+//   or an item the team carries ("Crude Map", or "Crude Map (used up)" to use it up).
+// A result can give: reefs (a whole number, can be negative), item (an item name, +1), cond (a condition, given to the {a} character
+// or to the {t} character if `who: 't'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip).
 const EVENTS = {
-  // ---------- general events (any difficulty) ----------
+  // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
   strange_mineral: {
-    title: 'A Strange Mineral', scene: 'glitter', rarity: 'rare',
-    text: 'A seam of strange mineral shows where the wind has stripped the ground bare. It glitters violet and white in the low sun, and it does not look like any stone the team knows.',
+    title: 'Strange Mineral', scene: 'glitter', rarity: 'rare',
+    text: 'An area of strange mineral shows, where the wind has stripped the ground bare. It glitters violet and white in the low sun, and it does not look like any stone the team knows.',
     choices: [
-      { label: 'Leave it and walk on', def: true, out: { text: 'The team steps around the seam and walks on.' } },
+      { label: 'Leave it and walk on', def: true, out: { text: 'The team steps around the mineral and walks on.' } },
       { label: 'Chip a piece loose',
-        risk: { tier: 'hard', mods: [{ tag: 'Miner', add: 0.3, note: 'knows where to strike' }],
-          ok:  { text: 'It comes away in one heavy, glittering piece. Somebody will pay well for it.', reefs: 3 },
-          bad: { text: 'The seam shatters, and {a} spends too long over it in the heat and comes away worn out.', cond: 'tired' } } },
-      { label: 'Harvest it properly', need: ['Miner', 'Alchemist'], out: { text: '{t} reads the seam and cuts it free, and {u} treats the pieces before they can spoil. It is a Rare Mineral, whole and unbroken.', item: 'Rare Mineral' } }
+        risk: { tier: 'difficult', mods: [{ need: 'Miner', add: 0.3, note: 'knows where to strike' }],
+          ok:  { text: 'A large piece is chipped off. It has no clear use, but somebody will pay well for it.', reefs: 4 },
+          bad: { text: 'The mineral shatters, and {a} spends too long over it in the heat and comes away worn out.', cond: 'tired' } } },
+      { label: 'Harvest it properly', need: 'Miner + Alchemist', out: { text: '{t} examines the mineral and cuts it free, and {u} treats the pieces before they can degrade. It is a Rare Mineral, whole and unbroken.', item: 'Rare Mineral' } }
     ]
   },
-  cactus_stand: {
-    title: 'A Stand of Cactus', scene: 'cacti', rarity: 'common',
+  cactus_cluster: {
+    title: 'Cluster of Cactus', scene: 'cacti', rarity: 'common',
     text: 'In a crack where the ground has trapped a little soil, a cluster of squat cacti grows, fat with water. A woody bush leans over them for shade.',
     choices: [
       { label: 'Rest in the shade for a while', def: true, out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
       { label: 'Cut one open for water',
-        risk: { tier: 'hard', mods: [{ tag: 'Herbalist', add: 0.35, note: 'knows which ones are safe' }],
-          ok:  { text: 'Cool, clean water. The flasks are full again, and the team makes better time.', reefs: 2 },
-          bad: { text: 'Bitter sap. {a} spends the rest of the afternoon sick, and the poison clouds their judgment.', cond: 'poisoned' } } },
-      { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along. The team makes up the time and then some.', reefs: 2 } }
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'knows which ones are safe' }],
+          ok:  { text: 'Cool, clean water. The flasks are full again, and the team is refreshed for the rest of the trip.', noTired: true },
+          bad: { text: 'Bitter sap. {a} becomes ill, and the poison clouds their judgment.', cond: 'poisoned' } } },
+      { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along.', cond: 'inspired', who: 't' } }
     ]
   },
   waystone: {
-    title: 'A Half-buried Waystone', scene: 'waystone', rarity: 'common',
-    text: 'A squat stone, carved in old imperial script, leaning in the rust-red ground. It gives a distance to Seneo that is wrong by about a third.',
+    title: 'Faded Waystone', scene: 'waystone', rarity: 'common',
+    text: 'A squat stone, carved in faded script, leaning in the rust-colored ground. It gives a distance and vague direction to a settlement that no longer exists.',
     choices: [
       { label: 'Walk past it', def: true, out: { text: 'The team leaves the stone to its slow lean.' } },
       { label: 'Dig around the base',
-        risk: { tier: 'difficult', mods: [{ tag: 'Cartographer', add: 0.2, note: 'can guess where an offering would be left' }],
-          ok:  { text: 'A hand\'s depth down, a little clay pot of old reefs. Somebody left an offering here, a long time ago.', reefs: 2 },
-          bad: { text: 'Nothing but hard ground, and a lost hour. The Wayfarers pay by the day, and the pay shrinks.', reefs: -1 } } },
-      { label: 'Read the old survey marks', need: 'Seneo', out: { text: '{t} grew up with stones like this one on the road signs. The old marks name a spring nobody has used in cycles, and the Wayfarers pay for that kind of knowledge. One mark is a torn corner of a survey map, and {t} tucks it away.', reefs: 2, item: 'Map Fragment' } }
+        risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.2, note: 'can estimate where the settlement is' }],
+          ok:  { text: 'A long-lost settlement is found, though only a few bricks remain. At least these ruins can be used as a future landmark.', item: 'Crude Map' },
+          bad: { text: 'Nothing but hard ground, and a lost hour. The Wayfarers pay by the day, and the pay shrinks.', reefs: -2 } } },
+      { label: 'Piece together the faded script', need: 'Cartographer Intelligence 5+', out: { text: '{t} traces the worn letters with a finger and matches them to the survey marks on the road. The old settlement was real, and a spring still lies near it. {t} copies the old marks into a journal.', item: 'Lore Fragment' } }
     ]
   },
-  the_veil: {
-    title: 'The Veil Rolls In', scene: 'veil', rarity: 'uncommon',
-    text: 'The horizon goes soft, then disappears. A wall of fine red dust is coming in on the wind, slow and silent.',
+  desert_fog: {
+    title: 'Desert Fog', scene: 'desert fog', rarity: 'uncommon',
+    text: 'A thin but expansive fog rolls in. The air grows cool, damp, and silent.',
     choices: [
-      { label: 'Shelter behind a boulder and wait', def: true, out: { text: 'The team sits with scarves over their faces until the world comes back. Lost time, nothing worse.' } },
-      { label: 'Push through blind',
-        risk: { tier: 'difficult', mods: [{ tag: 'Cartographer', add: 0.2, note: 'fixed the ridges on the map before the dust came' }],
-          ok:  { text: 'Head down, one step at a time. They come out the far side in good order, and well ahead.', reefs: 2 },
-          bad: { text: '{a} misses a step on loose scree and comes down hard. Bruised and dusty, and walking with a limp.', cond: 'injured' } } },
-      { label: 'Lead the way by sight', need: 'Dilucid Human', out: { text: '{t}\'s wide pupils pick shapes out of the dim, and the team follows a steady line through the dust. They come out far ahead.', reefs: 2 } }
+      { label: 'Wait it out', def: true, out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
+      { label: 'Push on through it',
+        risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.15, note: 'is used to dealing with fog' }],
+          ok:  { text: 'Head down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'inspired' },
+          bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing' } } },
+      { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
     ]
   },
-  salt_caravan: {
-    title: 'A Salt Caravan', scene: 'caravan', rarity: 'common',
-    text: 'Three wagons wrapped in cream canvas, heading inland with salt from the coast, pulled by strong desert donkeys. The caravaners wave. One of them is already boiling water.',
+  merchant_caravan: {
+    title: 'Merchant Caravan', scene: 'distant caravan', rarity: 'uncommon',
+    text: 'A donkey-pulled wagon wrapped in cream canvas appears in the distance. It would be easy to catch up to them.',
     choices: [
-      { label: 'Wave back and keep walking', def: true, out: { text: 'Friendly waves in both directions. Out here, that counts for something.' } },
-      { label: 'Ask for a lift on a wagon',
-        risk: { tier: 'hard', mods: [{ tag: 'Seneo', add: 0.2, note: 'speaks the coast traders\' slang' }],
-          ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', reefs: 2 },
-          bad: { text: 'The driver shakes their head, and an hour of haggling gets the team nowhere. The pay shrinks.', reefs: -1 } } },
-      { label: 'Trade herbal tinctures', need: 'Herbalist', out: { text: '{t} turns out to be a shameless salesman. Three tins of salve sell before the tea has cooled.', reefs: 2 } }
+      { label: 'Wave and keep walking', def: true, out: { text: 'The caravan rolls on without noticing. A pleasant sight to pass the time.' } },
+      { label: 'Catch up and ask for a lift',
+        risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speaks Parse, a pidgin language of the region, to the trader' }],
+          ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
+          bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of reefs the team spent haggling.', reefs: -2 } } },
+      { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
     ]
   },
-
-  // ---------- Difficulty 1: the Haven River ----------
-  reed_boat: {
-    title: 'A Reed Boat', scene: 'boat', rarity: 'common',
-    text: 'The Haven River bends ahead, wide and slow and the color of tea. A reed boat lies half-pulled onto the bank, with nobody in sight. The far bank is greener, and the path there looks shorter.',
+  // ---------- events only on Difficulty 1 (Haven River) ----------
+  abandoned_boat: {
+    title: 'Abandoned Boat', scene: 'abandoned boat', rarity: 'uncommon',
+    text: 'The Haven River bends ahead, wide and slow. A small boat made of reed, with a canvas draped overhead for shade, lies half-pulled onto the bank, with nobody in sight. A few crates of goods can be seen on the boat.',
     choices: [
-      { label: 'Stay on this bank and keep walking', def: true, out: { text: 'The team follows the bank the long way round. Nothing gained, nothing lost.' } },
-      { label: 'Wade across at the shallows',
-        risk: { tier: 'difficult', mods: [{ tag: 'Anphian', add: 0.4, note: 'swims and breathes easily in water' }, { tag: 'Cartographer', add: 0.15, note: 'knows where the old fords are marked' }],
-          ok:  { text: 'The water stays below the knees the whole way. The far bank path is shorter, and the team saves hours.', reefs: 2 },
-          bad: { text: 'A hidden drop-off, and {a} goes under. They are fished out, soaked and shivering, and worn out for the day.', cond: 'tired' } } },
-      { label: 'Pole the boat across', need: 'Seneo', out: { text: '{t} grew up around reed boats like this one. The crossing is smooth, and quick.', reefs: 2 } }
+      { label: 'Leave the boat alone', def: true, out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
+      { label: 'Search the crates',
+        risk: { tier: 'difficult', mods: [],
+          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of reefs.', reefs: 3 },
+          bad: { text: 'The merchant who was sailing the boat returns from collecting berries and catches {a} looting their goods. {a} feels ashamed and flees the scene.', cond: 'ashamed' } } },
+      { label: 'Pole the boat downriver', need: 'Highest Stamina 6+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 5 } }
     ]
   },
-  clogged_channel: {
-    title: 'A Clogged Channel', scene: 'channel', rarity: 'uncommon',
-    text: 'A farmer stands over a ditch that feeds her millet field. It is choked with reeds, and the water has begun to spill across the path. She looks up hopefully.',
+  farming_village: {
+    title: 'A Clogged Channel', scene: 'small farm village', rarity: 'common',
+    text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a place of rest, if time permits.',
     choices: [
-      { label: 'Wish her luck and keep walking', def: true, out: { text: 'The farmer waves, a little disappointed. The team walks on.' } },
-      { label: 'Pull the reeds out by hand',
-        risk: { tier: 'hard', mods: [{ tag: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
-          ok:  { text: 'The reeds come out in great wet armfuls, and the water runs straight again. The farmer presses a few reefs into everyone\'s hands.', reefs: 2 },
-          bad: { text: '{a} slips into the ditch and wrenches an ankle.', cond: 'injured' } } },
-      { label: 'Tell her what is choking the ditch', need: 'Herbalist', out: { text: '{t} knows this reed. A single cut at the root clears the channel in minutes, and the farmer sends them off with a purse of thanks.', reefs: 2 } }
+      { label: 'Walk on through', def: true, out: { text: 'The villagers wave from the fields. The team walks on.' } },
+      { label: 'Lend a hand with the harvest',
+        risk: { tier: 'hard', mods: [{ need: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
+          ok:  { text: 'A few hours of work, and the villagers press a reef into everyone\'s hands.', reefs: 2 },
+          bad: { text: 'A long afternoon in the sun, and nobody has much to show for it. {a} is exhausted by the work.', cond: 'tired' } } },
+      { label: 'Spend an evening swapping stories', need: 'Average Charisma 4+', out: { text: 'The team settles in for a meal, and between them the stories keep the whole table laughing. A few of the villagers share tales that may hold some truth.', item: 'Lore Fragment' } }
     ]
   }
 };

@@ -6,7 +6,7 @@ const LOC_ID = 'veiled_edge';
 const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop appears (screen x)
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_MAX = 5;          // items the storage holds (upgrades will raise this later)
-const START_ITEMS = ['Map Fragment', 'Map Fragment'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Map Fragments come from
+const START_ITEMS = ['Crude Map', 'Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const END_EVENTS = [2, 4];    // every trip has this many events (a random number from 2 to 4) waiting at the end
 
 // ---- small helpers ----
@@ -30,7 +30,14 @@ function load() {
         const store = []; for (const k in (s.items || {})) for (let i = 0; i < s.items[k]; i++) store.push(k);
         s.store = store.concat(START_ITEMS).slice(0, STORE_MAX); s.pend = []; delete s.items; s.exp = null; s.v = 3;
       }
-      return Object.assign(fresh(), s);
+      const out = Object.assign(fresh(), s), ren = n => n === 'Map Fragment' ? 'Crude Map' : n;   // Map Fragment was renamed Crude Map
+      out.store = out.store.map(ren); out.pend = out.pend.map(ren);
+      if (out.exp) {   // a trip in progress that uses events which no longer exist is dropped
+        const ids = [out.exp.live].concat(out.exp.end).filter(Boolean).reduce((a, ev) => a.concat([ev.id], ev.opts || []), []);
+        if (ids.some(id => !EVENTS[id])) out.exp = null;
+        else for (const k in (out.exp.carry || {})) out.exp.carry[k] = ren(out.exp.carry[k]);
+      }
+      return out;
     }
   } catch (e) { }
   return fresh();
@@ -57,25 +64,33 @@ function statusText(id) {
   return 'Ready';
 }
 // ---- conditions ----
-// S.cond[id] = { injured|poisoned|tired: when it ends, cursed|missing: FOREVER until something removes it }
+// S.cond[id] = { injured|poisoned|tired|ashamed: when it ends, inspired|cursed|missing: FOREVER until something removes it,
+//                n: { tired: stacks, injured: stacks } }
 const FOREVER = 8e15;
-const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition for this long
-const TIRED_SLOW = 1.25;       // a tired character makes the trip take 25% longer
+const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition. Each stack adds this much recovery time
+const MAX_STACKS = 5;          // most stacks of Tired or Injured one character can have
+const TIRED_STEP = 0.10;       // each Tired stack (on anyone on the team) makes an expedition 10% longer
+const INSPIRED_STEP = 0.10;    // each Inspired character on the team makes the next expedition 10% shorter
+const ASHAMED_LOSS = 2;        // Ashamed: lose this much Charisma (never below 1)
 const poisonMs = id => Math.max(5, (10 - CHARACTERS[id].stats.stamina) * 10) * 60000;   // Poisoned: (10 - Stamina) x 10 minutes, at least 5
 function nextMidnight() { const d = new Date(); d.setHours(24, 0, 0, 0); return +d; }
 const CONDS = {
   tired: { name: 'Tired', cls: 'c-tired' },
   injured: { name: 'Injured', cls: 'c-injured' },
   poisoned: { name: 'Poisoned', cls: 'c-poisoned' },
+  ashamed: { name: 'Ashamed', cls: 'c-ashamed' },
+  inspired: { name: 'Inspired', cls: 'c-inspired', good: true },
   cursed: { name: 'Cursed', cls: 'c-cursed' },
   missing: { name: 'Missing', cls: 'c-missing' },
 };
-const COND_ORDER = ['injured', 'missing', 'poisoned', 'cursed', 'tired'];
+const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'ashamed', 'tired', 'inspired'];
 function condDesc(id, k) {
   return {
-    tired: 'Completed an expedition. A tired character makes an expedition take 25% longer. Wears off at the start of a new day.',
-    injured: 'Cannot go on an expedition for 1 hour.',
+    tired: `Each completed expedition makes a character tired (up to ${MAX_STACKS} stacks). Every tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
+    injured: `Cannot go on an expedition. Each stack adds 1 hour of recovery (up to ${MAX_STACKS} stacks).`,
     poisoned: `Tags have no effect and are ignored for events. Wears off after ${poisonMs(id) / 60000} minutes (based on Stamina).`,
+    ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
+    inspired: `The next expedition this character goes on takes ${Math.round(INSPIRED_STEP * 100)}% less time. Every inspired character on the team adds to this. Used up when the expedition sets out.`,
     cursed: 'Has certain effects and interactions with some events, items and character interactions.',
     missing: 'Lost somewhere out there. Is rescued after the next Chronicle expedition.',
   }[k];
@@ -86,19 +101,39 @@ function conds(id) {
   for (const k of COND_ORDER) if ((c[k] || 0) > now()) out[k] = c[k] >= FOREVER ? FOREVER : c[k] - now();
   return out;
 }
-function condTime(k, ms) { return k === 'cursed' || k === 'missing' ? '' : k === 'tired' ? ' · until tomorrow' : ' · ' + fmt(ms); }
+// how many stacks of a condition a character has (0 if none)
+function stacks(id, k) {
+  if (!conds(id)[k]) return 0;
+  return k === 'tired' || k === 'injured' ? Math.min(MAX_STACKS, ((S.cond[id].n || {})[k]) || 1) : 1;
+}
+// a stat as it counts right now (Ashamed lowers Charisma)
+function effStat(id, k) {
+  const base = CHARACTERS[id].stats[k];
+  return k === 'charisma' && conds(id).ashamed ? Math.max(1, base - ASHAMED_LOSS) : base;
+}
+function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${awayNow ? '' : condTime(k, c[k])}</i>`).join('');
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('');
 }
 function giveCond(id, kind) {
-  S.cond[id] = S.cond[id] || {};
-  S.cond[id][kind] = kind === 'tired' ? nextMidnight() : kind === 'poisoned' ? now() + poisonMs(id) : kind === 'injured' ? now() + INJURY_MS : FOREVER;
+  const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
+  const active = (c[kind] || 0) > now();
+  if (kind === 'tired') { c.n.tired = active ? Math.min(MAX_STACKS, (c.n.tired || 1) + 1) : 1; c.tired = nextMidnight(); }
+  else if (kind === 'injured') { c.n.injured = active ? Math.min(MAX_STACKS, (c.n.injured || 1) + 1) : 1; c.injured = Math.min(now() + MAX_STACKS * INJURY_MS, (active ? c.injured : now()) + INJURY_MS); }
+  else if (kind === 'poisoned') c.poisoned = now() + poisonMs(id);
+  else if (kind === 'ashamed') c.ashamed = nextMidnight();
+  else c[kind] = FOREVER;   // inspired, cursed, missing
 }
-function tagsHTML(id) { const C = CHARACTERS[id]; return TAG_KINDS.map(k => `<i class="tag t-${k}">${esc(C.tags[k])}</i>`).join(''); }
+// how much longer (+) or shorter (-) a team makes a trip, as a fraction: Tired stacks add, Inspired characters subtract
+function timeFactor(team) {
+  const t = team.reduce((s, id) => s + stacks(id, 'tired'), 0), i = team.filter(id => conds(id).inspired).length;
+  return Math.max(0.5, 1 + TIRED_STEP * t - INSPIRED_STEP * i);
+}
+function tagsHTML(id) { return TAG_KINDS.map(k => tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join('')).join(''); }
 function statsHTML(id) {
-  const st = CHARACTERS[id].stats;
-  return `<div class="stats">${STAT_KEYS.map(k => `<div class="stat"><small>${STAT_LABELS[k]}</small><span class="pips">${Array.from({ length: 10 }, (_, i) => `<i${i < st[k] ? ' class="on"' : ''}></i>`).join('')}</span><b>${st[k]}</b></div>`).join('')}</div>`;
+  return `<div class="stats">${STAT_KEYS.map(k => { const base = CHARACTERS[id].stats[k], v = effStat(id, k), low = v < base;
+    return `<div class="stat"><small>${STAT_LABELS[k]}</small><span class="pips">${Array.from({ length: 10 }, (_, i) => `<i${i < v ? ' class="on"' : ''}></i>`).join('')}</span><b${low ? ' class="low"' : ''}>${v}${low ? ' <em>(' + base + ')</em>' : ''}</b></div>`; }).join('')}</div>`;
 }
 
 // =====================================================================
@@ -126,9 +161,10 @@ function makeExp(team, lenId, diffLevel, carry) {
   const L = LOCATIONS[LOC_ID], len = L.lengths.find(l => l.id === lenId);
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
-  // conditions the team carries out: a Tired member makes the trip 25% longer, Poisoned switches off their tags for the trip
-  const tired = team.some(id => conds(id).tired), poisoned = team.filter(id => conds(id).poisoned);
-  const dur = Math.round(len.min * 60000 * (tired ? TIRED_SLOW : 1));
+  // conditions the team carries out: Tired stacks make the trip longer, Inspired characters make it shorter (and are used up), Poisoned switches off tags for the trip
+  const factor = timeFactor(team), poisoned = team.filter(id => conds(id).poisoned);
+  for (const id of team) if (conds(id).inspired) delete S.cond[id].inspired;
+  const dur = Math.round(len.min * 60000 * factor);
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -143,7 +179,7 @@ function makeExp(team, lenId, diffLevel, carry) {
   const endIds = picks.slice(1);
   const end = endIds.map(id => {
     const ev = mk(id, { opts: [id], picked: false });
-    // the second event a Map Fragment lets the player choose instead
+    // the second event a Crude Map lets the player choose instead
     const others = pool.filter(x => x !== id && x !== picks[0] && !endIds.includes(x));
     const alt = pickEvents(others.length ? others : pool.filter(x => x !== id), 1, r)[0];
     if (alt) ev.opts.push(alt);
@@ -160,19 +196,63 @@ function makeExp(team, lenId, diffLevel, carry) {
     if (live) for (let pass = 0; pass < 3; pass++) if (t + span > live.t - 2000 && t < live.t + EVENT_TIMEOUT + 3000) t = live.t + EVENT_TIMEOUT + 3000;
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, live, end, talk, carry: carry || {}, done: false, poisoned, tired };
-  e.maps = carriedNames(e).filter(n => n === 'Map Fragment').length;
+  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, live, end, talk, carry: carry || {}, done: false, poisoned, factor };
+  // spare events: a Merchant-Caravan style result adds one of these right after itself
+  const taken = picks.concat(endIds);
+  e.bonus = pickEvents(pool.filter(x => !taken.includes(x)), 2, r).map(id => mk(id, { opts: [id], picked: true }));
   return e;
 }
 function pickOrder(n, r) { const a = Array.from({ length: n }, (_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function elapsed(e) { return Math.min(now() - e.start, e.dur); }
-// who on the team meets a requirement (a tag value, or a list of them, each held by a different person); null if nobody does
-function needHolders(team, need) {
+// ---- requirements ----
+// A requirement is text like "Herbalist + Highest Stamina 5+" (the same notation as the planner sheet). Parts are joined with " + " and all must be met.
+//   tag:                 "Herbalist"                    someone on the team has the tag (poisoned characters' tags do not count)
+//   highest stat:        "Highest Stamina 5+"           the team member with the most of that stat has at least 5
+//   average stat:        "Average Charisma 4+"          the team's average of that stat is at least 4
+//   a tagged one's stat: "Cartographer Intelligence 5+" the character with that tag has at least 5
+//   item:                "Crude Map" or "Crude Map (used up)"   the team carries it (and it is spent if "used up")
+const STAT_WORDS = STAT_KEYS.map(k => STAT_LABELS[k]).join('|');
+function parseReq(text) {
+  return String(text || '').split(' + ').map(s => s.trim()).filter(Boolean).map(s => {
+    let m;
+    if ((m = s.match(/^(.+?)\s*\(used up\)$/i)) && ITEMS[m[1].trim()]) return { kind: 'item', item: m[1].trim(), used: true, text: s };
+    if (ITEMS[s]) return { kind: 'item', item: s, used: false, text: s };
+    if ((m = s.match(new RegExp('^(Highest|Average)\\s+(' + STAT_WORDS + ')\\s+(\\d+)\\+$', 'i')))) return { kind: m[1].toLowerCase() === 'highest' ? 'high' : 'avg', stat: m[2].toLowerCase(), min: +m[3], text: s };
+    if ((m = s.match(new RegExp('^(.+?)\\s+(' + STAT_WORDS + ')\\s+(\\d+)\\+$', 'i')))) return { kind: 'tagstat', tag: m[1].trim(), stat: m[2].toLowerCase(), min: +m[3], text: s };
+    return { kind: 'tag', tag: s, text: s };
+  });
+}
+// items of one kind the team still has to spend: carried, minus ones used up by requirements, minus Crude Maps spent on a choice of two events
+function itemsLeft(e, name) {
+  let n = carriedNames(e).filter(x => x === name).length;
+  for (const ev of allEvs(e)) {
+    if (name === 'Crude Map' && ev.two) n--;
+    if (ev.c === null || ev.missed) continue;
+    const ch = EVENTS[ev.id].choices[ev.c];
+    if (ch.need) for (const p of parseReq(ch.need)) if (p.kind === 'item' && p.used && p.item === name) n--;
+  }
+  return n;
+}
+// Does the team meet every part? Returns the characters that met the tag-like parts (for {t} and {u}), or null if something is not met.
+// `team` is the team whose tags count (poisoned characters left out); the whole trip team is e.team.
+function needHolders(team, need, e) {
+  e = e || S.exp || { team, carry: {} };
   const used = [];
-  for (const tag of [].concat(need)) {
-    const h = team.find(id => !used.includes(id) && tagHolder([id], tag));
-    if (!h) return null;
-    used.push(h);
+  for (const p of parseReq(need)) {
+    if (p.kind === 'tag') {
+      const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag));
+      if (!h) return null; used.push(h);
+    } else if (p.kind === 'tagstat') {
+      const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag) && effStat(id, p.stat) >= p.min);
+      if (!h) return null; used.push(h);
+    } else if (p.kind === 'high') {
+      const best = e.team.slice().sort((a, b) => effStat(b, p.stat) - effStat(a, p.stat))[0];
+      if (!best || effStat(best, p.stat) < p.min) return null; used.push(best);
+    } else if (p.kind === 'avg') {
+      if (e.team.reduce((s, id) => s + effStat(id, p.stat), 0) / e.team.length < p.min) return null;
+    } else if (p.kind === 'item') {
+      if (itemsLeft(e, p.item) < 1) return null;
+    }
   }
   return used;
 }
@@ -181,29 +261,29 @@ function tagTeam(e, ev) {
   const bad = new Set(e.poisoned || []);
   for (const p of allEvs(e)) {
     if (p === ev) break;
-    if (p.c !== null && !p.missed && outcome(p, tagTeam(e, p)).cond === 'poisoned') bad.add(p.a);
+    if (p.c !== null && !p.missed) { const tt = tagTeam(e, p), o = outcome(p, tt); if (o.cond === 'poisoned') bad.add(condTarget(p, o, tt)); }
   }
   return e.team.filter(id => !bad.has(id));
 }
 function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
 function defIndex(ev) { return EVENTS[ev.id].choices.findIndex(ch => ch.def); }
-// does a bonus on a risky option apply? A bonus can depend on a tag, an item the team carries, or a stat (stat + min)
-function modOn(m, team, e) {
-  if (m.tag) return !!tagHolder(team, m.tag);
-  if (m.item) return carriedNames(e || S.exp || {}).includes(m.item);
-  if (m.stat) return team.some(id => (CHARACTERS[id].stats[m.stat] || 0) >= (m.min || 1));
-  return false;
-}
+// does a bonus on a risky option apply? Its `need` uses the same notation as a requirement
+function modOn(m, team, e) { return !!needHolders(team, m.need, e || S.exp); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
 function riskInfo(ch, team, e) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
   for (const m of ch.risk.mods || []) if (modOn(m, team, e)) { chance += m.add; active.push(m); }
-  return { chance: Math.min(0.95, Math.max(0.05, chance)), active, tier };
+  return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier };
 }
 function outcome(ev, team) {
   const ch = EVENTS[ev.id].choices[ev.c];
   if (ch.risk) { const ok = ev.roll < riskInfo(ch, team, S.exp).chance; return Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); }
   return Object.assign({ ok: true }, ch.out);
+}
+// the character who gets the condition from an event result: {a}, or the {t} character if `who: 't'`
+function condTarget(ev, o, team) {
+  const ch = EVENTS[ev.id].choices[ev.c], hs = (o.who === 't' && ch.need && needHolders(team, ch.need)) || [];
+  return hs[0] || ev.a;
 }
 function fill(text, ev, team) {
   const ch = EVENTS[ev.id].choices[ev.c], a = CHARACTERS[ev.a].short, other = team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
@@ -221,6 +301,12 @@ function chooseEvent(ev, i, auto) {
   const e = S.exp; if (!e || ev.c !== null) return;
   ev.c = i; ev.auto = !!auto;
   ev.ct = ev.live ? (auto ? Math.min(ev.t + EVENT_TIMEOUT, e.dur) : Math.max(ev.t, elapsed(e))) : e.dur;
+  // a result can add one more event right after this one
+  if (!ev.extraGiven && outcome(ev, tagTeam(e, ev)).extra) {
+    ev.extraGiven = true;
+    const more = (e.bonus || []).shift();
+    if (more) { if (ev.live) e.end.unshift(more); else e.end.splice(e.end.indexOf(ev) + 1, 0, more); }
+  }
   save();
 }
 function lootText(o) {
@@ -228,17 +314,20 @@ function lootText(o) {
   if (o.reefs) bits.push(`${icon('reefs')}${o.reefs > 0 ? '+' : '-'}${Math.abs(o.reefs)} ${Math.abs(o.reefs) === 1 ? 'reef' : 'reefs'}`);
   if (o.item) bits.push(`${icon(o.item)}+1 ${o.item}`);
   if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
+  if (o.extra) bits.push('One more event ahead');
+  if (o.noTired) bits.push('No one will be Tired after this trip');
   return bits.join(' · ');
 }
 // everything gained from the events decided so far on this trip
 function tally(e) {
-  const T = { reefs: 0, conds: [], items: {} };
+  const T = { reefs: 0, conds: [], items: {}, noTired: false };
   for (const ev of allEvs(e)) {
     if (ev.c === null || ev.missed) continue;
-    const o = outcome(ev, tagTeam(e, ev));
+    const tt = tagTeam(e, ev), o = outcome(ev, tt);
     T.reefs += o.reefs || 0;
     if (o.item) T.items[o.item] = (T.items[o.item] || 0) + 1;
-    if (o.cond && !T.conds.some(c => c.id === ev.a && c.cond === o.cond)) T.conds.push({ id: ev.a, cond: o.cond });
+    if (o.noTired) T.noTired = true;
+    if (o.cond) T.conds.push({ id: condTarget(ev, o, tt), cond: o.cond });
   }
   return T;
 }
@@ -271,14 +360,14 @@ function logHTML(list) {
   }).join('');
 }
 
-// The events at the end, one after another (a Map Fragment lets the first few be a choice between two events)
+// The events at the end, one after another (a Crude Map lets an event be a choice between two events)
 function nextEnd() {
   const e = S.exp; if (!e) return;
   const i = e.end.findIndex(ev => ev.c === null);
   if (i < 0) { finishTrip(); return; }
   const ev = e.end[i];
   if (!ev.picked) {
-    if (i < e.maps && ev.opts.length > 1) { showPick(ev, i); return; }
+    if (ev.opts.length > 1 && itemsLeft(e, 'Crude Map') > 0) { showPick(ev, i); return; }
     ev.picked = true; save();
   }
   openEvent(ev, i);
@@ -289,17 +378,20 @@ function finishTrip() {
   const len = lengthOf(e), dif = diffOf(e), T = tally(e);
   // base pay = what the team earns if nobody ever chooses (length x difficulty); choices add or remove whole reefs
   const base = Math.round(len.reefs * dif.reefs);
-  // carried items come home with the team (a Map Fragment that was used is gone)
-  let spent = e.end.filter(ev => ev.two).length;
+  // carried items come home with the team, except the ones that were used up (a Crude Map that gave a choice of two events, or was used by an event)
+  const spentNames = {};
+  for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
   const back = [];
-  for (const n of carriedNames(e)) { if (n === 'Map Fragment' && spent > 0) { spent--; continue; } back.push(n); }
+  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
   const used = e.end.filter(ev => ev.two).length;
   const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, used, log: buildLog(e, 1e9) };
+  rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   S.reefs += rep.reefs;
   addItems(back);
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
   addItems(found);
-  for (const id of e.team) giveCond(id, "tired");   // finishing an expedition makes everyone tired until the next day
+  // finishing an expedition makes everyone tired until the next day (unless an event says otherwise); a character who went missing is not tired
+  if (!T.noTired) for (const id of e.team) if (!T.conds.some(c => c.id === id && c.cond === 'missing')) giveCond(id, 'tired');
   for (const c of T.conds) giveCond(c.id, c.cond);
   // a Chronicle (the longest trip) finds anyone who is missing
   const rescued = e.len === "long" ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
@@ -328,10 +420,11 @@ function openEvent(ev, idx) {
     if (ch.risk) {
       const ri = riskInfo(ch, tt, e);
       chips = `<span class="chip risky">${ri.tier.name} · ${Math.round(ri.chance * 100)}%</span>`;
-      const notes = (ch.risk.mods || []).map(m => ri.active.includes(m) ? `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.note}` : '');
-      note = notes.filter(Boolean).join(' · ');
+      const notes = ri.active.map(m => `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.need}: ${m.note}`);
+      if (notes.length) notes.unshift(Math.round(ri.base * 100) + '% base');
+      note = notes.join(' · ');
     }
-    if (ch.need) chips = `<span class="chip tag-chip">${locked ? 'Needs ' : ''}${esc([].concat(ch.need).join(' + '))}</span>`;
+    if (ch.need) chips = `<span class="chip tag-chip">${locked ? 'Needs ' : ''}${esc(ch.need)}</span>`;
     return `<button class="choice${locked ? ' locked' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
   }).join('');
   const live = !!ev.live;
@@ -346,13 +439,13 @@ function openEvent(ev, idx) {
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i, false); showResult(ev); };
   updateEventTimer();
 }
-// With a Map Fragment: pick which of two events the team meets
+// With a Crude Map: pick which of two events the team meets
 function showPick(ev, idx) {
   const e = S.exp;
   const cards = ev.opts.map((id, j) => `<button class="choice pickcard" data-j="${j}"><span><b>${esc(EVENTS[id].title)}</b></span>${rarityChip(id)}<small class="note">${esc(EVENTS[id].text)}</small></button>`).join('');
-  openModal(`<p class="kicker">${icon('Map Fragment')}Map Fragment</p><h2>Two paths ahead</h2><p class="sub">Event ${idx + 1} of ${e.end.length}</p>
+  openModal(`<p class="kicker">${icon('Crude Map')}Crude Map</p><h2>Two paths ahead</h2><p class="sub">Event ${idx + 1} of ${e.end.length}</p>
     <p class="story">The map shows two things the team could meet here. Which way do they go?</p>
-    <div class="choices">${cards}</div><p class="hint">The Map Fragment is used up.</p>`, 'event', true);
+    <div class="choices">${cards}</div><p class="hint">The Crude Map is used up.</p>`, 'event', true);
   for (const b of document.querySelectorAll('.pickcard')) b.onclick = () => { ev.id = ev.opts[+b.dataset.j]; ev.two = true; ev.picked = true; save(); openEvent(ev, idx); };
 }
 function showResult(ev) {
@@ -377,7 +470,7 @@ function showReport(rep) {
   for (const c of rep.conds) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
-  if (rep.used) rows.push(`<li>${icon('Map Fragment')}<b>${rep.used} Map Fragment${rep.used > 1 ? 's' : ''} used up</b></li>`);
+  for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
   openModal(`<p class="kicker">Field report · Difficulty ${rep.diff} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
     <p class="sub">${names(rep.team)}</p>
     <ul class="rewards">${rows.join('')}</ul>
@@ -417,7 +510,7 @@ function showProfile(id) {
   const C = CHARACTERS[id];
   openModal(`<div class="prof"><span class="pf" data-id="${id}" data-s="4"></span><div><p class="kicker">${esc(C.tags.occupation)}</p><h2>${esc(C.name)}</h2>
     <p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p></div></div>
-    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><i class="tag t-${k}">${esc(C.tags[k])}</i></span>`).join('')}</div>
+    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small>${tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join("")}</span>`).join('')}</div>
     <h3>Stats</h3>${statsHTML(id)}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
@@ -425,7 +518,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.9</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.10</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with 2 to 4 events, which wait for you at the end. If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -523,13 +616,13 @@ function planHTML() {
     <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level} · ${esc(d.name)}</button>`).join('')}</div>
     <p class="hint">${esc(dif.blurb)} Higher difficulties unlock through play.</p>
     <h3>4 · How long</h3>
-    ${plan.team.some(id => conds(id).tired) ? '<p class="hint bad">A tired team member makes the trip take 25% longer.</p>' : ''}
+    ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this trip ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Inspired team members make this trip ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this trip.</p>' : ''}
     <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${Math.round(l.reefs * dif.reefs)} base reefs</small></button>`).join('')}</div>
     <p class="hint">Every trip ends with 2 to 4 events. Pay is the base reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
-    <p class="hint">Items come out of storage and come back with the team. A Map Fragment lets one of the end events be a choice between two.</p>
+    <p class="hint">Items come out of storage and come back with the team. A Crude Map lets one of the end events be a choice between two.</p>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out' : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
@@ -665,10 +758,10 @@ function expFX(e, el) {
   const ev = e.live;
   if (ev && ev.t <= el && !ev.missed) {
     const sc = EVENTS[ev.id].scene, at = walkTime(e, ev.t) * DES.speed;
-    if (sc === 'veil' || sc === 'rain') {
+    if (sc === 'veil' || sc === 'rain' || sc === 'desert fog') {
       const end = eventEnd(ev, el); let k = 0;
       if (el <= end) k = Math.min(1, (el - ev.t) / 2000); else k = Math.max(0, 1 - (el - end) / 5000);
-      if (k > fx.k) { fx.k = k; fx.weather = sc; }
+      if (k > fx.k) { fx.k = k; fx.weather = sc === 'desert fog' ? 'fog' : sc; }
     } else if (sc) fx.props.push({ kind: sc, x: at + PROP_AHEAD });
   }
   return fx;

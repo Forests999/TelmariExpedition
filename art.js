@@ -143,7 +143,8 @@ const ICON_PARTS = {
     [3, 3, 1, 1, '#a8463a', 1], [2, 2, 1, 1, '#c45a48', 1], [4, 4, 1, 1, '#c45a48', 1], [5, 3, 1, 1, '#a8463a', 1], [3, 5, 1, 1, '#a8463a', 1]],
   rest: [[0, 4, 7, 3, '#6a4f8e'], [0, 2, 2, 2, '#efe3c6'], [3, 0, 3, 1, '#b9ae98', 1], [5, 1, 1, 1, '#b9ae98', 1], [3, 2, 3, 1, '#b9ae98', 1]],
   // items (keyed by the item's name): a torn scrap of map, and a violet crystal
-  'Map Fragment': [[0, 0, 7, 6, '#e6d6ae'], [3, 0, 1, 6, '#c9b78a', 1], [1, 2, 2, 1, '#6aa8d2', 1], [4, 3, 2, 1, '#8aa462', 1], [5, 1, 1, 1, '#c2553f', 1], [1, 4, 1, 1, '#8aa462', 1]],
+  'Crude Map': [[0, 0, 7, 6, '#e6d6ae'], [3, 0, 1, 6, '#c9b78a', 1], [1, 2, 2, 1, '#6aa8d2', 1], [4, 3, 2, 1, '#8aa462', 1], [5, 1, 1, 1, '#c2553f', 1], [1, 4, 1, 1, '#8aa462', 1]],
+  'Lore Fragment': [[1, 0, 6, 7, '#b8b0a0'], [0, 1, 1, 5, '#b8b0a0'], [7, 2, 1, 4, '#9a9284'], [2, 2, 4, 1, '#5a4a3a', 1], [2, 4, 3, 1, '#5a4a3a', 1], [3, 6, 3, 1, '#7a6a58', 1]],
   'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]]
 };
 const ICONS = {};
@@ -383,10 +384,31 @@ function drawBush(c, x, y, big) {
   if (big) P.push([x + 7, y - 4, 2, 4, '#6a4630'], [x + 8, y - 7, 5, 3, '#8a9a52'], [x + 9, y - 7, 2, 1, '#a8b868', 1]);
   drawParts(c, P, 0, 0, 1);
 }
-function drawWagon(c, x, y) {
-  drawParts(c, [[x, y - 14, 26, 7, '#7a5030'], [x + 1, y - 23, 24, 9, '#efe3c6'], [x + 4, y - 25, 18, 2, '#efe3c6'], [x - 6, y - 10, 6, 1, '#5a3a22'],
-    [x + 2, y - 7, 6, 6, '#3a2418'], [x + 18, y - 7, 6, 6, '#3a2418'], [x + 4, y - 5, 2, 2, '#8a5a34', 1], [x + 20, y - 5, 2, 2, '#8a5a34', 1],
-    [x + 8, y - 22, 1, 8, '#cbbd9c', 1], [x + 17, y - 22, 1, 8, '#cbbd9c', 1], [x + 1, y - 13, 24, 1, '#5a3a22', 1]], 0, 0, 1);
+function drawWagon(c, x, y, k) {
+  drawParts(c, [[0, -14, 26, 7, '#7a5030'], [1, -23, 24, 9, '#efe3c6'], [4, -25, 18, 2, '#efe3c6'], [-6, -10, 6, 1, '#5a3a22'],
+    [2, -7, 6, 6, '#3a2418'], [18, -7, 6, 6, '#3a2418'], [4, -5, 2, 2, '#8a5a34', 1], [20, -5, 2, 2, '#8a5a34', 1],
+    [8, -22, 1, 8, '#cbbd9c', 1], [17, -22, 1, 8, '#cbbd9c', 1], [1, -13, 24, 1, '#5a3a22', 1]], x, y, 1, k || 1);
+}
+// a caravan far off: two small wagons and a donkey on the flat ground by the ridges
+function drawFarCaravan(c, x, y) {
+  drawWagon(c, x, y, 0.5); drawWagon(c, x + 20, y - 1, 0.5);
+  drawParts(c, [[0, -5, 5, 3, '#8a7a6a'], [4, -7, 2, 3, '#8a7a6a'], [0, -2, 1, 2, '#5a4a3a', 1], [4, -2, 1, 2, '#5a4a3a', 1]], x - 9, y, 1);
+  c.globalAlpha = 0.25; R(c, x - 12, y - 3, 44, 3, '#e6b08a'); c.globalAlpha = 1;   // a little dust
+}
+// the reed boat with a canvas draped over it for shade, and a few crates of goods in it
+function drawAbandonedBoat(c, x, y, t) {
+  drawReedBoat(c, x, y, t);
+  const b = Math.round(Math.sin(t / 500));
+  drawParts(c, [[0, 0, 7, 6, '#8a5a34'], [0, 0, 7, 1, '#a8744a', 1], [3, 0, 1, 6, '#5a3a22', 1]], x + 2, y - 11 + b, 1);
+  drawParts(c, [[0, 0, 6, 5, '#7a4f30'], [0, 0, 6, 1, '#a8744a', 1], [2, 0, 1, 5, '#5a3a22', 1]], x + 12, y - 10 + b, 1);
+  drawParts(c, [[0, 4, 24, 2, '#efe3c6'], [3, 2, 18, 2, '#efe3c6'], [7, 0, 10, 2, '#efe3c6'], [0, 5, 24, 1, '#cbbd9c', 1], [11, 0, 2, 2, '#cbbd9c', 1]], x - 1, y - 19 + b, 1);
+}
+// a small farming village: mud-brick houses with flat roofs, and green rows of crops
+function drawVillage(c, x, y) {
+  for (let i = 0; i < 7; i++) { R(c, x - 6 + i * 14, y + 2, 11, 3, i % 2 ? '#6a9a4a' : '#5a8a3c'); R(c, x - 6 + i * 14, y + 2, 11, 1, '#8aba66'); }
+  const house = (hx, hy, w, h, door) => drawParts(c, [[0, -h, w, h, '#c9a27a'], [w - 4, -h, 4, h, '#a9845e', 1], [-1, -h - 2, w + 2, 3, '#8a6a4a'], [Math.floor(w / 2) - 2, -door, 4, door, '#5a3a22', 1], [2, -h + 3, 3, 3, '#4a3a2a', 1]], hx, hy, 1);
+  house(x, y, 18, 14, 8); house(x + 26, y + 1, 22, 17, 9); house(x + 58, y, 16, 12, 7);
+  R(c, x + 51, y - 10, 1, 10, '#6a4630'); R(c, x + 50, y - 12, 3, 3, '#6a9a4a');   // a small tree beside the road
 }
 function drawWaystone(c, x, y) {
   R(c, x - 6, y - 2, 22, 3, '#9c5538');
@@ -463,6 +485,9 @@ function drawDesert(c, t, scroll, fx, chars) {
     }
     else if (p.kind === 'cacti') { add(gy + 10, () => drawBush(c, x, gy + 10, true)); add(gy + 12, () => drawCactus(c, x + 18, gy + 12, 0)); add(gy + 11, () => drawCactus(c, x + 28, gy + 11, 1)); add(gy + 13, () => drawCactus(c, x + 40, gy + 13, 0)); add(gy + 10, () => drawCactus(c, x + 48, gy + 10, 0)); }
     else if (p.kind === 'boat') add(gy + 12, () => drawReedBoat(c, x, gy + 12, t));
+    else if (p.kind === 'abandoned boat') add(gy + 12, () => drawAbandonedBoat(c, x, gy + 12, t));
+    else if (p.kind === 'distant caravan') add(gy + 3, () => drawFarCaravan(c, x, gy + 3));
+    else if (p.kind === 'small farm village') { add(gy + 9, () => drawVillage(c, x, gy + 9)); }
     else if (p.kind === 'channel') { R(c, x - 4, gy + 14, 70, 4, '#3d7a96'); R(c, x - 4, gy + 14, 70, 1, '#7fbfd4'); for (let k = 0; k < 6; k++) drawParts(c, [[x + 8 + k * 9, gy + 8, 1, 7, '#4f7a3c'], [x + 10 + k * 9, gy + 10, 1, 5, '#7fae5c']], 0, 0, 1); R(c, x + 26, gy + 15, 14, 3, '#6a4630'); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
@@ -477,6 +502,10 @@ function drawWeather(c, t, kind, k) {
   if (kind === 'veil') {
     c.globalAlpha = 0.55 * k; R(c, 0, 0, W, H, '#c98a60');
     for (let i = 0; i < 6; i++) { const y = 40 + i * 22, x = ((t * 0.02 * (1 + i * 0.2)) % (W + 120)) - 120; c.globalAlpha = 0.25 * k; R(c, W - x - 120, y, 160, 8, '#e6b08a'); }
+    c.globalAlpha = 1;
+  } else if (kind === 'fog') {
+    c.globalAlpha = 0.42 * k; R(c, 0, 0, W, H, '#cdd8e2');
+    for (let i = 0; i < 7; i++) { const y = 60 + i * 15, x = ((t * 0.008 * (1 + i * 0.15)) % (W + 200)) - 200; c.globalAlpha = 0.28 * k; R(c, x, y, 220, 9, '#eef3f7'); R(c, W - x - 220, y + 6, 180, 7, '#e2eaf0'); }
     c.globalAlpha = 1;
   } else if (kind === 'rain') {
     c.globalAlpha = 0.25 * k; R(c, 0, 0, W, H, '#2a3a60'); c.globalAlpha = 0.7 * k;
