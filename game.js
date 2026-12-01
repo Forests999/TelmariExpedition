@@ -7,6 +7,9 @@ const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop app
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_MAX = 5;          // items the storage holds (upgrades will raise this later)
 const START_ITEMS = ['Crude Map', 'Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
+const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
+const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
+const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
 const DAY_FREE_BATH = 1;      // Bath House: free soaks per day (more cost Reefs, 1 more each time)
 
 // ---- small helpers ----
@@ -27,7 +30,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most STORE_MAX). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 } }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '' }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -117,11 +120,15 @@ function stacks(id, k) {
 // a stat as it counts right now (Ashamed lowers Charisma)
 function effStat(id, k) {
   let v = CHARACTERS[id].stats[k];
+  const e = S.exp, on = !!(e && e.team.includes(id)), held = on ? (e.carry || {})[id] : null;
+  // Map Enthusiast: +1 to every stat while the character carries a Crude Map that is not used up
+  if (on && held === 'Crude Map' && (CHARACTERS[id].ability || {}).name === 'Map Enthusiast' && itemsLeft(e, 'Crude Map') > 0) v = Math.min(10, v + MAP_STAT);
+  // a Spear in the slot gives +2 Combat (up to 10)
+  if (k === 'combat' && held === 'Spear') v = Math.min(10, v + SPEAR_COMBAT);
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
-  if (k === 'charisma' && S.exp && S.exp.team.includes(id) && (S.exp.carry || {})[id] === 'Mutated Desert Rose' && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
+  if (k === 'charisma' && held === 'Mutated Desert Rose' && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
   return k === 'charisma' && conds(id).ashamed ? Math.max(1, v - ASHAMED_LOSS) : v;
-}
-function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
+}function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
   return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('');
@@ -451,7 +458,7 @@ function openEvent(ev, idx) {
     if (i === def) chips = '<span class="chip safe">Safe</span>';
     if (ch.risk) {
       const ri = riskInfo(ch, tt, e);
-      chips = `<span class="chip risky">${ri.tier.name} · ${Math.round(ri.chance * 100)}%</span>`;
+      chips = `<span class="chip risky">${Math.round(ri.chance * 100)}%</span>`;
       const notes = ri.active.map(m => `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.need}: ${m.note}`);
       if (notes.length) notes.unshift(Math.round(ri.base * 100) + '% base');
       note = notes.join(' · ');
@@ -534,10 +541,11 @@ function showItem(i) {
   openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2></div></div>
     <p class="story">${esc((ITEMS[name] || {}).text || '')}</p>
     <p class="hint">Sells for ${ITEMS[name].sell} ${ITEMS[name].sell === 1 ? 'Reef' : 'Reefs'} at the Shop.</p>
+    ${name === 'Fishing Net' ? '<button class="big" id="useBtn">Cast the net (' + (NET_USES - netUses()) + ' left today)</button>' : ''}
     ${name === 'Cactus Fruit' ? '<button class="big" id="useBtn">Eat it…</button>' : ''}
     <div class="row"><button class="ghost danger" id="trashBtn">Throw away</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
-  if ($('useBtn')) $('useBtn').onclick = () => useFruit(i);
+  if ($('useBtn')) $('useBtn').onclick = () => (name === 'Fishing Net' ? useNet() : useFruit(i));
   let armed = 0;
   $('trashBtn').onclick = () => {
     if (now() - armed < 4000) { S.store.splice(i, 1); save(); closeModal(); render(); return; }
@@ -560,17 +568,18 @@ function useFruit(i) {
 }
 function showProfile(id) {
   const C = CHARACTERS[id];
-  openModal(`<div class="prof"><span class="pf" data-id="${id}" data-s="4"></span><div><p class="kicker">${esc(C.tags.occupation)}</p><h2>${esc(C.name)}</h2>
-    <p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p></div></div>
-    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small>${tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join("")}</span>`).join('')}</div>
+  openModal(`<h2>${esc(C.name)}</h2><p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p>
+    <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
+    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join("")}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
+    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.text)}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
-    <p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
+    <h3>Bio</h3><p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.11</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.12</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -620,22 +629,27 @@ function hallHTML() {
       ? `<div class="card exp done"><p><b>${names(e.team)}</b> ${e.team.length > 1 ? 'are' : 'is'} back from the ${LOCATIONS[e.loc].name}!</p><p class="hint">${e.end.length === 1 ? 'An event' : e.end.length + ' events'} waited for you on the way.</p><button class="big" id="homeBtn">${started ? 'Carry on with the report' : 'Hear their report'}</button></div>`
       : `<div class="card exp"><p class="kicker">On expedition · Difficulty ${e.diff} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
          <div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div>
-         <canvas id="expCv" class="expcv" width="320" height="180"></canvas>
-         <p class="hint">Some events will wait for you at the end.</p></div>`;
+         <div class="expwrap"><canvas id="expCv" class="expcv" width="320" height="180"></canvas><div id="expBub" class="expbub"></div></div></div>`;
   }
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
   return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan a trip to the Veiled Desert. A Survey takes 3 minutes.</p></div>` : ''}
     ${expCard}
-    ${e && !e.done ? '<h3>Field log</h3><div class="log" id="log"></div>' : ''}
     <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, false)).join('')}</div>
     ${!e ? `<button class="big" id="planBtn" ${anyReady ? '' : 'disabled'}>Plan an expedition</button>` : ''}
     ${storageHTML()}
     ${S.last ? '<button class="link" id="lastBtn">Read the last field report</button>' : ''}`;
 }
 function shopHTML() {
-  const rows = S.store.map((n, i) => `<button class="sellrow" data-sell="${i}">${icon(n)}<span>${esc(n)}</span><span class="chip">Sell · ${ITEMS[n].sell} ${ITEMS[n].sell === 1 ? 'Reef' : 'Reefs'}</span></button>`).join('');
+  const sh = ensureShop();
+  const goods = sh.stock.map(n => {
+    const g = SHOP_STOCK.find(s => s.name === n), sold = sh.sold.includes(n);
+    return `<button class="sellrow buyrow" data-buy="${esc(n)}" ${sold ? 'disabled' : ''}>${icon(n)}<span><b>${esc(n)}</b><small>${esc(ITEMS[n].text)}</small></span><span class="chip">${sold ? 'Sold' : 'Buy · ' + g.price + (g.price === 1 ? ' Reef' : ' Reefs')}</span></button>`;
+  }).join('');
+  const rows =S.store.map((n, i) => `<button class="sellrow" data-sell="${i}">${icon(n)}<span>${esc(n)}</span><span class="chip">Sell · ${ITEMS[n].sell} ${ITEMS[n].sell === 1 ? 'Reef' : 'Reefs'}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Seneo market</p><h2>The Market Stall</h2></div></div>
-    <p class="story">A little stall in the Seneo market, run by a local trader. The trader buys whatever you bring back from the road. Later, goods will appear on the counter for you to buy.</p>
+    <p class="story">A little stall in the Seneo market, run by a local trader. The trader buys whatever you bring back from the road, and puts a few goods on the counter each day.</p>
+    <h3>On the counter today</h3><div class="sell">${goods}</div>
+    <p class="hint">The counter is restocked with a new mix every day. Your storage holds ${STORE_MAX} items.</p>
     <h3>Sell from storage <span class="count">${S.store.length} / ${STORE_MAX}</span></h3>
     ${rows ? `<div class="sell">${rows}</div>` : '<p class="hint">Your storage is empty. Items you find on expeditions can be sold here.</p>'}
     <p class="hint">Items carried on an expedition come home first, then they can be sold.</p>`;
@@ -645,6 +659,40 @@ function sellItem(i) {
   const n = S.store[i]; if (!n) return;
   const pay = ITEMS[n].sell; S.store.splice(i, 1); S.reefs += pay; save(); render();
   toast(`Sold ${n} for ${pay} ${pay === 1 ? 'Reef' : 'Reefs'}.`);
+}
+// ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
+function dayHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
+function dailyBonus() {
+  const k = todayKey(); if (S.daily === k) return;
+  S.daily = k;
+  const who = CHAR_ORDER.filter(id => (CHARACTERS[id].ability || {}).name === 'Plant Seller');
+  if (who.length) { S.reefs += who.length; toast(names(who) + ' sold some plants: +' + who.length + (who.length === 1 ? ' Reef.' : ' Reefs.')); }
+  save();
+}
+// the Shop puts SHOP_SLOTS different goods on the counter each day
+function ensureShop() {
+  const k = todayKey();
+  if (!S.shop || S.shop.day !== k) {
+    const r = rng(dayHash(k)), pool = SHOP_STOCK.map(s => s.name);
+    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
+    S.shop = { day: k, stock: pool.slice(0, SHOP_SLOTS), sold: [] }; save();
+  }
+  return S.shop;
+}
+function buyItem(name) {
+  const sh = ensureShop(), g = SHOP_STOCK.find(s => s.name === name);
+  if (!g || !sh.stock.includes(name) || sh.sold.includes(name)) return;
+  if (S.reefs < g.price) { toast('That costs ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.') + ' You do not have enough.'); return; }
+  if (S.store.length >= STORE_MAX) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  S.reefs -= g.price; S.store.push(name); sh.sold.push(name); save(); render();
+  toast('Bought ' + name + ' for ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.'));
+}
+function netUses() { return S.net && S.net.day === todayKey() ? S.net.n : 0; }
+function useNet() {
+  if (netUses() >= NET_USES) { toast('The shallows are quiet now. Try again tomorrow.'); return; }
+  if (S.store.length >= STORE_MAX) { toast('Your storage is full, so there is no room for a fish.'); return; }
+  S.net = { day: todayKey(), n: netUses() + 1 }; S.store.push('Fish'); save(); closeModal(); render();
+  toast('Caught a Fish! ' + (NET_USES - netUses()) + (NET_USES - netUses() === 1 ? ' cast' : ' casts') + ' left today.');
 }
 // ---- the Bath House: once a day a soak removes every Tired stack from a character; more soaks cost Reefs ----
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
@@ -763,10 +811,11 @@ function wire() {
   for (const b of document.querySelectorAll('.bagrow')) b.onclick = () => pickItem(b.dataset.bag);
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => showItem(+b.dataset.store);
   for (const b of document.querySelectorAll('[data-sell]')) b.onclick = () => sellItem(+b.dataset.sell);
+  for (const b of document.querySelectorAll('[data-buy]')) b.onclick = () => buyItem(b.dataset.buy);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
 }
 // The parts of the panel that change every second
-let lastLogN = -1;
+
 function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
@@ -777,17 +826,13 @@ function renderLive(force) {
   for (const b of document.querySelectorAll('[data-bar]')) b.style.width = (el / e.dur * 100) + '%';
   for (const s of document.querySelectorAll('[data-left]')) s.textContent = e.done || el >= e.dur ? 'Arrived home' : fmt(e.dur - el) + ' left';
   for (const s of document.querySelectorAll('[data-pct]')) s.textContent = Math.floor(el / e.dur * 100) + '%';
-  const log = $('log');
-  if (log) {
-    const list = buildLog(e, el);
-    if (force || list.length !== lastLogN) { lastLogN = list.length; log.innerHTML = logHTML(list); log.scrollTop = log.scrollHeight; }
-  }
 }
 
 // =====================================================================
 // THE CLOCK: the live event, and the trip ending (4 times a second)
 // =====================================================================
 function tick() {
+  dailyBonus();
   const e = S.exp;
   if (e) {
     const el = now() - e.start, lv = e.live;
@@ -884,6 +929,21 @@ function drawExpView(t) {
   if (!el || !S.exp || S.exp.done) return;
   if (!el._cx) { el._cx = el.getContext('2d'); el._cx.imageSmoothingEnabled = false; }
   drawExpedition(el._cx, t);
+  // whoever is talking right now gets a speech bubble over their head
+  const box = document.getElementById('expBub'); if (!box) return;
+  const e = S.exp, elp = elapsed(e); let say = null;
+  if (elp < e.dur) for (const k of e.talk) {
+    const lines = convo(k), n = Math.floor((elp - k.t) / LINE_GAP);
+    if (elp >= k.t && n >= 0 && n < lines.length) say = { who: lines[n][0], text: lines[n][1] };
+  }
+  let b = box.firstChild;
+  const idx = say ? e.team.indexOf(say.who) : -1;
+  if (idx < 0) { if (b) b.style.display = 'none'; return; }
+  if (!b) { b = document.createElement('div'); box.appendChild(b); }
+  const x = teamXs(e.team.length)[idx], y = DES.feet + idx + HITBOX[say.who][1] - 3;
+  b.style.display = ''; if (b.textContent !== say.text) b.textContent = say.text;
+  b.className = 'bub who-' + say.who;
+  b.style.left = Math.min(78, Math.max(22, x / W * 100)) + '%'; b.style.top = (y / H * 100) + '%';
 }
 // A preview of the desert while planning: the chosen team walking
 function drawPlanPreview(t) {

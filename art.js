@@ -148,6 +148,9 @@ const ICON_PARTS = {
   'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]],
   'Rabbit\'s Foot': [[1, 3, 6, 4, '#cdbd9a'], [0, 2, 2, 2, '#cdbd9a'], [2, 1, 2, 2, '#cdbd9a'], [5, 1, 2, 2, '#cdbd9a'], [3, 4, 3, 2, '#e8a0a0', 1], [0, 2, 1, 1, '#e8a0a0', 1], [2, 1, 1, 1, '#e8a0a0', 1], [5, 1, 1, 1, '#e8a0a0', 1], [3, 6, 1, 1, '#a8956e', 1]],
   'Mutated Desert Rose': [[1, 0, 5, 4, '#d9608a'], [2, 1, 3, 2, '#f09ab8', 1], [3, 2, 1, 1, '#b0386a', 1], [2, 4, 3, 3, '#b98aff'], [3, 4, 1, 3, '#efe0ff', 1], [0, 5, 2, 1, '#6aa84a'], [5, 5, 2, 1, '#6aa84a']],
+  'Spear': [[3, 0, 1, 1, '#ffffff', 1], [2, 1, 3, 3, '#cfd6dc'], [3, 1, 1, 2, '#ffffff', 1], [3, 4, 1, 3, '#8a5a34'], [2, 4, 3, 1, '#c2553f', 1]],
+  'Fishing Net': [[0, 0, 1, 7, '#7a5a3a'], [1, 1, 6, 5, '#c9b88a'], [2, 2, 1, 1, '#5a4a32', 1], [4, 2, 1, 1, '#5a4a32', 1], [6, 2, 1, 1, '#5a4a32', 1], [3, 3, 1, 1, '#5a4a32', 1], [5, 3, 1, 1, '#5a4a32', 1], [2, 4, 1, 1, '#5a4a32', 1], [4, 4, 1, 1, '#5a4a32', 1], [6, 4, 1, 1, '#5a4a32', 1], [3, 5, 1, 1, '#5a4a32', 1], [5, 5, 1, 1, '#5a4a32', 1]],
+  'Fish': [[1, 2, 5, 4, '#aab4ba'], [0, 3, 2, 2, '#aab4ba'], [6, 1, 2, 2, '#8d98a0'], [6, 4, 2, 2, '#8d98a0'], [6, 3, 1, 1, '#8d98a0'], [1, 4, 5, 2, '#d6dcd6', 1], [1, 3, 1, 1, '#1c1c1c', 1], [3, 2, 1, 1, '#ffffff', 1], [5, 3, 1, 1, '#ffffff', 1], [2, 5, 1, 1, '#ffffff', 1], [4, 4, 1, 1, '#ffffff', 1], [3, 3, 2, 1, '#7a858c', 1]],
   'Cactus Fruit': [[1, 1, 5, 6, '#d6417a'], [2, 0, 3, 1, '#6aa84a'], [1, 2, 1, 1, '#f08ab0', 1], [4, 4, 1, 1, '#8a2050', 1], [3, 3, 1, 1, '#8a2050', 1], [2, 5, 1, 1, '#8a2050', 1]]
 };
 const ICONS = {};
@@ -163,7 +166,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
 const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
-  screen: { x: 152, y: 69, w: 24, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
+  screen: { x: 144, y: 74, w: 32, h: 22 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -276,13 +279,12 @@ function paintHallBG() {
   R(c, x0 + 4, 55, w - 8, 51, '#5d3f52');
   for (let x = x0 + 8; x < x1 - 4; x += 8) R(c, x, 58, 1, 48, '#664760');
   R(c, x0 + 4, 55, w - 8, 3, '#3b2a2a');
-  // Window with the afternoon sky
-  // A small window with the afternoon sky
+  // A window with the afternoon sky, low enough that people standing upstairs can look out of it
   const sc = HALL.screen;
-  R(c, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, '#efe4c8'); R(c, sc.x - 3, sc.y + sc.h + 1, sc.w + 6, 2, '#cbbd9c');
-  R(c, sc.x, sc.y, sc.w, 6, '#86a8d6'); R(c, sc.x, sc.y + 6, sc.w, 3, '#d4cdb8'); R(c, sc.x, sc.y + 9, sc.w, 5, '#f0c878');
-  R(c, sc.x + 11, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 6, sc.w, 1, '#efe4c8');
-  // Shelf with books, and the herb and alchemy bench
+  R(c, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, '#efe4c8'); R(c, sc.x - 4, sc.y + sc.h + 3, sc.w + 8, 2, '#cbbd9c');
+  R(c, sc.x, sc.y, sc.w, 9, '#86a8d6'); R(c, sc.x, sc.y + 9, sc.w, 4, '#d4cdb8'); R(c, sc.x, sc.y + 13, sc.w, sc.h - 13, '#f0c878');
+  for (let i = 0; i < 6; i++) { const bx = sc.x + 1 + i * 5, bh = 3 + Math.floor(hash(i + 90) * 4); R(c, bx, sc.y + sc.h - bh, 4, bh, i % 2 ? '#d9bd98' : '#cfae88'); }   // the roofs of the city below
+  R(c, sc.x + sc.w / 2 - 1, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 10, sc.w, 1, '#efe4c8');  // Shelf with books, and the herb and alchemy bench
   R(c, 92, 70, 38, 2, '#7a4f30');
   const books = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#efe3c6', '#c2553f', '#1F5A45'];
   for (let i = 0; i < 7; i++) R(c, 94 + i * 4 + (i > 3 ? 3 : 0), 62 + (i % 3 === 1 ? 1 : 0), 3, 8 - (i % 3 === 1 ? 1 : 0), books[i]);
@@ -335,6 +337,14 @@ function drawHallLive(c, t) {
     for (let r = 14; r > 3; r -= 4) { c.fillRect(lx - r, y - r / 2, r * 2 + 1, r + 4); }
     c.globalAlpha = 1;
     drawParts(c, [[lx - 3, y, 7, 5, '#e8a33d'], [lx - 2, y + 1, 5, 3, '#fff3cf', 1], [lx - 2, y - 1, 5, 1, '#5a3a22']], 0, 0, 1);
+  }
+  // now and then a tiny silhouette crosses the city street in the background (each lane has its own rhythm)
+  for (let k = 0; k < 4; k++) {
+    const P = [21000, 29000, 25000, 34000][k], T0 = t + k * 9000, ph = T0 % P, D = 15000;
+    if (ph > D) continue;
+    const dir = Math.floor(T0 / P) % 2 ? 1 : -1, u = ph / D, x = Math.round(dir > 0 ? 240 + u * 78 : 318 - u * 78), step = Math.floor(ph / 260) % 2;
+    const y = 169 - (k % 2) * 3, col = k % 2 ? '#6e5a50' : '#5a4650';
+    R(c, x, y - 7, 2, 2, col); R(c, x - 1, y - 5, 4, 3, col); R(c, x, y - 2 + step, 1, 2 - step, col); R(c, x + 2 - 1, y - 2, 1, 2 - (1 - step) * 1, col);
   }
   // bubbles from the teal flask
   for (let k = 0; k < 3; k++) { const ph = ((t / 900) + k / 3) % 1; R(c, 108 + Math.round(Math.sin(ph * 9 + k) * 1), 83 - ph * 10, 1, 1, '#c8fff4'); }
@@ -530,7 +540,7 @@ function drawDust(c, t) {
 // The view is just the counter and the trader behind it. Goods will go on the counter later.
 // =====================================================================
 // x = where the trader stands, counter = y of the counter top. slots = where goods will sit on the counter (top-left of a 14x14 spot).
-const SHOP = { x: 160, counter: 125, slots: [[26, 108], [66, 108], [106, 108], [200, 108], [240, 108], [280, 108]] };
+const SHOP = { x: 160, counter: 125, slots: [[70, 111], [106, 111], [208, 111]] };
 let SHOP_BG = null;
 function paintShopBG() {
   const [cv, c] = makeCanvas(W, H);
@@ -560,27 +570,25 @@ function paintShopBG() {
   c.globalAlpha = 0.18; R(c, 0, 24, W, 8, '#000'); c.globalAlpha = 1;
   SHOP_BG = cv;
 }
-// The trader seen from the front (PLACEHOLDER look), drawn cute like the other characters: big head, big eyes, rosy cheeks,
-// a brown bob with two pigtails, a golden flower, a cream pull tunic and a leather apron. y = 0 is the counter top.
+// The trader seen from the front (PLACEHOLDER look): the same style as the others but with grown-up proportions: a smaller head,
+// small eyes, a long brown bob, a golden flower, a cream pull tunic and a leather apron. y = 0 is the counter top. The head does not bob.
 function merchantFront(b, blink) {
   const skin = '#d49a6c', skinD = '#b07650', hair = '#7a4a3a', hairL = '#a8705a', tun = '#efe0b8', tunD = '#d6c294', ap = '#9a6a40';
   const P = [];
-  P.push([-12, -11, 3, 9, tun], [9, -11, 3, 9, tun], [-12, -3, 3, 3, skin, 1], [9, -3, 3, 3, skin, 1]);   // arms on the counter, with hands
-  P.push([-9, -14, 18, 14, tun], [-9, -14, 3, 14, tunD, 1], [6, -14, 3, 14, tunD, 1]);                     // pull tunic
-  P.push([-5, -11, 10, 11, ap, 1], [-5, -11, 10, 1, '#7a4f30', 1], [-3, -6, 6, 3, '#8a5a34', 1]);          // apron and pocket
-  P.push([-2, -15, 4, 3, skinD], [-1, -14, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
-  P.push([-14, -27 + b, 5, 11, hair], [9, -27 + b, 5, 11, hair], [-13, -29 + b, 3, 3, '#e8a33d', 1], [10, -29 + b, 3, 3, '#e8a33d', 1]);   // pigtails and ribbons
-  P.push([-11, -37 + b, 22, 22, hair]);                                                                     // back of the bob
-  P.push([-9, -32 + b, 18, 16, skin]);                                                                      // head
-  P.push([-10, -37 + b, 20, 7, hair, 1], [-9, -31 + b, 4, 3, hair, 1], [5, -31 + b, 4, 3, hair, 1], [-6, -36 + b, 4, 1, hairL, 1], [-1, -30 + b, 2, 1, hair, 1]);   // fringe
-  P.push([5, -39 + b, 6, 6, '#f2d27a', 2], [7, -37 + b, 2, 2, '#c2553f', 1]);                             // flower
-  if (blink) P.push([-6, -25 + b, 4, 1, '#4a2c1c', 1], [2, -25 + b, 4, 1, '#4a2c1c', 1]);
-  else P.push([-6, -27 + b, 4, 5, '#4a2c1c', 1], [2, -27 + b, 4, 5, '#4a2c1c', 1], [-6, -27 + b, 2, 2, '#ffffff', 1], [2, -27 + b, 2, 2, '#ffffff', 1], [-3, -23 + b, 1, 1, '#8a5a44', 1], [5, -23 + b, 1, 1, '#8a5a44', 1]);   // big shiny eyes
-  P.push([-8, -22 + b, 3, 2, '#e88a7a', 1], [5, -22 + b, 3, 2, '#e88a7a', 1]);                             // rosy cheeks
-  P.push([-1, -21 + b, 2, 1, '#8a3a32', 1], [-2, -22 + b, 1, 1, '#8a3a32', 1], [1, -22 + b, 1, 1, '#8a3a32', 1]);   // little smile
+  P.push([-13, -14, 4, 12, tun], [9, -14, 4, 12, tun], [-13, -3, 4, 3, skin, 1], [9, -3, 4, 3, skin, 1]);   // arms on the counter, with hands
+  P.push([-10, -18, 20, 18, tun], [-10, -18, 3, 18, tunD, 1], [7, -18, 3, 18, tunD, 1]);                   // pull tunic
+  P.push([-5, -13, 10, 13, ap, 1], [-5, -13, 10, 1, '#7a4f30', 1], [-3, -7, 6, 3, '#8a5a34', 1]);          // apron and pocket
+  P.push([-2, -20, 4, 4, skinD], [-1, -19, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
+  P.push([-6, -38, 12, 2, hair], [-8, -36, 16, 4, hair], [-9, -32, 18, 16, hair], [-9, -30, 3, 14, hair], [6, -30, 3, 14, hair]);                          // long bob, framing the face
+  P.push([-6, -32, 12, 14, skin]);                                                                          // head
+  P.push([-7, -35, 14, 6, hair, 1], [-6, -31, 3, 3, hair, 1], [3, -31, 3, 3, hair, 1], [-4, -36, 4, 1, hairL, 1], [-8, -28, 1, 10, hairL, 1], [7, -27, 1, 9, hairL, 1]);   // fringe
+  P.push([4, -37, 5, 5, '#f2d27a', 2], [5, -36, 2, 2, '#c2553f', 1]);                                      // flower
+  if (blink) P.push([-4, -26, 3, 1, '#4a2c1c', 1], [1, -26, 3, 1, '#4a2c1c', 1]);
+  else P.push([-4, -27, 2, 3, '#4a2c1c', 1], [2, -27, 2, 3, '#4a2c1c', 1]);                                 // small eyes
+  P.push([-5, -29, 3, 1, hair, 1], [2, -29, 3, 1, hair, 1]);                                               // brows
+  P.push([0, -24, 1, 2, skinD, 1], [-1, -21, 3, 1, '#8a3a32', 1]);                                         // nose and mouth
   return P;
-}
-function paintShopCounter(c) {
+}function paintShopCounter(c) {
   const cy = SHOP.counter;
   // counter top (seen a little from above), then the front in emerald cloth with a cream band
   R(c, 0, cy, W, 10, '#b8844f'); R(c, 0, cy, W, 1, '#d9a56e'); R(c, 0, cy + 9, W, 1, '#5a3a22');
@@ -588,14 +596,16 @@ function paintShopCounter(c) {
   R(c, 0, cy + 10, W, H - cy - 10, '#1F5A45'); R(c, 0, cy + 10, W, 4, '#efe4c8'); R(c, 0, cy + 14, W, 1, '#17493a');
   for (let x = 8; x < W; x += 24) { R(c, x, cy + 24, 12, 2, '#efe4c8'); R(c, x + 4, cy + 26, 4, 2, '#efe4c8'); R(c, x + 4, cy + 22, 4, 2, '#efe4c8'); }
   R(c, 0, H - 8, W, 8, '#17493a');
-  // six empty places on the counter where goods will go
+  // the places on the counter where goods sit
   for (const s of SHOP.slots) { R(c, s[0] - 2, cy + 1, 18, 1, '#8a5a34'); R(c, s[0] - 2, cy + 2, 18, 1, '#c8946a'); }
 }
 function drawShop(c, t) {
   c.drawImage(SHOP_BG, 0, 0);
-  const b = Math.floor(t / 1400) % 2;   // a little breathing
+  const b = 0;
   drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 2);
   paintShopCounter(c);
+  const sh = ensureShop();
+  sh.stock.forEach((n, i) => { const s = SHOP.slots[i]; if (!sh.sold.includes(n) && s && ICON_PARTS[n]) drawParts(c, ICON_PARTS[n], s[0], s[1], 1, 2); });
 }
 
 // =====================================================================

@@ -12,7 +12,8 @@ const CHARACTERS = {
     id: 'johr', name: 'Johr', short: 'Johr',
     tags: { race: 'Dilucid Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Herbalist' },
     stats: { stamina: 4, intelligence: 5, combat: 2, charisma: 3 },
-    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer.',
+    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer. He runs a small greenhouse as a business.',
+    ability: { name: 'Plant Seller', text: 'At the start of each day, gain 1 Reef.' },
     floor: 1
   },
   ashala: {
@@ -20,6 +21,7 @@ const CHARACTERS = {
     tags: { race: 'Solian Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Cartographer' },
     stats: { stamina: 5, intelligence: 5, combat: 1, charisma: 4 },
     bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds.',
+    ability: { name: 'Map Enthusiast', text: 'While Ashala carries a Crude Map, all her stats get +1 (up to 10).' },
     floor: 0
   }
 };
@@ -44,8 +46,14 @@ const ITEMS = {
   'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
   'Mutated Desert Rose': { sell: 20, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
-  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' }
+  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
+  'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
+  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch a fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
+  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road. It has no use yet.' }
 };
+// ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }];
+const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Locations ----
 // A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
@@ -160,8 +168,8 @@ const EVENTS = {
     ]
   },
   farming_village: {
-    title: 'A Clogged Channel', scene: 'small farm village', rarity: 'common',
-    text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a chance to make a few Reefs, if time permits.',
+    title: 'Farming Village', scene: 'small farm village', rarity: 'common',
+    text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a chance to earn a few Reefs, if time permits.',
     choices: [
       { label: 'Walk on through', def: true, out: { text: 'The villagers wave from the fields. The team walks on.' } },
       { label: 'Lend a hand with the harvest',

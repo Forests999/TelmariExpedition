@@ -222,7 +222,7 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .bagrow .bbox { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #160f24; border: 2px dashed #3a2b57; font-size: 14px; }
 .bagrow .bbox.full { border-style: solid; border-color: var(--line); }
 .bagrow .bbox .ico { width: 28px; height: 28px; }
-.expcv { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); margin: 10px 0; background: #000; }
+.expcv { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); background: #000; }
 
 /* conditions: hover (or focus) one to read what it does */
 .cond { position: relative; cursor: help; }
@@ -253,3 +253,28 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .char .small:disabled { background: var(--surface2); color: var(--muted); box-shadow: none; }
 #tabs { flex-wrap: wrap; }
 @media (max-width: 520px) { .tab { font-size: 14px; padding: 6px 10px 5px; } }
+
+/* the walking preview in the panel: speech bubbles sit on top of it */
+.expwrap { position: relative; margin: 10px 0; }
+.expbub { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.expbub .bub { font-size: 12px; max-width: 62%; }
+/* Crude Map: two event cards to pick between (title, text, then rarity, stacked) */
+.choice.pickcard { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
+.choice.pickcard > * { flex: none; min-width: 0; max-width: 100%; }
+.choice.pickcard > span:first-child { flex: none; }
+.choice.pickcard .note { order: 2; display: block; white-space: normal; overflow-wrap: anywhere; }
+.choice.pickcard .rar { order: 3; align-self: flex-start; margin-left: 0; }
+
+/* character profile: name on top, portrait with the tags to its right, then stats, ability, conditions, bio */
+.prof .big-tags { margin: 0; flex: 1; min-width: 0; }
+.tagrow { align-items: flex-start; }
+.tagrow small { width: 96px; padding-top: 3px; }
+.tagvals { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.ability { background: var(--surface); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 8px 12px; }
+.ability b { font-family: var(--pixel); font-weight: normal; font-size: 16px; color: var(--amber); }
+.ability p { margin: 4px 0 0; font-size: 14px; }
+/* shop goods */
+.buyrow span:nth-child(2) { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.buyrow b { font-family: var(--pixel); font-weight: normal; }
+.buyrow small { font-family: 'Lora', serif; font-size: 12px; color: var(--cream); opacity: .8; white-space: normal; overflow-wrap: anywhere; }
+.buyrow:disabled { opacity: .45; cursor: not-allowed; }
