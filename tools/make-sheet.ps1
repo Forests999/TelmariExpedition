@@ -17,7 +17,7 @@ $readme = @(
   @(''),
   @('Rules for editing'),
   @('1. Do not change the id columns (event_id, id, Level). They are how Claude matches a row to the game. To add a new event, add new rows with a new id.'),
-  @('2. Events tab: title, where it can happen, rarity (Common / Uncommon / Rare, see the Rarity tab), art scene and intro text. "Where" is General (any difficulty) or "Difficulty 1 - Haven River".'),
+  @('2. Events tab: title, where it can happen, rarity (Common / Uncommon / Rare, see the Rarity tab), art scene and intro text. "Where" is the whole location (any difficulty; these currently all belong to the Veiled Desert Lowlands and will not apply to other locations) or "Difficulty 1 - Haven River".'),
   @('3. Options tab: every event has 3 options. 1 = Safe (default, no reward). 2 = Risky (a Risk tier of Hard / Difficult / Extreme, rewards, and what happens on failure). 3 = Special (needs the tags in "Requires"; separate several with " + "; each must be a different character).'),
   @('4. Odds bonuses tab: tags on the team that add to a risky option''s chance on top of its tier. Put 30 for +30%. (Items and stats can give bonuses too; ask Claude to add those.) The Risk tiers tab sets the base chance for each tier.'),
   @('5. Result text can use {a} = random team member, {b} = the other one, {t} = the character who meets the first requirement, {u} = the second.'),

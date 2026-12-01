@@ -157,9 +157,9 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // =====================================================================
 // feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
-// screen = the little screen (a window onto the expedition). slots = where the 5 stored items sit on the shelf.
+// screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
 const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
-  screen: { x: 136, y: 61, w: 56, h: 32 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
+  screen: { x: 152, y: 69, w: 24, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -273,11 +273,11 @@ function paintHallBG() {
   for (let x = x0 + 8; x < x1 - 4; x += 8) R(c, x, 58, 1, 48, '#664760');
   R(c, x0 + 4, 55, w - 8, 3, '#3b2a2a');
   // Window with the afternoon sky
-  // This window is also the little screen that shows the expedition while the team is out (drawn over the glass in game.js)
+  // A small window with the afternoon sky
   const sc = HALL.screen;
   R(c, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, '#efe4c8'); R(c, sc.x - 3, sc.y + sc.h + 1, sc.w + 6, 2, '#cbbd9c');
-  R(c, sc.x, sc.y, sc.w, 14, '#86a8d6'); R(c, sc.x, sc.y + 14, sc.w, 6, '#d4cdb8'); R(c, sc.x, sc.y + 20, sc.w, 12, '#f0c878');
-  R(c, sc.x + 27, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 15, sc.w, 1, '#efe4c8');
+  R(c, sc.x, sc.y, sc.w, 6, '#86a8d6'); R(c, sc.x, sc.y + 6, sc.w, 3, '#d4cdb8'); R(c, sc.x, sc.y + 9, sc.w, 5, '#f0c878');
+  R(c, sc.x + 11, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 6, sc.w, 1, '#efe4c8');
   // Shelf with books, and the herb and alchemy bench
   R(c, 92, 70, 38, 2, '#7a4f30');
   const books = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#efe3c6', '#c2553f', '#1F5A45'];
@@ -413,7 +413,7 @@ function drawReedBoat(c, x, y, t) {
     [x + 9, y - 10 + b, 4, 6, '#e9d9b0'], [x + 8, y - 12 + b, 6, 2, '#8a5a34']], 0, 0, 1);
 }
 // world x of the scroll (ground pixels walked). Props are placed in world coordinates.
-function drawDesert(c, t, scroll, fx) {
+function drawDesert(c, t, scroll, fx, chars) {
   c.drawImage(DESERT_BG, 0, 0);
   const hz = DES.horizon, gy = DES.ground;
   // far mesas (slow parallax), hazy
@@ -444,22 +444,32 @@ function drawDesert(c, t, scroll, fx) {
   }
   const river = !!(fx && fx.river);
   if (river) drawRiver(c, t, scroll);
-  // scattered rocks, cacti and woody scrub (only now and then)
+  // Everything that stands on the ground (rocks, plants, event props, and the walkers) is sorted by its base line,
+  // so whatever is nearer the bottom of the picture is drawn in front.
+  const items = [];
+  const add = (y, fn) => items.push({ y, fn });
   for (let seg = Math.floor(off3 / 30) - 1; seg < (off3 + W) / 30 + 1; seg++) {
     const hs = hash(seg + 5000), x = seg * 30 - off3 + Math.floor(hash(seg + 6000) * 18), y = (river ? gy + 19 : gy + 6) + Math.floor(hash(seg + 7000) * (river ? 8 : 12));
-    if (hs < 0.16) drawRock(c, x, y); else if (hs < 0.23) drawCactus(c, x, y, hs < 0.19 ? 0 : 1); else if (hs < 0.28) drawBush(c, x, y, false);
+    if (hs < 0.16) add(y, () => drawRock(c, x, y)); else if (hs < 0.23) add(y, () => drawCactus(c, x, y, hs < 0.19 ? 0 : 1)); else if (hs < 0.28) add(y, () => drawBush(c, x, y, false));
   }
   // props from events (in world coordinates)
   if (fx) for (const p of fx.props) {
     const x = Math.round(p.x - off3);
     if (x < -80 || x > W + 80) continue;
-    if (p.kind === 'waystone') drawWaystone(c, x, gy + 14);
-    else if (p.kind === 'caravan') { drawWagon(c, x, gy + 10); drawWagon(c, x + 34, gy + 8); drawParts(c, LOOKS.caravaner(0, (t % 3000) < 150), x + 70, gy + 12, -1); R(c, x + 62, gy + 9, 4, 3, '#3a2418'); for (let k = 0; k < 3; k++) { const ph = ((t / 1400) + k / 3) % 1; c.globalAlpha = 0.6 * (1 - ph); R(c, x + 63 + Math.sin(ph * 6) * 2, gy + 6 - ph * 14, 2, 2, '#f4ecd8'); } c.globalAlpha = 1; }
-    else if (p.kind === 'cacti') { drawBush(c, x, gy + 10, true); drawCactus(c, x + 18, gy + 12, 0); drawCactus(c, x + 28, gy + 11, 1); drawCactus(c, x + 40, gy + 13, 0); drawCactus(c, x + 48, gy + 10, 0); }
-    else if (p.kind === 'boat') drawReedBoat(c, x, gy + 12, t);
+    if (p.kind === 'waystone') add(gy + 14, () => drawWaystone(c, x, gy + 14));
+    else if (p.kind === 'caravan') {
+      add(gy + 10, () => drawWagon(c, x, gy + 10)); add(gy + 8, () => drawWagon(c, x + 34, gy + 8));
+      add(gy + 12, () => { drawParts(c, LOOKS.caravaner(0, (t % 3000) < 150), x + 70, gy + 12, -1); R(c, x + 62, gy + 9, 4, 3, '#3a2418'); for (let k = 0; k < 3; k++) { const ph = ((t / 1400) + k / 3) % 1; c.globalAlpha = 0.6 * (1 - ph); R(c, x + 63 + Math.sin(ph * 6) * 2, gy + 6 - ph * 14, 2, 2, '#f4ecd8'); } c.globalAlpha = 1; });
+    }
+    else if (p.kind === 'cacti') { add(gy + 10, () => drawBush(c, x, gy + 10, true)); add(gy + 12, () => drawCactus(c, x + 18, gy + 12, 0)); add(gy + 11, () => drawCactus(c, x + 28, gy + 11, 1)); add(gy + 13, () => drawCactus(c, x + 40, gy + 13, 0)); add(gy + 10, () => drawCactus(c, x + 48, gy + 10, 0)); }
+    else if (p.kind === 'boat') add(gy + 12, () => drawReedBoat(c, x, gy + 12, t));
     else if (p.kind === 'channel') { R(c, x - 4, gy + 14, 70, 4, '#3d7a96'); R(c, x - 4, gy + 14, 70, 1, '#7fbfd4'); for (let k = 0; k < 6; k++) drawParts(c, [[x + 8 + k * 9, gy + 8, 1, 7, '#4f7a3c'], [x + 10 + k * 9, gy + 10, 1, 5, '#7fae5c']], 0, 0, 1); R(c, x + 26, gy + 15, 14, 3, '#6a4630'); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
+  // the walkers join the sorting (a walker is drawn before scenery with the same base line)
+  for (const w of chars || []) items.push({ y: w.y + 0.5, fn: w.fn });
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) it.fn();
 }
 // weather overlays drawn over everything (veil dust or rain), strength 0..1
 function drawWeather(c, t, kind, k) {
@@ -516,26 +526,24 @@ function paintShopBG() {
   c.globalAlpha = 0.18; R(c, 0, 24, W, 8, '#000'); c.globalAlpha = 1;
   SHOP_BG = cv;
 }
-// The trader seen from the front (PLACEHOLDER look): cream pull tunic, leather apron, grey-streaked hair in a braid, a golden flower.
-// Drawn with y = 0 at the counter top, so the figure rises above it.
+// The trader seen from the front (PLACEHOLDER look), drawn cute like the other characters: big head, big eyes, rosy cheeks,
+// a brown bob with two pigtails, a golden flower, a cream pull tunic and a leather apron. y = 0 is the counter top.
 function merchantFront(b, blink) {
-  const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', hairL = '#b8b8c0', tun = '#efe0b8', tunD = '#d6c294', ap = '#9a6a40';
+  const skin = '#d49a6c', skinD = '#b07650', hair = '#7a4a3a', hairL = '#a8705a', tun = '#efe0b8', tunD = '#d6c294', ap = '#9a6a40';
   const P = [];
-  P.push([-17, -24 + b, 5, 24 - b, tun], [12, -24 + b, 5, 24 - b, tun]);                   // arms resting on the counter
-  P.push([-17, -3, 5, 3, skin, 1], [12, -3, 5, 3, skin, 1]);                                // hands
-  P.push([-13, -26 + b, 26, 26 - b, tun], [-13, -26 + b, 4, 26 - b, tunD, 1], [9, -26 + b, 4, 26 - b, tunD, 1]);   // pull tunic
-  P.push([-7, -20 + b, 14, 20 - b, ap, 1], [-7, -20 + b, 14, 1, '#7a4f30', 1], [-6, -26 + b, 2, 6, ap, 1], [4, -26 + b, 2, 6, ap, 1], [-4, -10, 8, 6, '#8a5a34', 1]);   // apron
-  P.push([-4, -27 + b, 8, 3, skin, 1], [-5, -28 + b, 10, 1, '#1F5A45', 1], [0, -25 + b, 2, 2, '#7fe0d0', 1]);   // neckline with a gem
-  P.push([-3, -31 + b, 6, 5, skinD]);                                                       // neck
-  P.push([-8, -45 + b, 16, 15, skin]);                                                      // head
-  P.push([-9, -48 + b, 18, 7, hair], [-9, -44 + b, 3, 12, hair], [6, -44 + b, 3, 12, hair], [-6, -47 + b, 2, 5, hairL, 1], [3, -47 + b, 2, 5, hairL, 1]);   // hair
-  P.push([-13, -38 + b, 4, 16, hair, 2], [-13, -24 + b, 4, 2, '#e8a33d', 1]);                // braid over the shoulder, with a tie
-  P.push([4, -51 + b, 6, 6, '#f2d27a', 2], [6, -49 + b, 2, 2, '#c2553f', 1]);               // flower in the hair
-  P.push([-5, -41 + b, 3, 1, '#5a5a62', 1], [2, -41 + b, 3, 1, '#5a5a62', 1]);              // brows
-  if (blink) P.push([-5, -38 + b, 3, 1, skinD, 1], [2, -38 + b, 3, 1, skinD, 1]);
-  else P.push([-5, -39 + b, 3, 3, '#f4ecd8', 1], [2, -39 + b, 3, 3, '#f4ecd8', 1], [-4, -38 + b, 2, 2, INK, 1], [3, -38 + b, 2, 2, INK, 1]);   // eyes
-  P.push([-1, -36 + b, 2, 3, skinD, 1], [-7, -35 + b, 2, 2, '#d79a78', 1], [5, -35 + b, 2, 2, '#d79a78', 1]);   // nose and cheeks
-  P.push([-3, -32 + b, 6, 1, '#a8463a', 1], [-4, -33 + b, 1, 1, '#a8463a', 1], [3, -33 + b, 1, 1, '#a8463a', 1]);   // a small smile
+  P.push([-12, -11, 3, 9, tun], [9, -11, 3, 9, tun], [-12, -3, 3, 3, skin, 1], [9, -3, 3, 3, skin, 1]);   // arms on the counter, with hands
+  P.push([-9, -14, 18, 14, tun], [-9, -14, 3, 14, tunD, 1], [6, -14, 3, 14, tunD, 1]);                     // pull tunic
+  P.push([-5, -11, 10, 11, ap, 1], [-5, -11, 10, 1, '#7a4f30', 1], [-3, -6, 6, 3, '#8a5a34', 1]);          // apron and pocket
+  P.push([-2, -15, 4, 3, skinD], [-1, -14, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
+  P.push([-14, -27 + b, 5, 11, hair], [9, -27 + b, 5, 11, hair], [-13, -29 + b, 3, 3, '#e8a33d', 1], [10, -29 + b, 3, 3, '#e8a33d', 1]);   // pigtails and ribbons
+  P.push([-11, -37 + b, 22, 22, hair]);                                                                     // back of the bob
+  P.push([-9, -32 + b, 18, 16, skin]);                                                                      // head
+  P.push([-10, -37 + b, 20, 7, hair, 1], [-9, -31 + b, 4, 3, hair, 1], [5, -31 + b, 4, 3, hair, 1], [-6, -36 + b, 4, 1, hairL, 1], [-1, -30 + b, 2, 1, hair, 1]);   // fringe
+  P.push([5, -39 + b, 6, 6, '#f2d27a', 2], [7, -37 + b, 2, 2, '#c2553f', 1]);                             // flower
+  if (blink) P.push([-6, -25 + b, 4, 1, '#4a2c1c', 1], [2, -25 + b, 4, 1, '#4a2c1c', 1]);
+  else P.push([-6, -27 + b, 4, 5, '#4a2c1c', 1], [2, -27 + b, 4, 5, '#4a2c1c', 1], [-6, -27 + b, 2, 2, '#ffffff', 1], [2, -27 + b, 2, 2, '#ffffff', 1], [-3, -23 + b, 1, 1, '#8a5a44', 1], [5, -23 + b, 1, 1, '#8a5a44', 1]);   // big shiny eyes
+  P.push([-8, -22 + b, 3, 2, '#e88a7a', 1], [5, -22 + b, 3, 2, '#e88a7a', 1]);                             // rosy cheeks
+  P.push([-1, -21 + b, 2, 1, '#8a3a32', 1], [-2, -22 + b, 1, 1, '#8a3a32', 1], [1, -22 + b, 1, 1, '#8a3a32', 1]);   // little smile
   return P;
 }
 function paintShopCounter(c) {
@@ -552,6 +560,6 @@ function paintShopCounter(c) {
 function drawShop(c, t) {
   c.drawImage(SHOP_BG, 0, 0);
   const b = Math.floor(t / 1400) % 2;   // a little breathing
-  drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 1.7);
+  drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 2);
   paintShopCounter(c);
 }

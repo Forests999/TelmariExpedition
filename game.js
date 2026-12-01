@@ -2,10 +2,6 @@
 const SAVE_KEY = 'telmari-expedition-v2';
 const EVENT_TIMEOUT = 25000;  // ms to choose the live event before the team decides on its own
 const LINE_GAP = 3200;        // ms between lines of a conversation
-const REST_MS = 5 * 60000;     // Tired: rest at the base after the trip
-const POISON_MS = 10 * 60000;  // Poisoned: wears off after this long at the base (or at the end of the next trip)
-const INJURY_MS = 60 * 60000;  // Injured: wears off after this long at the base
-const INJURY_SLOW = 1.1;       // an injured team member makes the trip take 10% longer
 const LOC_ID = 'veiled_edge';
 const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop appears (screen x)
 const MAX_TEAM = 3;           // most characters on one expedition
@@ -23,7 +19,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 
 // ---- save / load ----
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
-// rest[id] = when Tired ends. cond[id] = { poisoned: when it ends, injured: when it ends }.
+// cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most STORE_MAX). pend = items waiting for room in storage.
 function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 } }; }
 function load() {
@@ -48,32 +44,57 @@ function addItems(list) { for (const n of list) { if (S.store.length < STORE_MAX
 // ---- characters ----
 function status(id) {
   if (S.exp && S.exp.team.includes(id)) return 'away';
-  if ((S.rest[id] || 0) > now()) return 'resting';
+  const c = conds(id);
+  if (c.missing) return 'missing';
+  if (c.injured) return 'resting';   // an injured character rests in bed
   return 'ready';
 }
 function statusText(id) {
   const st = status(id);
   if (st === 'away') return S.exp.done ? 'Back, waiting to report' : 'On expedition';
-  if (st === 'resting') return 'Resting · ' + fmt(S.rest[id] - now());
+  if (st === 'missing') return 'Missing';
+  if (st === 'resting') return 'Injured · ' + fmt(conds(id).injured);
   return 'Ready';
 }
-// Poisoned and Injured conditions that are still active, as { poisoned: ms left, injured: ms left }
+// ---- conditions ----
+// S.cond[id] = { injured|poisoned|tired: when it ends, cursed|missing: FOREVER until something removes it }
+const FOREVER = 8e15;
+const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition for this long
+const TIRED_SLOW = 1.25;       // a tired character makes the trip take 25% longer
+const poisonMs = id => Math.max(5, (10 - CHARACTERS[id].stats.stamina) * 10) * 60000;   // Poisoned: (10 - Stamina) x 10 minutes, at least 5
+function nextMidnight() { const d = new Date(); d.setHours(24, 0, 0, 0); return +d; }
+const CONDS = {
+  tired: { name: 'Tired', cls: 'c-tired' },
+  injured: { name: 'Injured', cls: 'c-injured' },
+  poisoned: { name: 'Poisoned', cls: 'c-poisoned' },
+  cursed: { name: 'Cursed', cls: 'c-cursed' },
+  missing: { name: 'Missing', cls: 'c-missing' },
+};
+const COND_ORDER = ['injured', 'missing', 'poisoned', 'cursed', 'tired'];
+function condDesc(id, k) {
+  return {
+    tired: 'Completed an expedition. A tired character makes an expedition take 25% longer. Wears off at the start of a new day.',
+    injured: 'Cannot go on an expedition for 1 hour.',
+    poisoned: `Tags have no effect and are ignored for events. Wears off after ${poisonMs(id) / 60000} minutes (based on Stamina).`,
+    cursed: 'Has certain effects and interactions with some events, items and character interactions.',
+    missing: 'Lost somewhere out there. Is rescued after the next Chronicle expedition.',
+  }[k];
+}
+// the conditions a character has right now, as { name: ms left (or FOREVER) }
 function conds(id) {
   const c = S.cond[id] || {}, out = {};
-  for (const k of ['poisoned', 'injured']) if ((c[k] || 0) > now()) out[k] = c[k] - now();
+  for (const k of COND_ORDER) if ((c[k] || 0) > now()) out[k] = c[k] >= FOREVER ? FOREVER : c[k] - now();
   return out;
 }
+function condTime(k, ms) { return k === 'cursed' || k === 'missing' ? '' : k === 'tired' ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  const bits = Object.keys(c).map(k => `<i class="cond c-${k}">${k === 'poisoned' ? 'Poisoned' : 'Injured'}${awayNow ? '' : ' · ' + fmt(c[k])}</i>`);
-  return bits.join('');
+  return Object.keys(c).map(k => `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${awayNow ? '' : condTime(k, c[k])}</i>`).join('');
 }
 function giveCond(id, kind) {
-  if (kind === 'tired') { S.rest[id] = now() + REST_MS; return; }
   S.cond[id] = S.cond[id] || {};
-  S.cond[id][kind] = now() + (kind === 'poisoned' ? POISON_MS : INJURY_MS);
+  S.cond[id][kind] = kind === 'tired' ? nextMidnight() : kind === 'poisoned' ? now() + poisonMs(id) : kind === 'injured' ? now() + INJURY_MS : FOREVER;
 }
-const CONDS = { tired: 'Tired', poisoned: 'Poisoned', injured: 'Injured' };
 function tagsHTML(id) { const C = CHARACTERS[id]; return TAG_KINDS.map(k => `<i class="tag t-${k}">${esc(C.tags[k])}</i>`).join(''); }
 function statsHTML(id) {
   const st = CHARACTERS[id].stats;
@@ -105,9 +126,9 @@ function makeExp(team, lenId, diffLevel, carry) {
   const L = LOCATIONS[LOC_ID], len = L.lengths.find(l => l.id === lenId);
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
-  // conditions the team carries out: Injured makes the trip 10% longer, Poisoned switches off their tags for the trip
-  const injured = team.filter(id => conds(id).injured), poisoned = team.filter(id => conds(id).poisoned);
-  const dur = Math.round(len.min * 60000 * (injured.length ? INJURY_SLOW : 1));
+  // conditions the team carries out: a Tired member makes the trip 25% longer, Poisoned switches off their tags for the trip
+  const tired = team.some(id => conds(id).tired), poisoned = team.filter(id => conds(id).poisoned);
+  const dur = Math.round(len.min * 60000 * (tired ? TIRED_SLOW : 1));
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -139,10 +160,7 @@ function makeExp(team, lenId, diffLevel, carry) {
     if (live) for (let pass = 0; pass < 3; pass++) if (t + span > live.t - 2000 && t < live.t + EVENT_TIMEOUT + 3000) t = live.t + EVENT_TIMEOUT + 3000;
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  // the time spent away does not count toward healing, so push those timers out by the trip's length
-  for (const id of injured) S.cond[id].injured += dur;
-  for (const id of poisoned) S.cond[id].poisoned = 0;   // their poison lasts until the end of this trip instead (e.poisoned)
-  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, live, end, talk, carry: carry || {}, done: false, poisoned, injured };
+  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, live, end, talk, carry: carry || {}, done: false, poisoned, tired };
   e.maps = carriedNames(e).filter(n => n === 'Map Fragment').length;
   return e;
 }
@@ -209,7 +227,7 @@ function lootText(o) {
   const bits = [];
   if (o.reefs) bits.push(`${icon('reefs')}${o.reefs > 0 ? '+' : '-'}${Math.abs(o.reefs)} ${Math.abs(o.reefs) === 1 ? 'reef' : 'reefs'}`);
   if (o.item) bits.push(`${icon(o.item)}+1 ${o.item}`);
-  if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond]}`);
+  if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
   return bits.join(' · ');
 }
 // everything gained from the events decided so far on this trip
@@ -281,7 +299,12 @@ function finishTrip() {
   addItems(back);
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
   addItems(found);
-  for (const c of T.conds) giveCond(c.id, c.cond);   // Tired, Poisoned (10 min at base) or Injured (1 hr at base)
+  for (const id of e.team) giveCond(id, "tired");   // finishing an expedition makes everyone tired until the next day
+  for (const c of T.conds) giveCond(c.id, c.cond);
+  // a Chronicle (the longest trip) finds anyone who is missing
+  const rescued = e.len === "long" ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
+  for (const id of rescued) delete S.cond[id].missing;
+  rep.rescued = rescued;
   S.last = rep; S.exp = null; S.trips++;
   save();
   screen = 'hall'; render();
@@ -351,7 +374,8 @@ function updateEventTimer() {
 function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} reefs</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices` : ''}</small></li>`];
-  for (const c of rep.conds) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond]}</b> <small>${{ tired: 'rests ' + REST_MS / 60000 + ' min at the base', poisoned: 'tags off until the next trip ends, or ' + POISON_MS / 60000 + ' min at the base', injured: 'next trip takes 10% longer, heals in ' + INJURY_MS / 60000 + ' min' }[c.cond]}</small></li>`);
+  for (const c of rep.conds) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
+  for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   if (rep.used) rows.push(`<li>${icon('Map Fragment')}<b>${rep.used} Map Fragment${rep.used > 1 ? 's' : ''} used up</b></li>`);
   openModal(`<p class="kicker">Field report · Difficulty ${rep.diff} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
@@ -395,6 +419,7 @@ function showProfile(id) {
     <p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p></div></div>
     <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><i class="tag t-${k}">${esc(C.tags[k])}</i></span>`).join('')}</div>
     <h3>Stats</h3>${statsHTML(id)}
+    <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
@@ -498,7 +523,7 @@ function planHTML() {
     <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level} · ${esc(d.name)}</button>`).join('')}</div>
     <p class="hint">${esc(dif.blurb)} Higher difficulties unlock through play.</p>
     <h3>4 · How long</h3>
-    ${plan.team.some(id => conds(id).injured) ? '<p class="hint bad">An injured team member makes the trip take 10% longer.</p>' : ''}
+    ${plan.team.some(id => conds(id).tired) ? '<p class="hint bad">A tired team member makes the trip take 25% longer.</p>' : ''}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this trip.</p>' : ''}
     <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${l.min < 60 ? l.min + ' min' : (l.min / 60) + ' hr'}</span><small>${Math.round(l.reefs * dif.reefs)} base reefs</small></button>`).join('')}</div>
     <p class="hint">Every trip ends with 2 to 4 events. Pay is the base reefs plus what your choices earn.</p>
@@ -554,7 +579,7 @@ let lastLogN = -1;
 function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
-  for (const el of document.querySelectorAll('[data-cond]')) el.innerHTML = condsHTML(el.dataset.cond);
+  for (const el of document.querySelectorAll('[data-cond]')) { const h = condsHTML(el.dataset.cond) || (el.dataset.none ? '<span class="hint">None</span>' : ''); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
   const e = S.exp;
   if (!e) return;
   const el = elapsed(e);
@@ -622,7 +647,7 @@ function drawHall(t) {
   for (const id of CHAR_ORDER) {
     const st = status(id), h = HW[id], feet = HALL.floors[CHARACTERS[id].floor].feet;
     if (st === 'resting') { drawSleeper(cx, id, t); continue; }
-    if (st === 'away') continue;
+    if (st === 'away' || st === 'missing') continue;
     const frame = h.walkT > 0 && h.wait <= 0 ? (Math.floor(h.walkT / 140) % 4) : 0;
     drawChar(cx, id, h.x, feet, { frame, face: h.face, blink: blinkOf(id, t), t, k: HALL.k });
     if (h.say) bubbles.push({ x: h.x, y: feet + HITBOX[id][1] * HALL.k - 3, text: h.say, who: id });
@@ -632,7 +657,7 @@ function drawShopScene(t) {
   drawShop(cx, t);
   bubbles = [];
   const lines = DIALOGUE.shop, ph = t % 11000;
-  if (ph < 3600) bubbles.push({ x: SHOP.x + 70, y: SHOP.counter - 50, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
+  if (ph < 3600) bubbles.push({ x: SHOP.x + 70, y: SHOP.counter - 55, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
 }
 function expFX(e, el) {
   const dif = LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff);
@@ -654,12 +679,7 @@ function drawExpedition(c, t) {
   const e = S.exp, el = elapsed(e), wt = walkTime(e, el), scroll = wt * DES.speed;
   const fx = expFX(e, el);
   const waiting = (e.live && !e.live.missed && e.live.t <= el && eventEnd(e.live, el) >= el) || el >= e.dur;
-  drawDesert(c, t, scroll, fx);
-  const xs = teamXs(e.team.length);
-  e.team.forEach((id, n) => {
-    const x = xs[n], frame = waiting ? 0 : (Math.floor(wt / 150) % 4);
-    drawChar(c, id, x, DES.feet + n, { frame, face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t });
-  });
+const xs = teamXs(e.team.length);  const chars = e.team.map((id, n) => ({ y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: waiting ? 0 : (Math.floor(wt / 150) % 4), face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t }) }));  drawDesert(c, t, scroll, fx, chars);
   drawDust(c, t);
   drawWeather(c, t, fx.weather, fx.k);
 }
@@ -673,9 +693,7 @@ function drawExpView(t) {
 // A preview of the desert while planning: the chosen team walking
 function drawPlanPreview(t) {
   const pd = LOCATIONS[LOC_ID].difficulties.find(d => d.level === plan.diff);
-  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) });
-  const xs = teamXs(plan.team.length);
-  CHAR_ORDER.filter(id => plan.team.includes(id)).forEach((id, n) => drawChar(cx, id, xs[n], DES.feet + n, { frame: Math.floor(t / 220) % 4, face: 1, blink: blinkOf(id, t), t }));
+const xs = teamXs(plan.team.length);  const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: Math.floor(t / 220) % 4, face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) }, chars);
   drawDust(cx, t);
   bubbles = [];
 }
@@ -706,7 +724,7 @@ cv.addEventListener('click', ev => {
   const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
   for (const id of CHAR_ORDER) {
     const st = status(id), fl = HALL.floors[CHARACTERS[id].floor];
-    if (st === 'away') continue;
+    if (st === 'away' || st === 'missing') continue;
     const [bx, by, bw, bh] = st === 'resting' ? [0, -14, 24, 14] : HITBOX[id].map(v => v * HALL.k);
     const ox = st === 'resting' ? HALL.beds[id] : HW[id].x, oy = st === 'resting' ? 106 : fl.feet;
     if (x >= ox + bx - 3 && x <= ox + bx + bw + 3 && y >= oy + by - 3 && y <= oy + by + bh + 3) { showProfile(id); return; }
