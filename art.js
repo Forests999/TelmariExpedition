@@ -148,8 +148,15 @@ const ICON_PARTS = {
   'Rare Mineral': [[2, 1, 3, 6, '#b98aff'], [1, 3, 5, 3, '#b98aff'], [3, 0, 1, 2, '#efe0ff', 1], [2, 2, 1, 4, '#efe0ff', 1], [4, 4, 1, 2, '#8b6bb8', 1]],
   'Rabbit\'s Foot': [[1, 3, 6, 4, '#cdbd9a'], [0, 2, 2, 2, '#cdbd9a'], [2, 1, 2, 2, '#cdbd9a'], [5, 1, 2, 2, '#cdbd9a'], [3, 4, 3, 2, '#e8a0a0', 1], [0, 2, 1, 1, '#e8a0a0', 1], [2, 1, 1, 1, '#e8a0a0', 1], [5, 1, 1, 1, '#e8a0a0', 1], [3, 6, 1, 1, '#a8956e', 1]],
   'Mutated Desert Rose': [[1, 0, 5, 4, '#d9608a'], [2, 1, 3, 2, '#f09ab8', 1], [3, 2, 1, 1, '#b0386a', 1], [2, 4, 3, 3, '#b98aff'], [3, 4, 1, 3, '#efe0ff', 1], [0, 5, 2, 1, '#6aa84a'], [5, 5, 2, 1, '#6aa84a']],
-  'Spear': [[3, 0, 1, 1, '#ffffff', 1], [2, 1, 3, 3, '#cfd6dc'], [3, 1, 1, 2, '#ffffff', 1], [3, 4, 1, 3, '#8a5a34'], [2, 4, 3, 1, '#c2553f', 1]],
-  'Fishing Net': [[0, 0, 1, 7, '#7a5a3a'], [1, 1, 6, 5, '#c9b88a'], [2, 2, 1, 1, '#5a4a32', 1], [4, 2, 1, 1, '#5a4a32', 1], [6, 2, 1, 1, '#5a4a32', 1], [3, 3, 1, 1, '#5a4a32', 1], [5, 3, 1, 1, '#5a4a32', 1], [2, 4, 1, 1, '#5a4a32', 1], [4, 4, 1, 1, '#5a4a32', 1], [6, 4, 1, 1, '#5a4a32', 1], [3, 5, 1, 1, '#5a4a32', 1], [5, 5, 1, 1, '#5a4a32', 1]],
+  // a spear: a small leaf-shaped head on a long shaft
+  'Spear': [[3, 0, 1, 1, '#cfd6dc'], [2, 1, 3, 2, '#cfd6dc'], [3, 1, 1, 1, '#ffffff', 1], [3, 3, 1, 4, '#8a5a34'], [2, 3, 3, 1, '#c2553f', 1], [3, 6, 1, 1, '#6a4226', 1]],
+  // a fishing net: the rod runs across the top and the net hangs from it, sagging in the middle
+  'Fishing Net': [[0, 0, 7, 1, '#7a5a3a'], [1, 1, 5, 3, '#c9b88a'], [2, 4, 3, 2, '#c9b88a'], [4, 5, 1, 1, '#c9b88a'], [3, 6, 1, 1, '#c2553f'],
+    [2, 2, 1, 1, '#5a4a32', 1], [4, 2, 1, 1, '#5a4a32', 1], [3, 3, 1, 1, '#5a4a32', 1], [2, 4, 1, 1, '#5a4a32', 1], [4, 4, 1, 1, '#5a4a32', 1], [3, 5, 1, 1, '#5a4a32', 1], [1, 1, 1, 1, '#a8956e', 1], [5, 1, 1, 1, '#a8956e', 1]],
+  'Arthropod Carapace': [[2, 0, 3, 1, '#cdbf96'], [1, 1, 5, 1, '#cdbf96'], [0, 2, 7, 4, '#cdbf96'], [1, 6, 5, 1, '#b3a47e'], [1, 3, 5, 1, '#a8996c', 1], [1, 5, 5, 1, '#a8996c', 1], [2, 1, 2, 1, '#f2ecd2', 1], [1, 2, 1, 1, '#f2ecd2', 1]],
+  'Herbal Remedy': [[2, 0, 3, 1, '#8a5a34'], [2, 1, 3, 1, '#d6e4e0'], [1, 2, 5, 5, '#d6e4e0'], [2, 3, 3, 3, '#5fbf6a', 1], [2, 3, 1, 2, '#a8e8a8', 1], [3, 4, 1, 1, '#2f7a44', 1], [4, 5, 1, 1, '#2f7a44', 1]],
+  'Acidic Concoction': [[2, 0, 3, 1, '#8a5a34'], [2, 1, 3, 2, '#c8d8e0'], [1, 3, 5, 1, '#c8d8e0'], [0, 4, 7, 2, '#c8d8e0'], [1, 6, 5, 1, '#c8d8e0'], [1, 4, 5, 2, '#b8f040', 1], [2, 6, 3, 1, '#b8f040', 1], [2, 4, 1, 1, '#f4ffc0', 1], [4, 5, 1, 1, '#ffffff', 1], [3, 2, 1, 1, '#b8f040', 1]],
+  'Trophy': [[1, 0, 5, 1, '#e8b84a'], [1, 1, 5, 3, '#d9a830'], [2, 4, 3, 1, '#d9a830'], [3, 5, 1, 1, '#b88a22'], [2, 6, 3, 1, '#9a7420'], [0, 1, 1, 2, '#e8b84a'], [6, 1, 1, 2, '#e8b84a'], [2, 1, 1, 2, '#fff3b0', 1], [4, 3, 1, 1, '#b88a22', 1]],
   'Fish': [[1, 2, 5, 4, '#aab4ba'], [0, 3, 2, 2, '#aab4ba'], [6, 1, 2, 2, '#8d98a0'], [6, 4, 2, 2, '#8d98a0'], [6, 3, 1, 1, '#8d98a0'], [1, 4, 5, 2, '#d6dcd6', 1], [1, 3, 1, 1, '#1c1c1c', 1], [3, 2, 1, 1, '#ffffff', 1], [5, 3, 1, 1, '#ffffff', 1], [2, 5, 1, 1, '#ffffff', 1], [4, 4, 1, 1, '#ffffff', 1], [3, 3, 2, 1, '#7a858c', 1]],
   'Cactus Fruit': [[1, 1, 5, 6, '#d6417a'], [2, 0, 3, 1, '#6aa84a'], [1, 2, 1, 1, '#f08ab0', 1], [4, 4, 1, 1, '#8a2050', 1], [3, 3, 1, 1, '#8a2050', 1], [2, 5, 1, 1, '#8a2050', 1]]
 };
@@ -343,7 +350,7 @@ function drawHallLive(c, t) {
     const P = [21000, 29000, 25000, 34000][k], T0 = t + k * 9000, ph = T0 % P, D = 15000;
     if (ph > D) continue;
     const dir = Math.floor(T0 / P) % 2 ? 1 : -1, u = ph / D, x = Math.round(dir > 0 ? 240 + u * 78 : 318 - u * 78), step = Math.floor(ph / 260) % 2;
-    const y = 169 - (k % 2) * 3, col = k % 2 ? '#6e5a50' : '#5a4650';
+    const y = 175 + (k % 2) * 2, col = k % 2 ? '#6e5a50' : '#5a4650';   // their feet stand on the stone walk along the bottom of the picture
     R(c, x, y - 7, 2, 2, col); R(c, x - 1, y - 5, 4, 3, col); R(c, x, y - 2 + step, 1, 2 - step, col); R(c, x + 2 - 1, y - 2, 1, 2 - (1 - step) * 1, col);
   }
   // bubbles from the teal flask
@@ -503,6 +510,7 @@ function drawDesert(c, t, scroll, fx, chars) {
     else if (p.kind === 'small farm village') { add(gy + 9, () => drawVillage(c, x, gy + 9)); }
     else if (p.kind === 'flowery meadow') add(gy + 10, () => drawMeadow(c, x, gy + 10, t));
     else if (p.kind === 'crystal desert rose') add(gy + 11, () => drawCrystalRose(c, x, gy + 11, t));
+    else if (p.kind === 'giant arthropod') add(gy + 12, () => drawArthropod(c, x, gy + 12, t));
     else if (p.kind === 'channel') { R(c, x - 4, gy + 14, 70, 4, '#3d7a96'); R(c, x - 4, gy + 14, 70, 1, '#7fbfd4'); for (let k = 0; k < 6; k++) drawParts(c, [[x + 8 + k * 9, gy + 8, 1, 7, '#4f7a3c'], [x + 10 + k * 9, gy + 10, 1, 5, '#7fae5c']], 0, 0, 1); R(c, x + 26, gy + 15, 14, 3, '#6a4630'); }
     else if (p.kind === 'glitter') { for (let i = 0; i < 140; i += 2) { const gx = x - 40 + i, gyy = gy + 22 - Math.floor(i / 14); const tw = Math.sin(t * 0.008 + i * 1.3); R(c, gx, gyy, 2, 1, tw > 0.6 ? '#ffffff' : (i % 6 ? '#c9b6ff' : '#8b6bb8')); } }
   }
@@ -540,7 +548,24 @@ function drawDust(c, t) {
 // The view is just the counter and the trader behind it. Goods will go on the counter later.
 // =====================================================================
 // x = where the trader stands, counter = y of the counter top. slots = where goods will sit on the counter (top-left of a 14x14 spot).
-const SHOP = { x: 160, counter: 125, slots: [[70, 111], [106, 111], [208, 111]] };
+// slots = the centre of each showcased good: a spiky golden burst with the item floating in it, above the counter.
+const SHOP = { x: 160, counter: 125, slots: [[44, 92], [104, 92], [216, 92]], burst: 26 };
+// the golden burst behind a showcased item, drawn once in two phases (turned by half a point) so it can shimmer
+const STARS = [];
+function paintStars() {
+  const R0 = SHOP.burst, n = 12, size = R0 * 2 + 3;
+  for (let ph = 0; ph < 2; ph++) {
+    const [cv, c] = makeCanvas(size, size), m = R0 + 1;
+    const rad = (ang, inner, outer) => { const f = (((ang / (Math.PI * 2)) * n + ph * 0.5) % 1 + 1) % 1; return inner + (outer - inner) * Math.abs(f - 0.5) * 2; };
+    for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+      const dx = x - m, dy = y - m, d = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      const edge = rad(ang, R0 * 0.62, R0);
+      if (d <= edge + 1) { c.fillStyle = INK; c.fillRect(x, y, 1, 1); }
+      if (d <= edge) { c.fillStyle = d < edge * 0.55 ? '#fff0b8' : '#f5d46e'; c.fillRect(x, y, 1, 1); }
+    }
+    STARS.push(cv);
+  }
+}
 let SHOP_BG = null;
 function paintShopBG() {
   const [cv, c] = makeCanvas(W, H);
@@ -577,7 +602,7 @@ function merchantFront(b, blink) {
   const P = [];
   P.push([-13, -14, 4, 12, tun], [9, -14, 4, 12, tun], [-13, -3, 4, 3, skin, 1], [9, -3, 4, 3, skin, 1]);   // arms on the counter, with hands
   P.push([-10, -18, 20, 18, tun], [-10, -18, 3, 18, tunD, 1], [7, -18, 3, 18, tunD, 1]);                   // pull tunic
-  P.push([-5, -13, 10, 13, ap, 1], [-5, -13, 10, 1, '#7a4f30', 1], [-3, -7, 6, 3, '#8a5a34', 1]);          // apron and pocket
+  P.push([-5, -13, 10, 13, ap, 1], [-5, -13, 10, 1, '#7a4f30', 1]);                                          // apron
   P.push([-2, -20, 4, 4, skinD], [-1, -19, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
   P.push([-6, -38, 12, 2, hair], [-8, -36, 16, 4, hair], [-9, -32, 18, 16, hair], [-9, -30, 3, 14, hair], [6, -30, 3, 14, hair]);                          // long bob, framing the face
   P.push([-6, -32, 12, 14, skin]);                                                                          // head
@@ -596,16 +621,19 @@ function merchantFront(b, blink) {
   R(c, 0, cy + 10, W, H - cy - 10, '#1F5A45'); R(c, 0, cy + 10, W, 4, '#efe4c8'); R(c, 0, cy + 14, W, 1, '#17493a');
   for (let x = 8; x < W; x += 24) { R(c, x, cy + 24, 12, 2, '#efe4c8'); R(c, x + 4, cy + 26, 4, 2, '#efe4c8'); R(c, x + 4, cy + 22, 4, 2, '#efe4c8'); }
   R(c, 0, H - 8, W, 8, '#17493a');
-  // the places on the counter where goods sit
-  for (const s of SHOP.slots) { R(c, s[0] - 2, cy + 1, 18, 1, '#8a5a34'); R(c, s[0] - 2, cy + 2, 18, 1, '#c8946a'); }
 }
 function drawShop(c, t) {
   c.drawImage(SHOP_BG, 0, 0);
-  const b = 0;
-  drawParts(c, merchantFront(b, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 2);
+  drawParts(c, merchantFront(0, (t % 3400) < 140), SHOP.x, SHOP.counter, 1, 2);
   paintShopCounter(c);
-  const sh = ensureShop();
-  sh.stock.forEach((n, i) => { const s = SHOP.slots[i]; if (!sh.sold.includes(n) && s && ICON_PARTS[n]) drawParts(c, ICON_PARTS[n], s[0], s[1], 1, 2); });
+  // the goods: each floats in its golden burst (the burst shimmers); sold goods leave an empty spot
+  const sh = ensureShop(), ph = Math.floor(t / 450) % 2;
+  sh.stock.forEach((n, i) => {
+    const s = SHOP.slots[i]; if (!s || sh.sold.includes(n) || !ICON_PARTS[n]) return;
+    const m = SHOP.burst + 1, bob = Math.round(Math.sin(t / 700 + i * 2));
+    c.drawImage(STARS[ph], s[0] - m, s[1] - m);
+    drawParts(c, ICON_PARTS[n], s[0] - 14, s[1] - 14 + bob, 1, 4);
+  });
 }
 
 // =====================================================================
@@ -629,6 +657,20 @@ function drawMeadow(c, x, y, t) {
   const tw = (t % 2600) < 160 ? 1 : 0, hop = (t % 5200) < 260 ? 2 : 0;
   drawParts(c, [[0, -6, 8, 5, '#b08a5c'], [6, -9, 5, 5, '#b08a5c'], [8, -8, 1, 1, '#140d20', 1], [0, -1, 3, 1, '#8a6a42'], [5, -1, 3, 1, '#8a6a42'], [-2, -6, 2, 2, '#f4ecd8'],
     [6, -13 + tw, 2, 4, '#b08a5c'], [9, -13 + tw, 2, 4, '#b08a5c'], [7, -16, 1, 3, '#e8dcc0', 1], [5, -17, 1, 1, '#e8dcc0', 1], [10, -16, 1, 3, '#e8dcc0', 1], [12, -17, 1, 1, '#e8dcc0', 1]], x + 40, y + 1 - hop, 1);
+}
+// a giant arthropod (PLACEHOLDER look) the size of a person, leaping out of a small cavernous opening in a rocky mound; it faces the team, mandibles snapping and legs skittering
+function drawArthropod(c, x, y, t) {
+  const sn = (t % 500) < 250 ? 1 : 0, lg = Math.floor(t / 140) % 2;
+  // the rocky mound with the dark opening it leapt from, behind the creature
+  drawParts(c, [[0, -13, 28, 13, '#7a3a28'], [3, -16, 20, 4, '#8e4630'], [8, -10, 12, 10, '#140a18'], [9, -16, 8, 2, '#c98462', 1]], x + 34, y, 1);
+  const body = '#5a3a52', dark = '#2e1c2c', ridge = '#b080a0', pale = '#e8dcc0';
+  const P = [];
+  for (let i = 0; i < 3; i++) { const lx = 16 + i * 8, sw = lg ? 1 : 0; P.push([lx + sw, -12, 2, 12, dark], [lx - 2 + sw, -14, 4, 2, dark], [lx - 2 + sw, -2, 4, 2, dark]); }   // jointed legs
+  P.push([18, -27, 17, 15, body], [35, -25, 15, 13, '#4a2e44'], [20, -28, 13, 2, ridge, 1], [20, -23, 13, 1, ridge, 1], [20, -18, 13, 1, ridge, 1], [37, -22, 11, 1, ridge, 1], [37, -17, 11, 1, ridge, 1]);   // thorax and abdomen with pale ridges
+  P.push([7, -27, 12, 13, body], [9, -24, 3, 3, '#ffd45a', 1], [15, -24, 3, 3, '#ffd45a', 1], [10, -25, 1, 1, '#140a18', 1], [16, -25, 1, 1, '#140a18', 1]);   // head with glowing eyes
+  P.push([2 - sn, -19, 6, 2, pale], [2 - sn, -14, 6, 2, pale], [5, -33 - sn, 1, 6, dark, 1], [12, -35 - sn, 1, 8, dark, 1]);   // mandibles and feelers
+  P.push([-4, -25 + sn, 13, 2, dark], [-6, -23 + sn, 3, 2, dark, 1], [-3, -17, 11, 2, dark], [-5, -15, 3, 2, dark, 1]);       // serrated front limbs
+  drawParts(c, P, x + 6, y, 1);
 }
 // a desert rose with a crystal base: fat pale leaves on the ground, violet crystals rising from the middle, and a pink flower on top
 function drawCrystalRose(c, x, y, t) {
@@ -722,4 +764,97 @@ function drawBath(c, t) {
   }
   // golden light drifting across the water
   c.globalAlpha = 0.10; R(c, px, py, pw, 5, '#fff3cf'); c.globalAlpha = 1;
+}
+
+// =====================================================================
+// THE ALCHEMY LAB: a stone workshop further toward the terminator, where the sun hangs on the horizon and the sky is golden twilight.
+// Shelves of glowing bottles, a long work table, and a cauldron over a fire. (PLACEHOLDER look.)
+// =====================================================================
+const LAB_SKY = ['#1f1a4a', '#2e2460', '#43307a', '#5e3a88', '#80468c', '#a85690', '#c9688a', '#e47f78', '#f2a066', '#f8c26a', '#fbd98a'];
+const LAB = { cauldron: [262, 150], table: [86, 232] };
+let LAB_BG = null;
+function paintLabBG() {
+  const [cv, c] = makeCanvas(W, H);
+  // back wall: dark violet-brown stone blocks
+  R(c, 0, 0, W, 132, '#4a3a58');
+  for (let y = 0; y < 132; y += 12) { R(c, 0, y + 11, W, 1, '#3b2d48'); for (let x = (y / 12 % 2) * 14; x < W; x += 28) R(c, x, y, 1, 12, '#3b2d48'); }
+  for (let i = 0; i < 70; i++) R(c, Math.floor(hash(i + 800) * W), Math.floor(hash(i + 900) * 128), 3, 1, '#5a4868');
+  // three tall arched windows full of twilight: violet overhead, melting into gold at the horizon, with dark ridges and a half-set sun
+  for (const ax of [22, 134, 246]) {
+    const aw = 52, top = 8, bot = 74;
+    for (let y = top; y < bot; y++) {
+      const g = Math.min(LAB_SKY.length - 1, Math.floor((y - top) / (bot - top) * LAB_SKY.length));
+      let inset = 0; if (y < top + 14) inset = Math.round(14 - Math.sqrt(Math.max(0, 14 * 14 - (14 - (y - top)) * (14 - (y - top)))));
+      R(c, ax + inset, y, aw - inset * 2, 1, LAB_SKY[g]);
+    }
+    if (ax === 134) { c.save(); c.beginPath(); c.rect(ax, 44, aw, 20); c.clip(); R(c, ax + 14, 50, 24, 20, '#fde7a0'); R(c, ax + 17, 47, 18, 4, '#fde7a0'); R(c, ax + 20, 55, 12, 10, '#fff6d8'); c.restore(); }
+    // far dark ridges
+    for (let x = 0; x < aw; x++) { const h = 5 + Math.floor(hash(ax + x * 3) * 3) + Math.round(Math.sin((x + ax) / 7) * 3); R(c, ax + x, bot - h, 1, h, '#3a2a58'); R(c, ax + x, bot - h, 1, 1, '#5a3a70'); }
+    R(c, ax - 3, 18, 3, bot - 14, '#6a5878'); R(c, ax + aw, 18, 3, bot - 14, '#6a5878'); R(c, ax - 4, bot - 2, aw + 8, 4, '#5a4868');
+    for (let y = 0; y < 8; y++) R(c, ax - 3 + y, top + 2 + (7 - y), 1, 1, '#6a5878');
+    R(c, ax + aw / 2 - 1, top + 10, 2, bot - top - 10, '#6a5878'); R(c, ax, 42, aw, 2, '#6a5878');
+  }
+  // twilight light spilling across the wall
+  c.globalAlpha = 0.07; R(c, 0, 0, W, 132, '#ff9a5a'); c.globalAlpha = 1;
+  // wooden beam with hanging bundles of herbs
+  R(c, 0, 0, W, 5, '#5a3a28'); R(c, 0, 0, W, 1, '#7a5238'); R(c, 0, 5, W, 1, '#2e1c14');
+  for (const hx of [60, 112, 200, 300]) { R(c, hx, 5, 1, 12, '#3b2a2a'); R(c, hx - 3, 17, 7, 11, '#6a8a4a'); R(c, hx - 1, 17, 3, 9, '#8aaa5a'); R(c, hx - 2, 27, 5, 2, '#4a6a32'); }
+  // two shelves of glowing bottles across the wall
+  for (const sy of [96, 120]) {
+    R(c, 0, sy, W, 3, '#7a5230'); R(c, 0, sy, W, 1, '#a8744a'); R(c, 0, sy + 3, W, 1, '#2e1c14');
+    const cols = ['#6fe0c8', '#b98aff', '#f2d27a', '#e8806a', '#8fd86a', '#7ab8ff'];
+    for (let i = 0, x = 6; x < W - 8; i++, x += 17) {
+      const col = cols[(i + (sy > 100 ? 3 : 0)) % cols.length], h = 9 + (i * 5 + sy) % 4 * 2;
+      drawParts(c, [[x, sy - h, 8, h, col], [x + 2, sy - h - 3, 4, 3, '#cdbfa0'], [x + 1, sy - h + 2, 2, h - 6, '#ffffff66', 1]], 0, 0, 1);
+    }
+  }
+  // stone floor in planks, darker toward the back
+  R(c, 0, 132, W, 48, '#5a4a5e'); R(c, 0, 132, W, 2, '#7a6a7c');
+  for (let y = 138; y < H; y += 9) R(c, 0, y, W, 1, '#4a3a4e');
+  for (let y = 138, r = 0; y < H; y += 9, r++) for (let x = (r % 2) * 20; x < W; x += 40) R(c, x, y, 1, 9, '#4a3a4e');
+  // a chalk circle with runes on the floor, in front of the table
+  c.globalAlpha = 0.5;
+  for (let a = 0; a < 64; a++) { const th = a / 64 * Math.PI * 2; R(c, 160 + Math.cos(th) * 52, 166 + Math.sin(th) * 9, 1, 1, '#e8e0f0'); R(c, 160 + Math.cos(th) * 44, 166 + Math.sin(th) * 7, 1, 1, '#e8e0f0'); }
+  for (let a = 0; a < 8; a++) { const th = a / 8 * Math.PI * 2 + 0.2; R(c, 160 + Math.cos(th) * 48, 166 + Math.sin(th) * 8 - 1, 2, 2, '#cfc0ff'); }
+  c.globalAlpha = 1;
+  // the long work table
+  const [tx0, tx1] = LAB.table;
+  R(c, tx0, 134, tx1 - tx0, 6, '#8a5a34'); R(c, tx0, 134, tx1 - tx0, 1, '#b8844f'); R(c, tx0, 140, tx1 - tx0, 1, '#3a2418');
+  R(c, tx0 + 4, 140, 5, 26, '#6a4226'); R(c, tx1 - 9, 140, 5, 26, '#6a4226'); R(c, tx0 + 4, 150, tx1 - tx0 - 8, 3, '#5a3a22');
+  // barrels at the left
+  for (const bx of [6, 24]) { drawParts(c, [[bx, 148, 15, 20, '#7a5230'], [bx, 152, 15, 2, '#3a2418', 1], [bx, 162, 15, 2, '#3a2418', 1], [bx + 3, 148, 2, 20, '#9a6a40', 1]], 0, 0, 1); }
+  LAB_BG = cv;
+}
+// the lab, alive: a flickering fire under the cauldron, green bubbling brew, rising steam, a glowing flask and drifting motes
+function drawLab(c, t) {
+  c.drawImage(LAB_BG, 0, 0);
+  const [tx0] = LAB.table, [cxp, cyp] = LAB.cauldron;
+  // things on the table: flasks, a mortar, a retort
+  const glow = 0.5 + 0.5 * Math.sin(t / 500);
+  glowAt(c, tx0 + 19, 124, 16, 12, '#6fe0c8', 0.10 + glow * 0.10);
+  drawParts(c, [[0, -8, 10, 8, '#d6e4e0'], [3, -14, 4, 6, '#d6e4e0'], [1, -6, 8, 5, '#6fe0c8', 1], [3, -11, 1, 3, '#ffffff', 1]], tx0 + 14, 134, 1);
+  drawParts(c, [[0, -4, 12, 4, '#cdbfa0'], [1, -6, 10, 2, '#e8dcc0'], [3, -5, 6, 1, '#6a5a44', 1]], tx0 + 36, 134, 1);
+  drawParts(c, [[0, -10, 3, 10, '#d6e4e0'], [-2, -3, 7, 3, '#d6e4e0'], [0, -6, 3, 6, '#b98aff', 1]], tx0 + 62, 134, 1);
+  drawParts(c, [[0, -12, 8, 12, '#d6e4e0'], [2, -15, 4, 3, '#cdbfa0'], [1, -9, 6, 8, '#f2d27a', 1], [1, -9, 1, 5, '#fff3c0', 1]], tx0 + 86, 134, 1);
+  drawParts(c, [[0, -9, 8, 9, '#d6e4e0'], [2, -12, 4, 3, '#cdbfa0'], [1, -6, 6, 5, '#e8806a', 1]], tx0 + 108, 134, 1);
+  drawParts(c, [[0, -7, 12, 7, '#d6e4e0'], [4, -10, 4, 3, '#cdbfa0'], [1, -5, 10, 4, '#8fd86a', 1], [2, -5, 2, 2, '#ffffff', 1]], tx0 + 124, 134, 1);
+  // the cauldron: an iron pot on a little fire
+  const fl = Math.floor(t / 120) % 3;
+  for (let i = 0; i < 4; i++) { const h = 7 + ((fl + i) % 3) * 3; R(c, cxp - 9 + i * 6, cyp - h + 3, 4, h, '#f08a3c'); R(c, cxp - 8 + i * 6, cyp - h + 5, 2, h - 3, '#ffd45a'); }
+  glowAt(c, cxp, cyp - 14, 38, 30, '#ff9a4a', 0.10);
+  drawParts(c, [[-14, -22, 28, 4, '#2a2230'], [-16, -20, 32, 14, '#3a3040'], [-12, -6, 24, 6, '#2a2230'], [-12, -17, 4, 8, '#5a4a62', 1]], cxp, cyp, 1);
+  R(c, cxp - 12, cyp - 21, 24, 3, '#6fe068'); R(c, cxp - 12, cyp - 21, 24, 1, '#b8f890');
+  for (let i = 0; i < 5; i++) { const ph = (t / 900 + i * 0.37) % 1; c.globalAlpha = 1 - ph; R(c, cxp - 9 + i * 4 + Math.sin(t / 300 + i) * 1.5, cyp - 22 - ph * 7, 2, 2, '#c8ffb0'); }
+  c.globalAlpha = 1;
+  // steam over the pot
+  for (let i = 0; i < 7; i++) { const ph = (t / 3800 + hash(i + 33)) % 1, sx = cxp - 8 + Math.floor(hash(i + 44) * 18) + Math.round(Math.sin(t / 700 + i) * 3), sy = cyp - 26 - ph * 50; c.globalAlpha = 0.30 * Math.sin(ph * Math.PI); R(c, sx, sy, 7, 2, '#e8ffd8'); R(c, sx + 2, sy - 2, 4, 2, '#e8ffd8'); c.globalAlpha = 1; }
+  // drifting motes of glowing dust
+  for (let i = 0; i < 16; i++) { const ph = (t / 7000 + hash(i + 70)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.9; R(c, 20 + hash(i + 80) * 280 + Math.sin(t / 900 + i) * 4, 130 - ph * 90, 1, 1, i % 3 ? '#f8e8a0' : '#b8a0ff'); }
+  c.globalAlpha = 1;
+}
+// a soft glow: a few stacked ellipses, each a little fainter, so the light has no hard edge
+function glowAt(c, x, y, rx, ry, col, a) {
+  c.fillStyle = col;
+  for (let s = 1; s >= 0.4; s -= 0.2) { c.globalAlpha = a * 0.6; for (let dy = -Math.round(ry * s); dy <= Math.round(ry * s); dy++) { const hw = Math.round(rx * s * Math.sqrt(1 - (dy / (ry * s)) ** 2)); c.fillRect(Math.round(x) - hw, Math.round(y) + dy, hw * 2 + 1, 1); } }
+  c.globalAlpha = 1;
 }

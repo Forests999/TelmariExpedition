@@ -12,7 +12,7 @@ const CHARACTERS = {
     id: 'johr', name: 'Johr', short: 'Johr',
     tags: { race: 'Dilucid Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Herbalist' },
     stats: { stamina: 4, intelligence: 5, combat: 2, charisma: 3 },
-    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer. He runs a small greenhouse as a business.',
+    bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He still runs his family\'s small greenhouse. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer.',
     ability: { name: 'Plant Seller', text: 'At the start of each day, gain 1 Reef.' },
     floor: 1
   },
@@ -20,7 +20,7 @@ const CHARACTERS = {
     id: 'ashala', name: 'Ashala', short: 'Ashala',
     tags: { race: 'Solian Human', origin: ['Seneo', 'Syana Empire'], occupation: 'Cartographer' },
     stats: { stamina: 5, intelligence: 5, combat: 1, charisma: 4 },
-    bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds.',
+    bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds. She is never more enthusiastic than when she charts her journey ahead.',
     ability: { name: 'Map Enthusiast', text: 'While Ashala carries a Crude Map, all her stats get +1 (up to 10).' },
     floor: 0
   }
@@ -49,8 +49,15 @@ const ITEMS = {
   'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
   'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch a fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
-  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road. It has no use yet.' }
+  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road. It has no use yet.' },
+  'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone. It has no use yet.' },
+  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick. Use it at the base on a character to remove one stack of Injured.' },
+  'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches. Some events can use it up.' },
+  // sell: null = cannot be sold, only thrown away
+  'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
+// ---- The Alchemy Lab: what the player can craft, and what it costs in Reefs (more will come later) ----
+const CRAFTS = [{ name: 'Acidic Concoction', cost: 10 }, { name: 'Herbal Remedy', cost: 10 }];
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
 const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }];
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
@@ -76,7 +83,7 @@ const LOCATIONS = {
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 20, events: [4, 8] }
     ],
-    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack']
   }
 };
 
@@ -152,6 +159,20 @@ const EVENTS = {
           ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
           bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of Reefs the team spent haggling.', reefs: -2 } } },
       { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
+    ]
+  },
+  // A combat event: it surprises the team, so the "safe" option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
+  // 'tu' (the first two) or 'all'. For a risky option with no `need`, {t} and {u} are the characters who earned the active Combat bonuses, else {a} and the other one.
+  arthropod_attack: {
+    title: 'Bug Attack', scene: 'giant arthropod', rarity: 'uncommon',
+    text: 'From a small cavernous opening, an arthropod the size of a person leaps out and attacks the nearest character.',
+    choices: [
+      { label: 'Attempt to flee', def: true, out: { text: 'The group attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
+      { label: 'Strike at the oversized bug',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 3+', add: 0.25, note: 'strike at the bug\'s soft tissue' }, { need: 'Combat 5+', add: 0.3, note: 'pierce through the foe\'s fortified exoskeleton' }],
+          ok:  { text: 'The arthropod is defeated, leaving behind a foul smelling corpse.', item: 'Arthropod Carapace', cond: 'inspired', who: 'tu' },
+          bad: { text: 'The nasty bug attacks the group, leaving great gashes upon the limbs of their brave defender.', cond: 'injured', who: 't' } } },
+      { label: 'Burn through its shell with magick', need: 'Alchemist holding Acidic Concoction (used up)', out: { text: '{t} finalizes their casting as the Chaos causes the solution to bubble. {t} throws the solution at the horrid creature, watching as the magick burns through it, leaving nothing but a pile of mush.', item: 'Trophy' } }
     ]
   },
   // ---------- events only on Difficulty 1 (Haven River) ----------
