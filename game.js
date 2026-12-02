@@ -687,7 +687,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.22</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.23</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1159,7 +1159,7 @@ function drawHall(t) {
     const st = status(id), h = HW[id], feet = HALL.floors[CHARACTERS[id].floor].feet;
     if (st === 'resting') { if (id === bedder()) drawSleeper(cx, id, t); continue; }
     if (st === 'away' || st === 'missing') continue;
-    const frame = h.walkT > 0 && h.wait <= 0 ? (Math.floor(h.walkT / 140) % 4) : 0;
+    const frame = h.walkT > 0 && h.wait <= 0 ? 1 + (Math.floor(h.walkT / 140) % 4) : 0;   // 0 = standing, 1-4 = walking
     drawChar(cx, id, h.x, feet, { frame, face: h.face, blink: blinkOf(id, t), t, k: HALL.k });
     if (h.say) bubbles.push({ x: h.x, y: feet + HITBOX[id][1] * HALL.k - 3, text: h.say, who: id });
   }
@@ -1195,7 +1195,7 @@ function drawExpedition(c, t) {
   const fx = expFX(e, el);
   const waiting = (e.live && !e.live.missed && e.live.t <= el && eventEnd(e.live, el) >= el) || el >= e.dur;
   const xs = teamXs(e.team.length);
-  const chars = e.team.map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: waiting ? 0 : (Math.floor(wt / 150) % 4), face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t }) }));  drawDesert(c, t, scroll, fx, chars);
+  const chars = e.team.map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: waiting ? 0 : 1 + (Math.floor(wt / 150) % 4), face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t }) }));  drawDesert(c, t, scroll, fx, chars);
   drawDust(c, t);
   drawWeather(c, t, fx.weather, fx.k);
 }
@@ -1225,7 +1225,7 @@ function drawExpView(t) {
 function drawPlanPreview(t) {
   const pd = LOCATIONS[LOC_ID].difficulties.find(d => d.level === plan.diff);
   const xs = teamXs(plan.team.length);
-  const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: Math.floor(t / 220) % 4, face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) }, chars);
+  const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: 1 + (Math.floor(t / 220) % 4), face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) }, chars);
   drawDust(cx, t);
   bubbles = [];
 }

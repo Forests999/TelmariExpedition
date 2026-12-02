@@ -72,7 +72,8 @@ What the owner asked for while making Johr:
 - **Style:** chunky and readable, like char-ref5 and char-ref6. Johr is 23 pixels tall: a big, nearly square head of 10 rows, a 8-row tunic, 3 rows of trousers and 2 of shoes. Flat colors with one shade per part, and a dark outline.
 - **View:** front view. The face sits one or two pixels toward the way they walk (drawn facing right, mirrored for left), with the hair and ear on the back side. That is enough to show direction.
 - **Eyes:** dark (almost black), one pixel wide and two tall, with a few pixels between them. No colored irises. Blinking turns them into skin shadow. No mouth or nose needed.
-- **Walking (4 frames, 150 ms each on the trail):** one leg lifted 2 pixels, legs a pixel apart each way, the other leg lifted, legs apart again. The body is a pixel lower when the legs are apart. The hand on the side opposite the lifted leg swings up a pixel, and anything at the hip (the satchel) moves with the legs. One lifted pixel alone looked stiff.
+- **Standing (frame 0):** both feet on the ground, legs together, no bob. Use it whenever a character is not moving.
+- **Walking (frames 1 to 4, 150 ms each on the trail; callers pass `1 + step % 4`):** one leg lifted 2 pixels, legs a pixel apart each way, the other leg lifted, legs apart again. The body is a pixel lower when the legs are apart. The hand on the side opposite the lifted leg swings up a pixel, and anything at the hip (the satchel) moves with the legs. One lifted pixel alone looked stiff.
 - **Men read as men:** no rosy cheeks, no long hair down the back unless the character has it, small hair flowers at the side. The body is a simple straight shape, with no bright patch or cinched waist on the chest.
 - **Clothing:** a few clear details (a belt, a hem, a strap across the chest) rather than lots of shading.
 

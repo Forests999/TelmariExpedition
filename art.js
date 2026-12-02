@@ -62,9 +62,10 @@ const LOOKS = {
 // which color each letter is. Layers are stacked in order; a layer with `sep` darkens the pixel just left of it (to separate
 // an arm from the body). The dark outline is added automatically. Shading is baked in: light from the front and above,
 // shadows cool, highlights warm. Characters with a PIX entry are drawn from it instead of LOOKS.
-// Shared walk cycle for every PIX character: 0 back leg lifted, 1 legs apart, 2 front leg lifted, 3 legs apart.
+// Shared poses for every PIX character: frame 0 = standing (both feet down, legs together). Walking uses frames 1 to 4:
+// 1 back leg lifted, 2 legs apart, 3 front leg lifted, 4 legs apart (callers pass 1 + step % 4).
 // The body is a pixel lower when the legs are apart, and the arm opposite the lifted leg swings up.
-function pixWalk(f) { const fr = f & 3, b = fr & 1; return { b, liftA: fr === 0 ? 2 : 0, liftB: fr === 2 ? 2 : 0, apart: b }; }
+function pixWalk(f) { if (!f) return { b: 0, liftA: 0, liftB: 0, apart: 0 }; const fr = (f - 1) & 3, b = fr & 1; return { b, liftA: fr === 0 ? 2 : 0, liftB: fr === 2 ? 2 : 0, apart: b }; }
 // a leg starting at row y (under the body) whose shoe sits on the ground, or `lift` pixels higher (the leg gets shorter)
 function pixLeg(x, y, pants, shoes, lift) { return { x, y, rows: pants.slice(lift).concat(shoes) }; }
 function pixArm(x, y, sleeve, n, hand, up) { return { x, y, rows: Array(n - up).fill(sleeve).concat([hand]) }; }
@@ -248,7 +249,7 @@ const PIX = {
   },
 };
 function pixSprite(id, f, bl) {
-  return sprite('pix' + id + (f & 3) + (bl ? 'b' : ''), () => {
+  return sprite('pix' + id + (f || 0) + (bl ? 'b' : ''), () => {
     const def = PIX[id], Wd = 28, Hd = 38, ox = 14, oy = 35, grid = new Array(Wd * Hd).fill(null);
     for (const L of def.layers(f, bl)) L.rows.forEach((row, j) => {
       for (let i = 0; i < row.length; i++) {
