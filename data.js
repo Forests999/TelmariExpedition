@@ -269,24 +269,26 @@ const DIALOGUE = {
   // conversations for the other pairs (PLACEHOLDER). A team of three uses the conversations of two of its members.
   pairs: {
     'johr+yann': [
-      [['yann', 'In Rel\'kalar we measured a day in platinum. How do you measure one?'], ['johr', 'In watering cans, mostly.'], ['yann', 'Ha! A fine unit. I would buy a hundred of them.']],
-      [['johr', 'Do your arms hurt, with all that obsidian in them?'], ['yann', 'Only when someone asks me that. Or when it rains.'], ['johr', 'I will stop asking. Right after one more question.']],
-      [['yann', 'What does a herbalist sell, exactly?'], ['johr', 'Tinctures. Teas. Occasionally good advice.'], ['yann', 'Never sell the advice. Give it away and sell the tea.']]
+      [['johr', 'Do your arms hurt, with all that obsidian in them?'], ['yann', 'Only when people stare at them. Then I wave, and they stop hurting.'], ['johr', 'Does the waving work?'], ['yann', 'Never. But it makes the staring more fun.']],
+      [['yann', 'Johr, my boy, is it true you make medicine from weeds?'], ['johr', 'Herbs. But yes, mostly weeds.'], ['yann', 'Wonderful! At my age, I am medicine from weeds. Mostly weeds, and a little spite.']],
+      [['yann', 'Tell me about your tinctures. Who first thought to mix a leaf with a drop of Chaos?'], ['johr', 'I think someone was hungry and had very poor judgment.'], ['yann', 'The best inventors always are! I adore them.']],
+      [['johr', 'People keep looking at you.'], ['yann', 'Ha! Let them. I am very old, very handsome, and very shiny. It is a lot to take in.'], ['johr', 'I will keep an eye out for any who look too long.'], ['yann', 'Johr, a friend who watches the watchers. Marvelous.']]
     ],
     'ashala+yann': [
-      [['ashala', 'Is Rel\'kalar on any map? A proper one?'], ['yann', 'Several. None of them agree.'], ['ashala', 'Then I should map it myself.'], ['yann', 'And I should sell you the copies.']],
-      [['yann', 'Good roads make good markets. Where do the roads out here go?'], ['ashala', 'Nowhere yet. That is what I am here for.'], ['yann', 'A road that goes nowhere is just an opportunity with poor marketing.']],
-      [['ashala', 'What is the deepest you have ever been under the ground?'], ['yann', 'Deeper than the sun has ever been. It was good for business.'], ['ashala', 'I would like to chart that.'], ['yann', 'Bring a lamp. And a good price.']]
+      [['yann', 'Ashala, you chart the roads. Do you ever chart the people on them?'], ['ashala', 'I chart where they came from. That is nearly the same.'], ['yann', 'Then draw me smiling. I am told it is my best side. Both sides, in fact.']],
+      [['ashala', 'Have you ever met someone who could actually wield magick?'], ['yann', 'Oh, a few! They never stop talking about it. I was thrilled. Tell me, what do you think it feels like?'], ['ashala', 'I would like to find out.'], ['yann', 'That is the spirit! Take notes. And take me with you.']],
+      [['yann', 'You should have seen my face when I joined the Wayfarers. Everyone froze.'], ['ashala', 'Because you are a Dwarf?'], ['yann', 'Because I am older than the furniture. I told them to sit. They did.']],
+      [['ashala', 'You are very cheerful for someone with shards of stone in his arms.'], ['yann', 'What else would I be? I have friends, a road, and a pair of very sparkly arms. The stone is just company.']]
     ]
-  },
-  solo: {
+  },  solo: {
     yann: [
-      [['yann', 'Every road is a trade route, if you are patient and loud enough.']],
-      [['yann', 'Back in Rel\'kalar, we would call this a good, honest wasteland.']],
-      [['yann', 'Rocks. Cacti. More rocks. Someone should be selling something out here.']],
-      [['yann', 'My arms are humming. Either it is a storm or somebody is about to lie to me.']]
-    ],
-    johr: [
+      [['yann', 'Chin up, everyone! The desert is only looking at us because we are so charming.']],
+      [['yann', 'If one more cactus stares at me, I will tell it my age. That will end the staring.']],
+      [['yann', 'Look at that sky! Somebody must have invented it. I would love to meet them.']],
+      [['yann', 'I am so old, the rocks out here are my younger siblings. They are very dull, but I love them.']],
+      [['yann', 'Who first learned to bend Chaos, I wonder? I hope they laughed when it worked.']],
+      [['yann', 'Spirits up, friends! A long road is only a short road with more good company.']]
+    ],    johr: [
       [['johr', 'Cheer up, Johr. Every desert has a bright side. Mostly it is the sunburn.']],
       [['johr', 'I would make a joke about thyme, but I do not have the thyme.']],
       [['johr', 'Is that a cactus, or a very small, very angry tree?']],
@@ -304,8 +306,7 @@ const DIALOGUE = {
   // short lines said around the hall while waiting
   hall: {
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
-    yann: ['Prices are a conversation. Come, let us talk.', 'Platinum, obsidian, a decent hat. Anyone buying?', 'Good morning, Seneo! Good prices, Seneo!', 'Rel\'kalar was louder. I miss the echoes.'],
-    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
+    yann: ['Good morning, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, the mornings and I are on first-name terms.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
 };
 
