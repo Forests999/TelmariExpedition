@@ -1,5 +1,5 @@
 # Reads a downloaded copy of the planning spreadsheet and prints every tab as JSON (so Claude can compare it with the game).
-param([string]$File = "$PSScriptRoot\..\Telmari-Planner.xlsx", [string]$Out = "$PSScriptRoot\_src\sheet-read.json")
+param([Parameter(Mandatory = $true)][string]$File,[string]$Out = "$PSScriptRoot\_src\sheet-read.json")
 Add-Type -AssemblyName System.IO.Compression
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [System.IO.Compression.ZipFile]::OpenRead((Resolve-Path $File))

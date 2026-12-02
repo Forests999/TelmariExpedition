@@ -4,6 +4,19 @@ An active idle game set in Telmari, the owner's own homebrew world (a tidally lo
 
 Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://forests999.github.io/TelmariExpedition/ (GitHub Pages from `main`; pushing to `main` updates it).
 
+## Starting a new session
+- Run `git status` and `git log --oneline -5` first. The version in `index.html` says what was last worked on.
+- To look at the game, start the `telmari` server from `.claude/launch.json`. The in-app browser has its own save, separate from the owner's.
+- `tools/_src/` is git-ignored scratch space. It holds `Magick.pdf` (owner's reference) and `ithos.webp` (source of the wall map); `old-scratch/` is leftover helper files that can be deleted once the owner agrees.
+- When editing files with a PowerShell script, keep non-ASCII text (such as the middle dot) out of the script, or it gets garbled. Prefer the Edit tool.
+
+## Open items (not decisions; the owner chooses what is next)
+- Only one location and one difficulty; no rule yet for unlocking Difficulty 2.
+- No Miner or Alchemist, so the options that need them cannot be used.
+- Rare Mineral and Fish can only be sold.
+- More events would reduce repeats. Phone-sized play has had little testing.
+- The save lives only in one browser.
+
 ## Working style
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
 - Keep this file up to date as one current reference (not a change log).
@@ -68,6 +81,5 @@ Kept small on purpose so the owner can give feedback:
 - Seneo facts live in the memory note `seneo-canon` (from the owner's Seneo.pdf). Known mismatch: the hall art puts the Lumino Palace dome on the shore, but it is on a small island east of the city.
 
 ## Planning spreadsheet
-- The planner is one Google Sheet with a tab per table (14 tabs; a Nodes tab shows how the library research connects; the Events tab is one row per event with Safe / Risky / Special column groups, odds bonuses and "other effects (describe)" free-text columns that Claude interprets; a Requirement notation tab defines the notation; there is only ONE sheet, the owner's own formatted copy; never create a new one or regenerate its layout, because the Drive connector cannot edit cells; small edits are made in place in the built-in browser) (id in the memory note `planner-sheets`). A git-ignored `Telmari-Planner.xlsx` is an offline copy, for the owner to edit in Google Sheets.
-- Do not rebuild the sheet with `tools/make-sheet.ps1` any more; it only makes an offline copy.
+- The planner is one Google Sheet with a tab per table (14 tabs; a Nodes tab shows how the library research connects; the Events tab is one row per event with Safe / Risky / Special column groups, odds bonuses and "other effects (describe)" free-text columns that Claude interprets; a Requirement notation tab defines the notation; there is only ONE sheet, the owner's own formatted copy; never create a new one or regenerate its layout, because the Drive connector cannot edit cells; small edits are made in place in the built-in browser) (id in the memory note `planner-sheets`).
 - To read the owner's edits: download the sheet as .xlsx with the Drive connector (or the owner puts a copy in the project folder); run `tools/read-sheet.ps1 -File <path>` (writes `tools/_src/sheet-read.json`), compare it to the game data, and apply differences to `data.js`. Match rows by the id columns. Tell the owner what changed.

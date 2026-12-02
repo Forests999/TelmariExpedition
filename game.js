@@ -5,7 +5,7 @@ const LINE_GAP = 3200;        // ms between lines of a conversation
 const LOC_ID = 'veiled_edge';
 const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop appears (screen x)
 const MAX_TEAM = 3;           // most characters on one expedition
-const STORE_BASE = 5;         // items the storage holds; the Library research "Deeper storage" adds 1
+const STORE_BASE = 5;         // items the storage holds; the Library research "Learned Storage" adds 1
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0); }
 const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
@@ -132,7 +132,8 @@ function effStat(id, k) {
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
   if (k === 'charisma' && held === 'Mutated Desert Rose' && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
   return k === 'charisma' && conds(id).ashamed ? Math.max(1, v - ASHAMED_LOSS) : v;
-}function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
+}
+function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
   return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('');
@@ -307,8 +308,6 @@ function tagTeam(e, ev) {
 }
 function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
 function defIndex(ev) { return EVENTS[ev.id].choices.findIndex(ch => ch.def); }
-// does a bonus on a risky option apply? Its `need` uses the same notation as a requirement
-function modOn(m, team, e) { return !!needHolders(team, m.need, e || S.exp); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
 function riskInfo(ch, team, e) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
@@ -343,7 +342,6 @@ function outcome(ev, team) {
 // what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing)
 function lostItem(e, ev) { return (e.carry || {})[ev.a] || (e.carry || {}).satchel || null; }
 // the character who gets the condition from an event result: {a}, or the {t} character if `who: 't'`
-function condTarget(ev, o, team) { return condTargets(ev, o, team)[0]; }
 // who {t} and {u} are for a choice: the characters that met its requirement, or (for a risky option) the ones who earned its active bonuses; the rest fall back to {a}, then the others
 function tokenIds(ev, team) {
   const e = S.exp, ch = EVENTS[ev.id].choices[ev.c];
@@ -700,7 +698,7 @@ let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 
 // =====================================================================
-// SCREENS (the panel beside / under the picture). screen = 'hall' (Home Base), 'plan' (planning a trip, also Home Base), 'shop' or 'bath'.
+// SCREENS (the panel beside / under the picture). screen = 'hall' (Home Base), 'plan' (planning a trip, also Home Base), 'lab', 'bath', 'mine', 'library' or 'shop'.
 // =====================================================================
 let screen = 'hall';
 const plan = { team: [], len: 'short', diff: 1, bag: {} };   // bag: slot ('satchel' or a character id) -> index into S.store
@@ -710,7 +708,7 @@ function charCard(id, toggle) {
   return `<button class="char${on ? ' on' : ''}${toggle && st !== 'ready' ? ' off' : ''}" data-id="${id}" ${toggle && st !== 'ready' ? 'disabled' : ''}>
     <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span class="tags">${tagsHTML(id)}</span>
     ${condsHTML(id) ? `<span class="tags" data-cond="${id}">${condsHTML(id)}</span>` : ''}
-    ${st === 'resting' ? '' : `<span class="status s-${st}" data-st="${id}">${statusText(id)}</span>`}</span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
+    <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
 }
 function render() {
   const p = $('panel');
@@ -847,7 +845,9 @@ function research(id) {
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
   toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : t.name + ' researched.');
-}// ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
+}
+
+// ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
 const MINE_EVERY = 4 * 3600 * 1000, MINE_PAY = 2;
 const mineWait = () => Math.max(0, ((S.mine && S.mine.last) || 0) + MINE_EVERY - Date.now());
 function mineHTML() {
@@ -870,7 +870,9 @@ function mineTimer() {
   const w = mineWait(), b = $('mineGo'), i = $('mineInfo'); if (!b || !i) return;
   if (!w && b.disabled) { render(); return; }
   if (w) i.textContent = 'The next share will be ready in ' + fmt(w) + '.';
-}// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
+}
+
+// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory</p><h2>The Alchemy Lab</h2></div></div>
@@ -887,7 +889,6 @@ function craft(name) {
   toast('Crafted ' + name + '.');
 }
 // ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
-function dayHash(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return h; }
 function dailyBonus() {
   const k = todayKey(); if (S.daily === k) return;
   S.daily = k;
@@ -1080,7 +1081,8 @@ function setupSellDrag() {
       document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
     });
   }
-}// The parts of the panel that change every second
+}
+// The parts of the panel that change every second
 
 function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;

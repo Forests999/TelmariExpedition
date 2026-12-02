@@ -114,23 +114,6 @@ const LOOKS = {
     P.push([-2 - s, -11 + b, 3, 6, skin], [-2 - s, -9 + b, 3, 3, obs, 1], [-2 - s, -9 + b, 1, 1, hi, 1], [-1 - s, -8 + b, 1, 1, hi, 1]);   // front arm with a shard    return P;
     return P;
   },
-  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
-  merchant(f, bl) {
-    const b = f & 1, P = [];
-    const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', tun = '#efe0b8', tunD = '#d6c294';
-    P.push([-3, -5, 2, 3, skinD], [-3, -2, 3, 2, '#4a2c1c'], [0, -5, 2, 3, skin], [0, -2, 3, 2, '#6a4026']);   // legs and shoes
-    P.push([-5, -14 + b, 9, 9, tun], [-5, -14 + b, 2, 9, tunD, 1]);                          // pull tunic
-    P.push([-5, -6 + b, 9, 1, '#1F5A45', 1], [-3, -6 + b, 1, 1, '#efe4c8', 1], [0, -6 + b, 1, 1, '#efe4c8', 1], [3, -6 + b, 1, 1, '#efe4c8', 1]);  // emerald hem
-    P.push([-3, -11 + b, 6, 6, '#9a6a40', 1], [-3, -11 + b, 6, 1, '#7a4f30', 1]);            // apron
-    P.push([-1, -14 + b, 3, 1, skin, 1], [1, -13 + b, 1, 1, '#7fe0d0', 1]);                 // neckline with a gem
-    P.push([-4, -21 + b, 8, 7, skin]);                                                      // head
-    P.push([-5, -22 + b, 9, 3, hair], [-5, -20 + b, 3, 5, hair], [-5, -16 + b, 2, 3, hair, 1]);  // hair, in a braid down the back
-    P.push([-1, -24 + b, 3, 3, '#f2d27a', 2], [0, -23 + b, 1, 1, '#c2553f', 1]);            // flower in the hair
-    P.push(bl ? [2, -17 + b, 2, 1, skinD, 1] : [2, -18 + b, 2, 2, INK, 1]);                  // eye
-    P.push([4, -16 + b, 1, 1, skin], [2, -14 + b, 2, 1, '#a8463a', 1]);                      // nose, mouth
-    P.push([-1, -11 + b, 2, 5, tun, 2], [-1, -6 + b, 2, 1, skin, 1]);                        // arm
-    return P;
-  },
   // a caravaner (background extra)
   caravaner(f, bl) {
     const P = [];
@@ -191,7 +174,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // =====================================================================
 // THE WAYFARERS' HALL (Tiny Tower-style cutaway)
 // =====================================================================
-// feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
+// feet = the floor level, min/max = how far people walk. bed: x of the one bed on the upper floor.
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
 const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], bed: 178,
@@ -324,8 +307,9 @@ function paintHallBG() {
   flask([[105, 86, 7, 6, '#6fd8c4'], [107, 83, 3, 3, '#d8ccae'], [106, 87, 2, 2, '#c8fff4', 1]]);
   flask([[116, 80, 3, 12, '#e8a33d'], [116, 78, 3, 2, '#d8ccae'], [116, 82, 1, 5, '#f7d27a', 1]]);
   flask([[121, 88, 5, 4, '#c2553f'], [122, 86, 3, 2, '#d8ccae']]);
-  // Beds
-  for (const [id, bx, col] of [['bed', HALL.bed, '#5f9e8a']]) {
+  // The bed
+  {
+    const bx = HALL.bed, col = '#5f9e8a';
     drawParts(c, [[bx, 96, 2, 10, '#5a3a22'], [bx + 22, 99, 2, 7, '#5a3a22'], [bx, 100, 24, 4, '#7a4f30'], [bx + 2, 97, 6, 3, '#efe4c8'], [bx + 7, 98, 15, 3, col], [bx + 7, 98, 15, 1, '#ffffff22', 1]], 0, 0, 1);
   }
   // Floor between the two stories
@@ -637,7 +621,8 @@ function merchantFront(b, blink) {
   P.push([-5, -29, 3, 1, hair, 1], [2, -29, 3, 1, hair, 1]);                                               // brows
   P.push([0, -24, 1, 2, skinD, 1], [-1, -21, 3, 1, '#8a3a32', 1]);                                         // nose and mouth
   return P;
-}function paintShopCounter(c) {
+}
+function paintShopCounter(c) {
   const cy = SHOP.counter;
   // counter top (seen a little from above), then the front in emerald cloth with a cream band
   R(c, 0, cy, W, 10, '#b8844f'); R(c, 0, cy, W, 1, '#d9a56e'); R(c, 0, cy + 9, W, 1, '#5a3a22');
