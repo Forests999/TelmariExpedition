@@ -71,7 +71,7 @@ function statusText(id) {
   const st = status(id);
   if (st === 'away') return S.exp.done ? 'Back, waiting to report' : 'On expedition';
   if (st === 'missing') return 'Missing';
-  if (st === 'resting') return 'Injured · ' + fmt(conds(id).injured);
+  if (st === 'resting') return '';   // the Injured condition chip already shows this
   return 'Ready';
 }
 // ---- conditions ----
@@ -686,7 +686,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.16</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.17</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -710,7 +710,7 @@ function charCard(id, toggle) {
   return `<button class="char${on ? ' on' : ''}${toggle && st !== 'ready' ? ' off' : ''}" data-id="${id}" ${toggle && st !== 'ready' ? 'disabled' : ''}>
     <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span class="tags">${tagsHTML(id)}</span>
     ${condsHTML(id) ? `<span class="tags" data-cond="${id}">${condsHTML(id)}</span>` : ''}
-    <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
+    ${st === 'resting' ? '' : `<span class="status s-${st}" data-st="${id}">${statusText(id)}</span>`}</span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
 }
 function render() {
   const p = $('panel');
@@ -795,9 +795,9 @@ function sellItem(i) {
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
 const techOpen = t => !t.needs || !!S.tech[t.needs];
 function libraryHTML() {
-  return `<div class="row head"><div><p class="kicker">Seneo, near the center</p><h2>The Great Hall Library</h2></div></div>
+  return `<div class="row head"><div><p class="kicker">Seneo</p><h2>The Great Hall Library</h2></div></div>
     ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
-    <p class="hint">Tap a node on the picture to research it. Scholars here work for Lore Fragments. You have ${loreCount()} in storage, and spent Lore Fragments leave storage for good.</p>
+    <p class="hint">Utilize the library's knowledge by researching pieces of lore picked up during expeditions. Select a node and spend Lore Fragments to unlock permanent characters, locations, upgrades, and more.</p>
     ${storageHTML()}`;
 }
 // a node: a lock until it can be researched, then its name; a check once done
@@ -810,12 +810,12 @@ function techNodeHTML(t) {
 // tapping a node opens its card
 function openTech(id) {
   const t = TECH.find(x => x.id === id); if (!t) return;
-  if (!techOpen(t)) { openModal(`<p class="kicker">Great Hall Library</p><h2>Locked</h2><p class="story">This cannot be researched yet.</p><button class="big" id="okBtn">Close</button>`, 'info'); $('okBtn').onclick = closeModal; return; }
+  if (!techOpen(t)) { openModal(`<h2>Locked</h2><p class="story">This cannot be researched yet.</p><button class="big" id="okBtn">Close</button>`, 'info'); $('okBtn').onclick = closeModal; return; }
   const done = !!S.tech[id], enough = loreCount() >= t.cost;
-  openModal(`<p class="kicker">Great Hall Library</p><h2>${esc(t.name)}</h2>
+  openModal(`<h2>${esc(t.name)} <small class="cost">(${t.cost} Lore Fragments)</small></h2>
     <p class="story">${esc(t.text)}</p>
-    <p class="hint"><b>Effect:</b> ${esc(t.effect)}</p>
-    ${done ? '<p class="hint">Researched.</p>' : `<p class="hint">Cost: ${t.cost} Lore Fragments (you have ${loreCount()}).</p>`}
+    <p class="hint"><b>Unlock:</b> ${esc(t.effect)}</p>
+    ${done ? '<p class="hint">Researched.</p>' : ''}
     <div class="row"><button class="ghost" id="noBtn">Close</button>${done ? '' : `<button class="big${enough ? '' : ' dim'}" id="yesBtn">Research</button>`}</div>`, 'info');
   $('noBtn').onclick = closeModal;
   if ($('yesBtn')) $('yesBtn').onclick = () => { closeModal(); research(id); };
@@ -835,7 +835,7 @@ const MINE_EVERY = 4 * 3600 * 1000, MINE_PAY = 2;
 const mineWait = () => Math.max(0, ((S.mine && S.mine.last) || 0) + MINE_EVERY - Date.now());
 function mineHTML() {
   const w = mineWait();
-  return `<div class="row head"><div><p class="kicker">Rel'kalar, far underground</p><h2>The Cinnabar Mine</h2></div></div>
+  return `<div class="row head"><div><p class="kicker">Rel'kalar</p><h2>The Cinnabar Mine</h2></div></div>
     <p class="story">Deep underground, Dwarves follow veins of red cinnabar through old lava tubes that now serve as tunnels. The ore is carried out and, in time, refined for its sulfur, which sells well. Yann arranged for the Wayfarers to receive a share of the profits.</p>
     <p class="hint" id="mineInfo">${w ? 'The next share will be ready in ' + fmt(w) + '.' : 'A share of the profits is waiting.'}</p>
     <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(MINE_PAY)}</button>
@@ -856,7 +856,7 @@ function mineTimer() {
 }// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
-  return `<div class="row head"><div><p class="kicker">Further toward the terminator</p><h2>The Alchemy Lab</h2></div></div>
+  return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory.</p><h2>The Alchemy Lab</h2></div></div>
     <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
     <h3>Craft</h3><div class="sell">${rows}</div>
     <p class="hint">Reagents cost Reefs. More recipes will come later. Crafted items go into your storage.</p>
@@ -1037,13 +1037,14 @@ function wire() {
 let dragMoved = false;
 function setupSellDrag() {
   for (const b of document.querySelectorAll('.slot.full')) {
-    b.style.touchAction = 'none';
+    b.style.touchAction = 'none'; b.style.userSelect = 'none'; b.ondragstart = e => e.preventDefault();
     b.addEventListener('pointerdown', ev => {
       if (ev.button > 0) return;
+      ev.preventDefault();   // stops the browser's own drag or text selection from cancelling ours
       const i = +b.dataset.store, n = S.store[i], sx = ev.clientX, sy = ev.clientY;
       let ghost = null;
       const sell = () => $('sellOpen');
-      const over = (x, y) => { const r = sell() && sell().getBoundingClientRect(); return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12; };
+      const over = (x, y) => { const r = sell() && sell().getBoundingClientRect(); return !!r && x >= r.left - 30 && x <= r.right + 30 && y >= r.top - 30 && y <= r.bottom + 30; };
       const move = e2 => {
         if (!ghost && Math.hypot(e2.clientX - sx, e2.clientY - sy) < 8) return;
         if (!ghost) { ghost = document.createElement('div'); ghost.className = 'dragghost'; ghost.innerHTML = icon(n); document.body.appendChild(ghost); dragMoved = true; b.classList.add('lifted'); if (sell()) sell().classList.add('ready'); }

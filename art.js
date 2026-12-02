@@ -95,24 +95,21 @@ const LOOKS = {
   // Yann: a Dwarf merchant from Rel'kalar. Short and stocky, bald on top with big bushy brows and a thick grey-streaked beard,
   // a red headband with a gold clasp, a dark vest with platinum trim and shards of obsidian grafted into both arms.
   yann(f, bl) {
+    // simplified: few colors. skin, one beard brown, a thin red headband, a dark vest, obsidian arms in one dark tone
     const s = [0, 1, 0, -1][f & 3], b = f & 1, P = [];
-    const skin = '#c0906c', skinD = '#a4765a', beard = '#3e2e2a', obs = '#1a1626', obsHi = '#7a6aa8', vest = '#8a4a3a', vestD = '#6a3a2e', plat = '#d8dce4', pants = '#4a3a32', boots = '#3a2a22';
-    P.push([-6, -12 + b, 3, 6, skinD], [-6, -10 + b, 2, 3, obs, 1], [-5, -10 + b, 1, 1, obsHi, 1]);                                        // back arm with obsidian
-    P.push([-4 - s, -5, 3, 3, pants], [-4 - s, -2, 4, 2, boots]);                                                                           // back leg
-    P.push([0 + s, -5, 3, 3, pants], [0 + s, -2, 4, 2, boots]);                                                                             // front leg
-    P.push([-6, -13 + b, 12, 9, vest], [-6, -13 + b, 2, 9, vestD, 1], [-1, -13 + b, 2, 9, plat, 1]);                                        // vest with a platinum stripe
-    P.push([-6, -6 + b, 12, 1, plat, 1], [-1, -6 + b, 2, 1, '#f2d27a', 1]);                                                                 // belt and buckle
-    P.push([-4, -21 + b, 8, 9, skin]);                                                                                                      // head
-    P.push([-5, -18 + b, 2, 4, '#7a7078', 1]);                                                                                              // grey hair at the side
-    P.push([-4, -19 + b, 8, 2, '#c2553f', 1], [2, -19 + b, 2, 2, '#f2d27a', 1]);                                                           // headband and gold clasp
-    P.push([1, -17 + b, 4, 2, beard, 1], [0, -16 + b, 1, 1, beard, 1]);                                                                     // bushy brow
-    P.push(bl ? [2, -15 + b, 2, 1, skinD, 1] : [2, -15 + b, 2, 1, INK, 1]);                                                                 // eye
-    P.push([4, -14 + b, 2, 2, skin], [4, -13 + b, 2, 1, skinD, 1]);                                                                         // nose
-    P.push([-4, -12 + b, 9, 3, beard], [-3, -9 + b, 6, 1, beard], [0, -11 + b, 1, 2, '#9a9098', 1], [-3, -11 + b, 1, 1, '#9a9098', 1]);          // thick beard with a grey streak
-    P.push([-2 - s, -8 + b, 3, 5, skin, 2], [-2 - s, -7 + b, 2, 2, obs, 1], [-1 - s, -5 + b, 2, 2, obs, 1], [-2 - s, -7 + b, 1, 1, obsHi, 1]);   // front arm with obsidian
+    const skin = '#dcae86', skinD = '#b88a68', beard = '#3a261c', obs = '#4a3e66', vest = '#6a7c8c', pants = '#5a4636', boots = '#34261e';
+    P.push([-6, -12 + b, 2, 6, obs]);                                                                   // back arm (obsidian)
+    P.push([-4 - s, -5, 3, 3, pants], [-4 - s, -2, 4, 2, boots]);                                       // back leg
+    P.push([0 + s, -5, 3, 3, pants], [0 + s, -2, 4, 2, boots]);                                         // front leg
+    P.push([-6, -13 + b, 12, 9, vest], [-6, -6 + b, 12, 1, '#d8dce4', 1]);                              // vest with a pale belt
+    P.push([-4, -19 + b, 8, 7, skin]);                                                                  // head
+    P.push([-4, -18 + b, 8, 1, '#c2553f', 1]);                                                          // thin headband
+    P.push(bl ? [1, -16 + b, 3, 1, skinD, 1] : [1, -16 + b, 3, 2, INK, 1]);                             // eye
+    P.push([4, -15 + b, 2, 2, skin]);                                                                   // nose
+    P.push([-4, -12 + b, 8, 3, beard], [-3, -9 + b, 6, 2, beard], [-4, -14 + b, 2, 2, beard]);            // beard on the lower face, with a sideburn
+    P.push([-2 - s, -12 + b, 2, 6, obs], [-2 - s, -12 + b, 1, 2, '#a898d8', 1], [-2 - s, -6 + b, 2, 1, skin, 1]);   // front arm (obsidian shard, hand)
     return P;
-  },
-  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
+  },  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
   merchant(f, bl) {
     const b = f & 1, P = [];
     const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', tun = '#efe0b8', tunD = '#d6c294';
@@ -824,11 +821,12 @@ function paintLabBG() {
   // wooden beam with hanging bundles of herbs
   R(c, 0, 0, W, 5, '#5a3a28'); R(c, 0, 0, W, 1, '#7a5238'); R(c, 0, 5, W, 1, '#2e1c14');
   for (const hx of [60, 112, 200, 300]) { R(c, hx, 5, 1, 12, '#3b2a2a'); R(c, hx - 3, 17, 7, 11, '#6a8a4a'); R(c, hx - 1, 17, 3, 9, '#8aaa5a'); R(c, hx - 2, 27, 5, 2, '#4a6a32'); }
-  // two shelves of glowing bottles across the wall
-  for (const sy of [96, 120]) {
+  // one shelf of glowing bottles across the wall (the space behind the burner is left empty)
+  for (const sy of [120]) {
     R(c, 0, sy, W, 3, '#7a5230'); R(c, 0, sy, W, 1, '#a8744a'); R(c, 0, sy + 3, W, 1, '#2e1c14');
     const cols = ['#6fe0c8', '#b98aff', '#f2d27a', '#e8806a', '#8fd86a', '#7ab8ff'];
     for (let i = 0, x = 6; x < W - 8; i++, x += 17) {
+      if (x > 146 && x < 176) continue;
       const col = cols[(i + (sy > 100 ? 3 : 0)) % cols.length], h = 9 + (i * 5 + sy) % 4 * 2;
       const kind = (i + (sy > 100 ? 2 : 0)) % 7;   // a mix of bottles and ingredients
       const jar = (fill, parts) => drawParts(c, [[x, sy - 12, 10, 12, '#cfe0dc'], [x + 1, sy - 11, 8, 10, '#1f2c34', 1], [x + 1, sy - 11, 8, 3, fill, 1], [x + 1, sy - 8, 8, 7, fill, 1], [x + 2, sy - 14, 6, 2, '#8a5a34'], [x + 1, sy - 10, 1, 8, '#ffffff66', 1]].concat(parts || []), 0, 0, 1);
@@ -933,7 +931,6 @@ function paintLibBG() {
   R(c, 230, 76, 54, 58, '#2e2430'); R(c, 228, 74, 58, 4, '#efe4c8');
   for (let y = 0; y < 22; y++) { const hw = Math.round(Math.sqrt(Math.max(0, 22 * 22 - (22 - y) * (22 - y)))); R(c, 257 - hw, 78 + y, hw * 2, 1, '#0e0a14'); }
   R(c, 235, 100, 44, 34, '#0e0a14');
-  for (let i = 0; i < 5; i++) R(c, 239 + i * 2, 118 + i * 3, 36 - i * 4, 3, ['#4a3a4e', '#3a2c3e', '#2c2030', '#22182a', '#18101e'][i]);   // steps going down
   R(c, 228, 130, 58, 6, '#efe4c8'); R(c, 228, 130, 58, 1, '#fff6df');
   // floor: pale stone tiles and a long red rug
   R(c, 0, 136, W, 44, '#b8a688'); R(c, 0, 136, W, 2, '#d8c8a8');
@@ -1011,8 +1008,13 @@ function drawMine(c, t) {
   c.drawImage(MINE_BG, 0, 0);
   // lava glow flickering from the tubes
   for (const [tx, ty] of [[58, 70], [172, 60], [268, 76]]) glowAt(c, tx, ty + 6, 34, 28, '#ff9a4a', 0.10 + 0.04 * Math.sin(t / 400 + tx));
-  // hanging lanterns
-  for (const lx of [110, 224]) { R(c, lx, 0, 1, 20, '#5a4a40'); drawParts(c, [[-2, 0, 5, 6, '#c9a050'], [-1, 1, 3, 4, '#ffe49a']], lx, 20, 1); glowAt(c, lx, 23, 18, 14, '#ffe49a', 0.07 + 0.02 * Math.sin(t / 300 + lx)); }
+  // lanterns with a flame inside, hung on the wall close to the ground
+  for (const lx of [34, 122, 196, 296]) {
+    R(c, lx, 112, 1, 4, '#5a4a40'); R(c, lx - 3, 116, 7, 1, '#8a7a60');
+    drawParts(c, [[-3, 0, 7, 10, '#6a5a48'], [-2, 1, 5, 8, '#2a1c10', 1], [-3, 0, 7, 1, '#8a7a60', 1], [-3, 9, 7, 1, '#8a7a60', 1]], lx, 117, 1);
+    const f = Math.floor(t / 130 + lx) % 3; R(c, lx - 1, 121 - f, 3, 4 + f, '#f08a3c'); R(c, lx, 122 - f, 1, 3 + f, '#ffe08a');
+    glowAt(c, lx, 122, 22, 18, '#ffb050', 0.10 + 0.03 * Math.sin(t / 200 + lx));
+  }
   // Dwarf miners swinging picks at the wall
   for (const [mx, ph] of [[96, 0], [146, 1.6], [200, 3.1]]) {
     const sw = Math.sin(t / 260 + ph), arm = sw > 0 ? -1 : 1;

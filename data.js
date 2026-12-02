@@ -316,10 +316,10 @@ const LIBRARY_TEXT = [
 ];
 // Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
 const TECH = [
-  { id: 'yann', name: 'A new face', cost: 3, needs: null, x: 160, y: 46, effect: 'Yann joins the Wayfarers.',
+  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 160, y: 46, effect: 'Yann joins the Wayfarers.',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Deeper Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity to 6.',
+  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity to 6.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
-  { id: 'mine', name: 'Mine Access', cost: 3, needs: 'yann', x: 220, y: 112, effect: 'Unlocks the Cinnabar Mine (new tab).',
+  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 220, y: 112, effect: 'Unlocks the Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." }
 ];
