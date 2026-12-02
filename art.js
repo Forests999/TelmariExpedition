@@ -95,21 +95,26 @@ const LOOKS = {
   // Yann: a Dwarf merchant from Rel'kalar. Short and stocky, bald on top with big bushy brows and a thick grey-streaked beard,
   // a red headband with a gold clasp, a dark vest with platinum trim and shards of obsidian grafted into both arms.
   yann(f, bl) {
-    // simplified: few colors. skin, one beard brown, a thin red headband, a dark vest, obsidian arms in one dark tone
+    // Tiny Tower / Terraria style: short and stocky, each part its own clear block. Bald head, thin red headband, bushy brows, a big
+    // chestnut beard with a grey streak, cream shirt under a blue vest with platinum edges, and obsidian shards grafted into both arms.
     const s = [0, 1, 0, -1][f & 3], b = f & 1, P = [];
-    const skin = '#dcae86', skinD = '#b88a68', beard = '#3a261c', obs = '#4a3e66', vest = '#6a7c8c', pants = '#5a4636', boots = '#34261e';
-    P.push([-6, -12 + b, 2, 6, obs]);                                                                   // back arm (obsidian)
-    P.push([-4 - s, -5, 3, 3, pants], [-4 - s, -2, 4, 2, boots]);                                       // back leg
-    P.push([0 + s, -5, 3, 3, pants], [0 + s, -2, 4, 2, boots]);                                         // front leg
-    P.push([-6, -13 + b, 12, 9, vest], [-6, -6 + b, 12, 1, '#d8dce4', 1]);                              // vest with a pale belt
-    P.push([-4, -19 + b, 8, 7, skin]);                                                                  // head
-    P.push([-4, -18 + b, 8, 1, '#c2553f', 1]);                                                          // thin headband
-    P.push(bl ? [1, -16 + b, 3, 1, skinD, 1] : [1, -16 + b, 3, 2, INK, 1]);                             // eye
-    P.push([4, -15 + b, 2, 2, skin]);                                                                   // nose
-    P.push([-4, -12 + b, 8, 3, beard], [-3, -9 + b, 6, 2, beard], [-4, -14 + b, 2, 2, beard]);            // beard on the lower face, with a sideburn
-    P.push([-2 - s, -12 + b, 2, 6, obs], [-2 - s, -12 + b, 1, 2, '#a898d8', 1], [-2 - s, -6 + b, 2, 1, skin, 1]);   // front arm (obsidian shard, hand)
+    const skin = '#e0b088', skinD = '#b98a64', beard = '#8a4a2a', grey = '#cfc8c0', obs = '#1a1626', hi = '#9a7ae0';
+    const cream = '#efe4c8', blue = '#3f6a9a', plat = '#e4e8f0', pants = '#4a4458', boots = '#6a4226';
+    P.push([-7, -11 + b, 2, 6, skinD], [-7, -9 + b, 2, 3, obs, 1], [-7, -9 + b, 1, 1, hi, 1]);                                    // back arm with a shard
+    P.push([-4 - s, -4, 3, 2, pants], [-4 - s, -2, 4, 2, boots]);                                                                 // back leg
+    P.push([0 + s, -4, 3, 2, pants], [0 + s, -2, 4, 2, boots]);                                                                   // front leg
+    P.push([-6, -12 + b, 12, 8, cream], [-6, -12 + b, 4, 8, blue], [2, -12 + b, 4, 8, blue], [-2, -12 + b, 1, 8, plat, 1], [1, -12 + b, 1, 8, plat, 1]);   // shirt and vest
+    P.push([-6, -5 + b, 12, 1, '#3a2a22', 1], [-1, -5 + b, 2, 1, '#f2d27a', 1]);                                                  // belt and gold buckle
+    P.push([-4, -22 + b, 9, 9, skin]);                                                                                            // bald head
+    P.push([-4, -20 + b, 9, 1, '#d8453a', 1]);                                                                                    // thin headband
+    P.push([0, -19 + b, 5, 1, beard, 1]);                                                                                         // bushy brow
+    P.push(bl ? [2, -17 + b, 2, 1, skinD, 1] : [2, -18 + b, 2, 2, INK, 1]);                                                      // eye
+    P.push([5, -17 + b, 2, 2, skin], [5, -16 + b, 2, 1, skinD, 1]);                                                               // big nose
+    P.push([-3, -14 + b, 8, 2, beard], [-3, -12 + b, 8, 3, beard], [-2, -9 + b, 6, 2, beard], [0, -13 + b, 1, 5, grey, 1], [1, -15 + b, 5, 1, beard, 1]);   // beard, grey streak, mustache
+    P.push([-2 - s, -11 + b, 3, 6, skin], [-2 - s, -9 + b, 3, 3, obs, 1], [-2 - s, -9 + b, 1, 1, hi, 1], [-1 - s, -8 + b, 1, 1, hi, 1]);   // front arm with a shard    return P;
     return P;
-  },  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
+  },
+  // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
   merchant(f, bl) {
     const b = f & 1, P = [];
     const skin = '#c58a5e', skinD = '#a6704a', hair = '#7a7a82', tun = '#efe0b8', tunD = '#d6c294';
@@ -319,8 +324,6 @@ function paintHallBG() {
   flask([[105, 86, 7, 6, '#6fd8c4'], [107, 83, 3, 3, '#d8ccae'], [106, 87, 2, 2, '#c8fff4', 1]]);
   flask([[116, 80, 3, 12, '#e8a33d'], [116, 78, 3, 2, '#d8ccae'], [116, 82, 1, 5, '#f7d27a', 1]]);
   flask([[121, 88, 5, 4, '#c2553f'], [122, 86, 3, 2, '#d8ccae']]);
-  // hanging bundles of dried herbs over the bench
-  for (const hx of [100, 108, 117]) { R(c, hx, 74, 1, 3, '#6a4226'); R(c, hx - 1, 77, 3, 5, '#7a8a4a'); R(c, hx, 77, 1, 4, '#a0b060'); }
   // Beds
   for (const [id, bx, col] of [['bed', HALL.bed, '#5f9e8a']]) {
     drawParts(c, [[bx, 96, 2, 10, '#5a3a22'], [bx + 22, 99, 2, 7, '#5a3a22'], [bx, 100, 24, 4, '#7a4f30'], [bx + 2, 97, 6, 3, '#efe4c8'], [bx + 7, 98, 15, 3, col], [bx + 7, 98, 15, 1, '#ffffff22', 1]], 0, 0, 1);
@@ -970,8 +973,6 @@ function drawLib(c, t) {
   c.restore(); c.globalAlpha = 1;
   // lamp glows
   for (const tx of [52, 176]) glowAt(c, tx + 43, 134, 16, 12, '#8fe8b8', 0.07 + 0.03 * Math.sin(t / 700 + tx));
-  // dust motes in the light
-  for (let i = 0; i < 26; i++) { const ph = (t / 9000 + hash(i + 400)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.8; R(c, 20 + hash(i + 410) * 280 + Math.sin(t / 1100 + i) * 5, 30 + ph * 110, 1, 1, '#fff3c0'); }
   c.globalAlpha = 1;
 }
 

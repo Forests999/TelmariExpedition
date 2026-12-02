@@ -29,7 +29,7 @@ const CHARACTERS = {
     id: 'yann', name: 'Yann', short: 'Yann',
     tags: { race: 'Dwarf', origin: ['Rel\'kalar', 'Skor\'mezen'], occupation: 'Merchant' },
     stats: { stamina: 4, intelligence: 2, combat: 3, charisma: 6 },
-    bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now in his older years, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
+    bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now older, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
     ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
     look: 'Wears a headband and has bits of obsidian grafted into his arms.',
     floor: 0
@@ -74,7 +74,7 @@ const ITEMS = {
   'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
-  'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches. Some events can use it up.' },
+  'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };

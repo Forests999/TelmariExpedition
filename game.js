@@ -31,7 +31,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {}, mine: { last: 0 } }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 } }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -686,7 +686,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.17</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.18</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -794,9 +794,27 @@ function sellItem(i) {
 // ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
 const techOpen = t => !t.needs || !!S.tech[t.needs];
+// the library gives 1 Lore Fragment every 24 hours (it does not pile up)
+const LIB_EVERY = 24 * 3600 * 1000;
+const libWait = () => Math.max(0, ((S.lib && S.lib.last) || 0) + LIB_EVERY - Date.now());
+function collectLore() {
+  if (libWait() > 0) return;
+  if (S.store.length >= storeMax()) { toast('Storage is full. Make room first.'); return; }
+  S.lib = S.lib || { last: 0 }; S.lib.last = Date.now(); S.store.push('Lore Fragment'); save(); render();
+  toast('The scholars handed you a Lore Fragment.');
+}
+function libTimer() {
+  if (screen !== 'library') return;
+  const w = libWait(), b = $('libGo'), i = $('libInfo'); if (!b || !i) return;
+  if (!w && b.disabled) { render(); return; }
+  if (w) i.textContent = 'The scholars will have another Lore Fragment for you in ' + fmt(w) + '.';
+}
 function libraryHTML() {
   return `<div class="row head"><div><p class="kicker">Seneo</p><h2>The Great Hall Library</h2></div></div>
     ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
+    <p class="hint" id="libInfo">${libWait() ? 'The scholars will have another Lore Fragment for you in ' + fmt(libWait()) + '.' : 'The scholars have a Lore Fragment for you.'}</p>
+    <button class="big" id="libGo"${libWait() ? ' disabled' : ''}>Collect · 1 Lore Fragment</button>
+    <p class="hint">A Lore Fragment can be collected every 24 hours. It does not pile up while you are away.</p>
     <p class="hint">Utilize the library's knowledge by researching pieces of lore picked up during expeditions. Select a node and spend Lore Fragments to unlock permanent characters, locations, upgrades, and more.</p>
     ${storageHTML()}`;
 }
@@ -856,7 +874,7 @@ function mineTimer() {
 }// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
-  return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory.</p><h2>The Alchemy Lab</h2></div></div>
+  return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory</p><h2>The Alchemy Lab</h2></div></div>
     <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
     <h3>Craft</h3><div class="sell">${rows}</div>
     <p class="hint">Reagents cost Reefs. More recipes will come later. Crafted items go into your storage.</p>
@@ -1029,6 +1047,7 @@ function wire() {
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
   on('mineGo', collectMine);
+  on('libGo', collectLore);
   on('sellOpen', openSell);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
   if (screen === 'shop') setupSellDrag();
@@ -1081,7 +1100,7 @@ function renderLive(force) {
 // =====================================================================
 function tick() {
   dailyBonus();
-  mineTimer();
+  mineTimer(); libTimer();
   const e = S.exp;
   if (e) {
     const el = now() - e.start, lv = e.live;
