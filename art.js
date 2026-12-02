@@ -92,6 +92,26 @@ const LOOKS = {
     P.push([-1 - s, -11 + b, 2, 5, tun, 2], [-1 - s, -6 + b, 2, 1, skin, 1]);               // front arm
     return P;
   },
+  // Yann: a Dwarf merchant from Rel'kalar. Short and stocky, bald on top with big bushy brows and a thick grey-streaked beard,
+  // a red headband with a gold clasp, a dark vest with platinum trim and shards of obsidian grafted into both arms.
+  yann(f, bl) {
+    const s = [0, 1, 0, -1][f & 3], b = f & 1, P = [];
+    const skin = '#c0906c', skinD = '#a4765a', beard = '#3e2e2a', obs = '#1a1626', obsHi = '#7a6aa8', vest = '#8a4a3a', vestD = '#6a3a2e', plat = '#d8dce4', pants = '#4a3a32', boots = '#3a2a22';
+    P.push([-6, -12 + b, 3, 6, skinD], [-6, -10 + b, 2, 3, obs, 1], [-5, -10 + b, 1, 1, obsHi, 1]);                                        // back arm with obsidian
+    P.push([-4 - s, -5, 3, 3, pants], [-4 - s, -2, 4, 2, boots]);                                                                           // back leg
+    P.push([0 + s, -5, 3, 3, pants], [0 + s, -2, 4, 2, boots]);                                                                             // front leg
+    P.push([-6, -13 + b, 12, 9, vest], [-6, -13 + b, 2, 9, vestD, 1], [-1, -13 + b, 2, 9, plat, 1]);                                        // vest with a platinum stripe
+    P.push([-6, -6 + b, 12, 1, plat, 1], [-1, -6 + b, 2, 1, '#f2d27a', 1]);                                                                 // belt and buckle
+    P.push([-4, -21 + b, 8, 9, skin]);                                                                                                      // head
+    P.push([-5, -18 + b, 2, 4, '#7a7078', 1]);                                                                                              // grey hair at the side
+    P.push([-4, -19 + b, 8, 2, '#c2553f', 1], [2, -19 + b, 2, 2, '#f2d27a', 1]);                                                           // headband and gold clasp
+    P.push([1, -17 + b, 4, 2, beard, 1], [0, -16 + b, 1, 1, beard, 1]);                                                                     // bushy brow
+    P.push(bl ? [2, -15 + b, 2, 1, skinD, 1] : [2, -15 + b, 2, 1, INK, 1]);                                                                 // eye
+    P.push([4, -14 + b, 2, 2, skin], [4, -13 + b, 2, 1, skinD, 1]);                                                                         // nose
+    P.push([-4, -12 + b, 9, 3, beard], [-3, -9 + b, 6, 1, beard], [0, -11 + b, 1, 2, '#9a9098', 1], [-3, -11 + b, 1, 1, '#9a9098', 1]);          // thick beard with a grey streak
+    P.push([-2 - s, -8 + b, 3, 5, skin, 2], [-2 - s, -7 + b, 2, 2, obs, 1], [-1 - s, -5 + b, 2, 2, obs, 1], [-2 - s, -7 + b, 1, 1, obsHi, 1]);   // front arm with obsidian
+    return P;
+  },
   // The Seneo shopkeeper (PLACEHOLDER look): a cream pull tunic with an emerald hem, a leather apron, grey-streaked hair and a golden flower
   merchant(f, bl) {
     const b = f & 1, P = [];
@@ -121,7 +141,7 @@ const LOOKS = {
     return P;
   }
 };
-const HITBOX = { johr: [-9, -25, 18, 26], ashala: [-10, -26, 19, 27] };
+const HITBOX = { johr: [-9, -25, 18, 26], ashala: [-10, -26, 19, 27], yann: [-8, -20, 17, 21] };
 // o.k = size (the hall draws people smaller than the desert does)
 function drawChar(c, id, x, y, o) { o = o || {}; drawParts(c, LOOKS[id](o.frame || 0, o.blink, o.t), x, y, o.face || 1, o.k); }
 
@@ -172,8 +192,8 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
-const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204 },
-  screen: { x: 144, y: 74, w: 32, h: 22 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149]] };
+const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204, yann: 124 },
+  screen: { x: 149, y: 82, w: 22, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -289,9 +309,9 @@ function paintHallBG() {
   // A window with the afternoon sky, low enough that people standing upstairs can look out of it
   const sc = HALL.screen;
   R(c, sc.x - 3, sc.y - 3, sc.w + 6, sc.h + 6, '#efe4c8'); R(c, sc.x - 4, sc.y + sc.h + 3, sc.w + 8, 2, '#cbbd9c');
-  R(c, sc.x, sc.y, sc.w, 9, '#86a8d6'); R(c, sc.x, sc.y + 9, sc.w, 4, '#d4cdb8'); R(c, sc.x, sc.y + 13, sc.w, sc.h - 13, '#f0c878');
-  for (let i = 0; i < 6; i++) { const bx = sc.x + 1 + i * 5, bh = 3 + Math.floor(hash(i + 90) * 4); R(c, bx, sc.y + sc.h - bh, 4, bh, i % 2 ? '#d9bd98' : '#cfae88'); }   // the roofs of the city below
-  R(c, sc.x + sc.w / 2 - 1, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + 10, sc.w, 1, '#efe4c8');  // Shelf with books, and the herb and alchemy bench
+  const sk = Math.round(sc.h * 0.4); R(c, sc.x, sc.y, sc.w, sk, '#86a8d6'); R(c, sc.x, sc.y + sk, sc.w, 3, '#d4cdb8'); R(c, sc.x, sc.y + sk + 3, sc.w, sc.h - sk - 3, '#f0c878');
+  for (let i = 0; i < 4; i++) { const bx = sc.x + 1 + i * 5, bh = 2 + Math.floor(hash(i + 90) * 3); R(c, bx, sc.y + sc.h - bh, 4, bh, i % 2 ? '#d9bd98' : '#cfae88'); }   // the roofs of the city below
+  R(c, sc.x + sc.w / 2 - 1, sc.y, 2, sc.h, '#efe4c8'); R(c, sc.x, sc.y + sk + 1, sc.w, 1, '#efe4c8');  // Shelf with books, and the herb and alchemy bench
   R(c, 92, 70, 38, 2, '#7a4f30');
   const books = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#efe3c6', '#c2553f', '#1F5A45'];
   for (let i = 0; i < 7; i++) R(c, 94 + i * 4 + (i > 3 ? 3 : 0), 62 + (i % 3 === 1 ? 1 : 0), 3, 8 - (i % 3 === 1 ? 1 : 0), books[i]);
@@ -305,7 +325,7 @@ function paintHallBG() {
   // hanging bundles of dried herbs over the bench
   for (const hx of [100, 108, 117]) { R(c, hx, 74, 1, 3, '#6a4226'); R(c, hx - 1, 77, 3, 5, '#7a8a4a'); R(c, hx, 77, 1, 4, '#a0b060'); }
   // Beds
-  for (const [id, bx, col] of [['johr', HALL.beds.johr, '#5f9e8a'], ['ashala', HALL.beds.ashala, '#6a62b8']]) {
+  for (const [id, bx, col] of [['johr', HALL.beds.johr, '#5f9e8a'], ['ashala', HALL.beds.ashala, '#6a62b8'], ['yann', HALL.beds.yann, '#8a4a3a']]) {
     drawParts(c, [[bx, 96, 2, 10, '#5a3a22'], [bx + 22, 99, 2, 7, '#5a3a22'], [bx, 100, 24, 4, '#7a4f30'], [bx + 2, 97, 6, 3, '#efe4c8'], [bx + 7, 98, 15, 3, col], [bx + 7, 98, 15, 1, '#ffffff22', 1]], 0, 0, 1);
   }
   // Floor between the two stories
@@ -349,8 +369,12 @@ function drawHallLive(c, t) {
   for (let k = 0; k < 4; k++) {
     const P = [21000, 29000, 25000, 34000][k], T0 = t + k * 9000, ph = T0 % P, D = 15000;
     if (ph > D) continue;
-    const dir = Math.floor(T0 / P) % 2 ? 1 : -1, u = ph / D, x = Math.round(dir > 0 ? 240 + u * 78 : 318 - u * 78), step = Math.floor(ph / 260) % 2;
-    const y = 168 + (k % 2) * 2, col = k % 2 ? '#6e5a50' : '#5a4650';   // their feet stand on the ground at the foot of the background buildings
+    const cyc = Math.floor(T0 / P), dir = cyc % 2 ? 1 : -1, u = ph / D, x = Math.round(dir > 0 ? 240 + u * 78 : 318 - u * 78), step = Math.floor(ph / 260) % 2;
+    const EDG = [246, 256, 266, 280, 290, 304, 314];   // building corners: some walkers step out from behind one, or vanish behind one
+    let lo = hash(cyc * 7 + k) < 0.4 ? EDG[Math.floor(hash(cyc * 11 + k + 1) * EDG.length)] : -999, hi = hash(cyc * 5 + k + 2) < 0.5 ? EDG[Math.floor(hash(cyc * 13 + k + 3) * EDG.length)] : 999;
+    if (hi - lo < 14) { lo = -999; hi = 999; }
+    if (x < lo || x > hi) continue;
+    const y = 170, col = k % 2 ? '#6e5a50' : '#5a4650';   // their feet stand on the ground at the foot of the background buildings
     R(c, x, y - 7, 2, 2, col); R(c, x - 1, y - 5, 4, 3, col); R(c, x, y - 2 + step, 1, 2 - step, col); R(c, x + 2 - 1, y - 2, 1, 2 - (1 - step) * 1, col);
   }
   // bubbles from the teal flask
@@ -360,8 +384,8 @@ function drawHallLive(c, t) {
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.beds[id], col = id === 'johr' ? '#5f9e8a' : '#6a62b8';
-  const hair = id === 'johr' ? '#7a5230' : '#1c1220', skin = id === 'johr' ? '#f3dccb' : '#a8714a';
+  const bx = HALL.beds[id], col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a' }[id];
+  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c' }[id];
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
   if (id === 'johr') R(c, bx + 3, 90, 2, 2, '#e87a9a');
   const ph = (t / 1600) % 1;
@@ -811,7 +835,7 @@ function paintLabBG() {
       if (kind === 0 || kind === 3 || kind === 6) drawParts(c, [[x, sy - h, 8, h, col], [x + 2, sy - h - 3, 4, 3, '#cdbfa0'], [x + 1, sy - h + 2, 2, h - 6, '#ffffff66', 1]], 0, 0, 1);
       else if (kind === 1) jar('#6a8a3a', [[x + 3, sy - 14, 1, 8, '#9ac05a', 1], [x + 6, sy - 13, 1, 7, '#9ac05a', 1], [x + 4, sy - 12, 2, 2, '#b8d86a', 1]]);   // dried herbs
       else if (kind === 2) jar('#e6c23a', [[x + 2, sy - 6, 3, 2, '#fbe58a', 1], [x + 6, sy - 4, 2, 2, '#c29a22', 1]]);                             // sulfur
-      else if (kind === 4) { drawParts(c, [[x, sy - 9, 4, 9, '#efe4c8'], [x + 6, sy - 6, 4, 6, '#e0d2b0']], 0, 0, 1); LAB.candles.push([x + 2, sy - 10], [x + 8, sy - 7]); }   // candles (flames drawn live)
+      else if (kind === 4 && !(x > 140 && x < 200)) { drawParts(c, [[x, sy - 9, 4, 9, '#efe4c8'], [x + 6, sy - 6, 4, 6, '#e0d2b0']], 0, 0, 1); LAB.candles.push([x + 2, sy - 10], [x + 8, sy - 7]); }   // candles (flames drawn live)
       else jar(kind === 5 ? '#6e6a78' : '#e8e0f0', [[x + 3, sy - 7, 4, 1, '#ffffff55', 1]]);                                                       // ashes, powder
     }
   }
@@ -846,7 +870,7 @@ function drawLab(c, t) {
   drawParts(c, [[0, -9, 3, 9, glass], [-3, -3, 9, 3, glass], [0, -6, 3, 6, '#b98aff', 1], [-2, -2, 5, 2, '#b98aff', 1]], tx0 + 56, ty, 1);   // a flask
   // a copper Bunsen burner under a glass beaker on a little wire stand
   const bx = tx0 + 70;
-  R(c, bx - 4, ty - 20, 19, 1, '#7a6a74'); R(c, bx - 4, ty - 20, 1, 20, '#7a6a74'); R(c, bx + 14, ty - 20, 1, 20, '#7a6a74');
+  R(c, bx - 5, ty - 21, 21, 3, '#8a7a84'); R(c, bx - 5, ty - 21, 21, 1, '#b0a0aa'); R(c, bx - 5, ty - 21, 2, 21, '#7a6a74'); R(c, bx + 14, ty - 21, 2, 21, '#7a6a74');
   drawParts(c, [[0, -2, 11, 2, '#b8683a'], [3, -12, 5, 10, '#c97a44'], [2, -14, 7, 2, '#d98a54'], [4, -7, 2, 2, '#7a3a22', 1], [4, -11, 1, 8, '#f0b080', 1]], bx, ty, 1);
   const fl = Math.floor(t / 110) % 3, fh = 4 + fl;
   glowAt(c, bx + 6, ty - 18, 16, 10, '#ff9a4a', 0.10);
@@ -866,5 +890,81 @@ function drawLab(c, t) {
 function glowAt(c, x, y, rx, ry, col, a) {
   c.fillStyle = col;
   for (let s = 1; s >= 0.4; s -= 0.2) { c.globalAlpha = a * 0.6; for (let dy = -Math.round(ry * s); dy <= Math.round(ry * s); dy++) { const hw = Math.round(rx * s * Math.sqrt(1 - (dy / (ry * s)) ** 2)); c.fillRect(Math.round(x) - hw, Math.round(y) + dy, hw * 2 + 1, 1); } }
+  c.globalAlpha = 1;
+}
+
+// =====================================================================
+// THE GREAT HALL LIBRARY: a very old, well kept hall in the center of Seneo. Tall wooden shelves on two levels (a gallery with a rail),
+// beams of low golden sun, long reading tables with green lamps, and a dark arch to the archive underground. (PLACEHOLDER look.)
+// =====================================================================
+let LIB_BG = null;
+function paintLibBG() {
+  const [cv, c] = makeCanvas(W, H);
+  const BK = ['#c2553f', '#2d7a5c', '#e8a33d', '#8b6bb8', '#d8c79a', '#4a7ab8', '#a8463a', '#1F5A45', '#efe3c6'];
+  // back wall: dark wood behind the shelves
+  R(c, 0, 0, W, 140, '#6a5040');
+  // one bay of shelves: x, y, width, height, number of rows
+  const bay = (bx, by, bw, bh, rows) => {
+    R(c, bx, by, bw, bh, '#4a3226');
+    const rh = Math.floor(bh / rows);
+    for (let r = 0; r < rows; r++) {
+      const sy = by + r * rh + rh - 2;
+      for (let x = bx + 2, i = 0; x < bx + bw - 3; i++) {
+        const w = 2 + Math.floor(hash(bx * 7 + r * 31 + i) * 3), h = rh - 5 - Math.floor(hash(bx + r * 13 + i * 5) * 5);
+        if (hash(bx + r * 3 + i * 11) < 0.07) { x += 3; continue; }   // a gap
+        R(c, x, sy - h, w, h, BK[Math.floor(hash(bx * 3 + r * 17 + i * 7) * BK.length)]); R(c, x, sy - h, 1, h, '#ffffff22');
+        x += w;
+      }
+      R(c, bx, sy, bw, 2, '#7a5230'); R(c, bx, sy, bw, 1, '#a8744a');
+    }
+    R(c, bx, by, 2, bh, '#7a5230'); R(c, bx + bw - 2, by, 2, bh, '#7a5230'); R(c, bx, by, bw, 2, '#8a5a34');
+  };
+  // upper gallery, then the ground level (with a gap on the right for the arch to the archive)
+  for (let bx = 4; bx < 316; bx += 50) bay(bx, 14, 44, 50, 4);
+  for (let bx = 4; bx < 316; bx += 50) if (bx < 230 || bx > 290) bay(bx, 76, 44, 58, 4);
+  // pillars of pale stone between the bays
+  for (let px = 0; px < W; px += 50) { R(c, px - 2, 8, 5, 128, '#e6d8b8'); R(c, px + 1, 8, 2, 128, '#cbbd9c'); R(c, px - 4, 8, 9, 4, '#efe4c8'); R(c, px - 4, 132, 9, 4, '#efe4c8'); }
+  // the gallery: a floor beam and a railing with posts
+  R(c, 0, 64, W, 10, '#7a5230'); R(c, 0, 64, W, 1, '#a8744a'); R(c, 0, 73, W, 1, '#2e1c14');
+  for (let x = 2; x < W; x += 6) R(c, x, 58, 1, 6, '#5a3a22');
+  R(c, 0, 57, W, 2, '#8a5a34');
+  R(c, 0, 8, W, 6, '#5a3a28'); R(c, 0, 8, W, 1, '#8a5a34');
+  // the arch down to the archive, on the right
+  R(c, 230, 76, 54, 58, '#2e2430'); R(c, 228, 74, 58, 4, '#efe4c8');
+  for (let y = 0; y < 22; y++) { const hw = Math.round(Math.sqrt(Math.max(0, 22 * 22 - (22 - y) * (22 - y)))); R(c, 257 - hw, 78 + y, hw * 2, 1, '#0e0a14'); }
+  R(c, 235, 100, 44, 34, '#0e0a14');
+  for (let i = 0; i < 5; i++) R(c, 239 + i * 2, 118 + i * 3, 36 - i * 4, 3, ['#4a3a4e', '#3a2c3e', '#2c2030', '#22182a', '#18101e'][i]);   // steps going down
+  R(c, 228, 130, 58, 6, '#efe4c8'); R(c, 228, 130, 58, 1, '#fff6df');
+  // floor: pale stone tiles and a long red rug
+  R(c, 0, 136, W, 44, '#b8a688'); R(c, 0, 136, W, 2, '#d8c8a8');
+  for (let y = 138, r = 0; y < H; y += 8, r++) for (let x = (r % 2) * 12; x < W; x += 24) { R(c, x, y, 12, 8, '#a89678'); }
+  R(c, 36, 150, 248, 22, '#7a2f3a'); R(c, 36, 150, 248, 2, '#a8505a'); R(c, 36, 170, 248, 2, '#5a1f2a');
+  for (let x = 40; x < 280; x += 12) R(c, x, 158, 4, 4, '#e8a33d');
+  // two long reading tables with open books, a scroll and a green-shaded lamp
+  for (const tx of [52, 176]) {
+    R(c, tx, 146, 92, 6, '#8a5a34'); R(c, tx, 146, 92, 1, '#b8844f'); R(c, tx, 152, 92, 1, '#3a2418');
+    R(c, tx + 4, 152, 5, 14, '#6a4226'); R(c, tx + 83, 152, 5, 14, '#6a4226');
+    for (let i = 0; i < 3; i++) { const bx = tx + 8 + i * 28; drawParts(c, [[0, -3, 9, 3, '#efe3c6'], [4, -3, 1, 3, '#cdbfa0', 1], [1, -4, 7, 1, '#fff6df', 1]], bx, 146, 1); }
+    drawParts(c, [[0, -3, 8, 2, '#d8c79a'], [-1, -4, 2, 4, '#c2a96a'], [7, -4, 2, 4, '#c2a96a']], tx + 62, 146, 1);   // a scroll
+    drawParts(c, [[0, -3, 5, 3, '#4a3a2a'], [1, -10, 3, 7, '#8a6a3a'], [-1, -15, 7, 5, '#1F5A45'], [0, -14, 5, 1, '#7fe0b0', 1]], tx + 40, 146, 1);   // a lamp
+  }
+  // a ladder against the shelves on the left
+  R(c, 8, 82, 2, 54, '#9a6a40'); R(c, 18, 82, 2, 54, '#9a6a40'); for (let y = 86; y < 134; y += 8) R(c, 8, y, 12, 2, '#9a6a40');
+  LIB_BG = cv;
+}
+function drawLib(c, t) {
+  c.drawImage(LIB_BG, 0, 0);
+  // beams of low golden sun, drifting a little
+  c.save();
+  for (const [bx, w] of [[70, 20], [150, 26], [225, 18]]) {
+    const sway = Math.sin(t / 3000 + bx) * 3;
+    c.globalAlpha = 0.10; c.fillStyle = '#ffe49a';
+    c.beginPath(); c.moveTo(bx + sway, 12); c.lineTo(bx + w + sway, 12); c.lineTo(bx + w + 40 + sway, 150); c.lineTo(bx + 30 + sway, 150); c.closePath(); c.fill();
+  }
+  c.restore(); c.globalAlpha = 1;
+  // lamp glows
+  for (const tx of [52, 176]) glowAt(c, tx + 43, 134, 16, 12, '#8fe8b8', 0.07 + 0.03 * Math.sin(t / 700 + tx));
+  // dust motes in the light
+  for (let i = 0; i < 26; i++) { const ph = (t / 9000 + hash(i + 400)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.8; R(c, 20 + hash(i + 410) * 280 + Math.sin(t / 1100 + i) * 5, 30 + ph * 110, 1, 1, '#fff3c0'); }
   c.globalAlpha = 1;
 }

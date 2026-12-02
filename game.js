@@ -5,7 +5,8 @@ const LINE_GAP = 3200;        // ms between lines of a conversation
 const LOC_ID = 'veiled_edge';
 const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop appears (screen x)
 const MAX_TEAM = 3;           // most characters on one expedition
-const STORE_MAX = 5;          // items the storage holds (upgrades will raise this later)
+const STORE_BASE = 5;         // items the storage holds; the Library research "Deeper storage" adds 1
+function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0); }
 const START_ITEMS = ['Crude Map', 'Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
@@ -29,15 +30,15 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // ---- save / load ----
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
-// store = the items in storage (a list of names, at most STORE_MAX). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {} }; }
+// store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {} }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (s && (s.v === 2 || s.v === 3)) {
       if (s.v === 2) {   // an older save: items were counted by name, and a trip in progress was laid out the old way (it is dropped)
         const store = []; for (const k in (s.items || {})) for (let i = 0; i < s.items[k]; i++) store.push(k);
-        s.store = store.concat(START_ITEMS).slice(0, STORE_MAX); s.pend = []; delete s.items; s.exp = null; s.v = 3;
+        s.store = store.concat(START_ITEMS).slice(0, STORE_BASE); s.pend = []; delete s.items; s.exp = null; s.v = 3;
       }
       const out = Object.assign(fresh(), s), ren = n => n === 'Map Fragment' ? 'Crude Map' : n;   // Map Fragment was renamed Crude Map
       out.store = out.store.map(ren); out.pend = out.pend.map(ren);
@@ -53,9 +54,10 @@ function load() {
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 let S = load();
+if (S.tech && S.tech.yann && !CHAR_ORDER.includes('yann')) CHAR_ORDER.push('yann');   // Yann stays in the group once researched
 function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.level <= top); }
 // put items into storage; whatever does not fit waits in S.pend until the player chooses what to throw away
-function addItems(list) { for (const n of list) { if (S.store.length < STORE_MAX) S.store.push(n); else S.pend.push(n); } }
+function addItems(list) { for (const n of list) { if (S.store.length < storeMax()) S.store.push(n); else S.pend.push(n); } }
 
 // ---- characters ----
 function status(id) {
@@ -149,7 +151,8 @@ function timeFactor(team) {
   const t = team.reduce((s, id) => s + stacks(id, 'tired'), 0), i = team.filter(id => conds(id).inspired).length;
   return Math.max(0.5, 1 + TIRED_STEP * t - INSPIRED_STEP * i);
 }
-function tagsHTML(id) { return TAG_KINDS.map(k => tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join('')).join(''); }
+function tagHTML(k, v) { return `<i class="tag t-${k}"${k === 'race' && RACE_DESC[v] ? ` tabindex="0" data-tip="${esc(RACE_DESC[v])}"` : ''}>${esc(v)}</i>`; }
+function tagsHTML(id) { return TAG_KINDS.map(k => tagList(id, k).map(v => tagHTML(k, v)).join('')).join(''); }
 function statsHTML(id) {
   return `<div class="stats">${STAT_KEYS.map(k => { const base = baseStat(id, k), v = effStat(id, k), cls = v < base ? 'low' : v > base ? 'high' : '';
     return `<div class="stat"><small>${STAT_LABELS[k]}</small><span class="pips">${Array.from({ length: 10 }, (_, i) => `<i${i < v ? ' class="on"' : ''}></i>`).join('')}</span><b${cls ? ` class="${cls}"` : ''}>${v}${cls ? ' <em>(' + base + ')</em>' : ''}</b></div>`; }).join('')}</div>`;
@@ -204,8 +207,14 @@ function makeExp(team, lenId, diffLevel, carry) {
     if (alt) ev.opts.push(alt);
     return ev;
   });
-  const set = team.length > 1 ? 'pair' : team[0];
-  const pl = set === 'pair' ? DIALOGUE.pair : DIALOGUE.solo[set];
+  // one character talks to themselves; two have their own conversations; a team of three uses the conversations of two of them
+  let set = team[0];
+  if (team.length > 1) {
+    const prs = []; for (let i = 0; i < team.length; i++) for (let j = i + 1; j < team.length; j++) prs.push(team[i] + '+' + team[j]);
+    set = prs[Math.floor(r() * prs.length)];
+    if (set === 'johr+ashala') set = 'pair';
+  }
+  const pl = convoList(set);
   const order = pickOrder(pl.length, r);
   const talk = [];
   for (let j = 0; j < len.talks && j < order.length; j++) {
@@ -402,7 +411,8 @@ function tally(e) {
   }
   return T;
 }
-function convo(k) { return (k.set === 'pair' ? DIALOGUE.pair : DIALOGUE.solo[k.set])[k.i]; }
+function convoList(set) { return set === 'pair' ? DIALOGUE.pair : DIALOGUE.pairs[set] || DIALOGUE.solo[set]; }
+function convo(k) { return convoList(k.set)[k.i]; }
 // The story log up to a moment in the trip. The events at the end only appear once they have been decided.
 function buildLog(e, upTo) {
   const L = LOCATIONS[e.loc], out = [];
@@ -447,6 +457,13 @@ function nextEnd() {
 function finishTrip() {
   const e = S.exp; if (!e) return;
   const len = lengthOf(e), dif = diffOf(e), T = tally(e);
+  // Yann's Hardy: the first time each day he would be Injured, he is not
+  const hardy = [];
+  T.conds = T.conds.filter(c => {
+    if (c.cond !== 'injured' || (CHARACTERS[c.id].ability || {}).name !== 'Hardy' || S.hardy[c.id] === todayKey()) return true;
+    S.hardy[c.id] = todayKey(); hardy.push(c.id); return false;
+  });
+
   // base pay = what the team earns if nobody ever chooses (length x difficulty); choices add or remove whole reefs
   const base = Math.round(len.reefs * dif.reefs);
   // carried items come home with the team, except the ones that were used up (a Crude Map that gave a choice of two events, or was used by an event)
@@ -455,7 +472,7 @@ function finishTrip() {
   const back = [];
   for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
   const used = e.end.filter(ev => ev.two).length;
-  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, used, log: buildLog(e, 1e9) };
+  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, used, log: buildLog(e, 1e9), hardy };
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   // items an event made the team lose are not "used up": list them as lost
   rep.lost = {};
@@ -544,6 +561,7 @@ function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} ${rep.reefs === 1 ? 'Reef' : 'Reefs'}</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices` : ''}</small></li>`];
   for (const c of rep.conds) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
+  for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
@@ -566,7 +584,7 @@ function openTrash() {
     ${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(ITEMS[n].sell)}</button>` : '<span class="chip">Cannot be sold</span>'}<button class="ghost small danger" data-trash="${i}">Throw away</button></div>`;
   const cells = S.store.map((n, i) => row(n, i)).join('') + row(nw, 'new', 'the new one');
   openModal(`<p class="kicker">Storage is full</p><h2>Make room for ${esc(nw)}</h2>
-    <p class="story">Storage holds ${STORE_MAX} items. Sell or throw away something in storage to keep the new ${esc(nw)}, or sell or throw away the new one.</p>
+    <p class="story">Storage holds ${storeMax()} items. Sell or throw away something in storage to keep the new ${esc(nw)}, or sell or throw away the new one.</p>
     <div class="trashlist">${cells}</div>
     ${S.pend.length > 1 ? `<p class="hint">${S.pend.length - 1} more waiting after this one.</p>` : ''}`, 'trash', true);
   const done = (i, sell) => {
@@ -659,7 +677,7 @@ function showProfile(id) {
   const C = CHARACTERS[id];
   openModal(`<h2>${esc(C.name)}</h2><p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p>
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
-    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => `<i class="tag t-${k}">${esc(v)}</i>`).join("")}</span></span>`).join('')}</div></div>
+    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v)).join("")}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
     ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.text)}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
@@ -668,7 +686,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.14</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.15</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -701,14 +719,15 @@ function render() {
   else if (screen === 'plan') p.innerHTML = planHTML();
   else if (screen === 'bath') p.innerHTML = bathHTML();
   else if (screen === 'lab') p.innerHTML = labHTML();
+  else if (screen === 'library') p.innerHTML = libraryHTML();
   else p.innerHTML = shopHTML();
-  for (const b of document.querySelectorAll('#tabs .tab')) b.classList.toggle('on', b.dataset.tab === (['shop', 'bath', 'lab'].includes(screen) ? screen : 'hall'));
+  for (const b of document.querySelectorAll('#tabs .tab')) b.classList.toggle('on', b.dataset.tab === (['shop', 'bath', 'lab', 'library'].includes(screen) ? screen : 'hall'));
   sceneUI(); fillPortraits(); wire(); renderLive(true);
 }
 function storageHTML() {
   const cells = [];
-  for (let i = 0; i < STORE_MAX; i++) { const n = S.store[i]; cells.push(n ? `<button class="slot full" data-store="${i}">${icon(n)}<span>${esc(n)}</span></button>` : '<div class="slot empty"><span>Empty</span></div>'); }
-  return `<h3>Storage <span class="count">${S.store.length} / ${STORE_MAX}</span></h3><div class="slots">${cells.join('')}</div>`;
+  for (let i = 0; i < storeMax(); i++) { const n = S.store[i]; cells.push(n ? `<button class="slot full" data-store="${i}">${icon(n)}<span>${esc(n)}</span></button>` : '<div class="slot empty"><span>Empty</span></div>'); }
+  return `<h3>Storage <span class="count">${S.store.length} / ${storeMax()}</span></h3><div class="slots" style="--n:${storeMax()}">${cells.join('')}</div>`;
 }
 function hallHTML() {
   const e = S.exp;
@@ -770,7 +789,33 @@ function sellItem(i) {
   const pay = ITEMS[n].sell; S.store.splice(i, 1); S.reefs += pay; save(); render();
   toast(`Sold ${n} for ${reefText(pay)}.`);
 }
-// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
+// ---- the Great Hall Library: spend Lore Fragments on research ----
+const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
+function libraryHTML() {
+  const nodes = TECH.map(t => {
+    const done = !!S.tech[t.id], open = !t.needs || S.tech[t.needs], enough = loreCount() >= t.cost;
+    const btn = done ? '<span class="chip done">Researched</span>'
+      : !open ? '<span class="chip">Locked</span>'
+      : `<button class="small${enough ? '' : ' dim'}" data-tech="${t.id}">Research Â· ${t.cost} Lore Fragments</button>`;
+    return `<div class="tech${done ? ' done' : ''}${open ? '' : ' locked'}${t.needs ? ' branch' : ''}"><div><b>${esc(t.name)}</b><small>${esc(t.text)}</small></div>${btn}</div>`;
+  });
+  return `<div class="row head"><div><p class="kicker">Seneo, near the center</p><h2>The Great Hall Library</h2></div></div>
+    ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
+    <h3>Research</h3>
+    <p class="hint">Scholars here will work for Lore Fragments. You have ${loreCount()} in storage. Spent Lore Fragments leave storage for good.</p>
+    <div class="techtree">${nodes[0]}<div class="techarrow"></div><div class="techsplit">${nodes[1]}${nodes[2]}</div></div>
+    ${storageHTML()}`;
+}
+function research(id) {
+  const t = TECH.find(x => x.id === id); if (!t || S.tech[id]) return;
+  if (t.needs && !S.tech[t.needs]) { toast('Research ' + TECH.find(x => x.id === t.needs).name + ' first.'); return; }
+  if (loreCount() < t.cost) { toast('That needs ' + t.cost + ' Lore Fragments in storage. You have ' + loreCount() + '.'); return; }
+  for (let i = 0; i < t.cost; i++) S.store.splice(S.store.indexOf('Lore Fragment'), 1);
+  S.tech[id] = true;
+  if (id === 'yann' && !CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
+  save(); render();
+  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : t.name + ' researched.');
+}// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Further toward the terminator</p><h2>The Alchemy Lab</h2></div></div>
@@ -782,7 +827,7 @@ function labHTML() {
 function craft(name) {
   const c = CRAFTS.find(x => x.name === name); if (!c) return;
   if (S.reefs < c.cost) { toast('That costs ' + reefText(c.cost) + '. You do not have enough.'); return; }
-  if (S.store.length >= STORE_MAX) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  if (S.store.length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
   S.reefs -= c.cost; S.store.push(name); save(); render();
   toast('Crafted ' + name + '.');
 }
@@ -799,9 +844,16 @@ function dailyBonus() {
 function ensureShop() {
   const k = todayKey();
   if (!S.shop || S.shop.day !== k) {
-    const r = rng(dayHash(k)), pool = SHOP_STOCK.map(s => s.name);
-    for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
-    S.shop = { day: k, stock: pool.slice(0, SHOP_SLOTS), sold: [] }; save();
+    // a fresh random pick each day (one of each good), different from yesterday's counter
+    const prev = (S.shop && S.shop.stock || []).join('|');
+    let pick;
+    for (let tries = 0; tries < 20; tries++) {
+      const pool = SHOP_STOCK.map(s => s.name);
+      for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
+      pick = pool.slice(0, SHOP_SLOTS);
+      if (pick.join('|') !== prev) break;
+    }
+    S.shop = { day: k, stock: pick, sold: [] }; save();
   }
   return S.shop;
 }
@@ -809,14 +861,14 @@ function buyItem(name) {
   const sh = ensureShop(), g = SHOP_STOCK.find(s => s.name === name);
   if (!g || !sh.stock.includes(name) || sh.sold.includes(name)) return;
   if (S.reefs < g.price) { toast('That costs ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.') + ' You do not have enough.'); return; }
-  if (S.store.length >= STORE_MAX) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  if (S.store.length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
   S.reefs -= g.price; S.store.push(name); sh.sold.push(name); save(); closeModal(); render();
   toast('Bought ' + name + ' for ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.'));
 }
 function netUses() { return S.net && S.net.day === todayKey() ? S.net.n : 0; }
 function useNet() {
   if (netUses() >= NET_USES) { toast('The shallows are quiet now. Try again tomorrow.'); return; }
-  if (S.store.length >= STORE_MAX) { toast('Your storage is full, so there is no room for a fish.'); return; }
+  if (S.store.length >= storeMax()) { toast('Your storage is full, so there is no room for a fish.'); return; }
   S.net = { day: todayKey(), n: netUses() + 1 }; S.store.push('Fish'); save(); closeModal(); render();
   toast('Caught a Fish! ' + (NET_USES - netUses()) + (NET_USES - netUses() === 1 ? ' cast' : ' casts') + ' left today.');
 }
@@ -938,6 +990,7 @@ function wire() {
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
+  for (const b of document.querySelectorAll('[data-tech]')) b.onclick = () => research(b.dataset.tech);
   on('sellOpen', openSell);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
   if (screen === 'shop') setupSellDrag();
@@ -1016,7 +1069,8 @@ function tick() {
 // =====================================================================
 const cv = $('cv'), cx = cv.getContext('2d'); cx.imageSmoothingEnabled = false;
 const HW = {};
-for (const id of CHAR_ORDER) { const fl = HALL.floors[CHARACTERS[id].floor]; HW[id] = { x: fl.min + 20 + Math.random() * 40, tx: 0, wait: 1000 + Math.random() * 2000, face: 1, walkT: 0, say: null, sayT: 0 }; }
+function initHW(id) { const fl = HALL.floors[CHARACTERS[id].floor]; HW[id] = { x: fl.min + 20 + Math.random() * 40, tx: 0, wait: 1000 + Math.random() * 2000, face: 1, walkT: 0, say: null, sayT: 0 }; }
+for (const id of CHAR_ORDER) initHW(id);
 function updateHall(dt, t) {
   for (const id of CHAR_ORDER) {
     const h = HW[id], fl = HALL.floors[CHARACTERS[id].floor];
@@ -1030,7 +1084,7 @@ function updateHall(dt, t) {
     } else { h.face = Math.sign(d); h.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.025); h.walkT += dt; }
   }
 }
-const blinkOf = (id, t) => ((t + (id === 'johr' ? 0 : 1700)) % 3600) < 140;
+const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900 }[id] || 0)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
 function drawHall(t) {
   cx.drawImage(HALL_BG, 0, 0);
@@ -1127,6 +1181,7 @@ function frame(t) {
   else if (screen === 'shop') drawShopScene(t);
   else if (screen === 'bath') drawBathScene(t);
   else if (screen === 'lab') { drawLab(cx, t); bubbles = []; }
+  else if (screen === 'library') { drawLib(cx, t); bubbles = []; }
   else { updateHall(dt, t); drawHall(t); drawExpView(t); }
   drawOverlay();
   requestAnimationFrame(frame);
@@ -1156,7 +1211,7 @@ function fitView() {
 }
 
 // ---- start ----
-buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintStars();
+buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintLibBG(); paintStars();
 $('menuBtn').onclick = showMenu;
 for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { screen = b.dataset.tab; render(); };
 $('modal').addEventListener('click', ev => { if (ev.target.id === 'modal' && !modalLock) closeModal(); });

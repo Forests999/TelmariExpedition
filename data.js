@@ -23,9 +23,31 @@ const CHARACTERS = {
     bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds. She is never more enthusiastic than when she charts her journey ahead.',
     ability: { name: 'Map Enthusiast', text: 'While Ashala carries a Crude Map, all her stats get +1 (up to 10).' },
     floor: 0
+  },
+  // Yann joins when the Library research "A new face" is done (see TECH). He is not in CHAR_ORDER until then.
+  yann: {
+    id: 'yann', name: 'Yann', short: 'Yann',
+    tags: { race: 'Dwarf', origin: ['Rel\'kalar', 'Skor\'mezen'], occupation: 'Merchant' },
+    stats: { stamina: 4, intelligence: 2, combat: 3, charisma: 6 },
+    bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now in his older years, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
+    ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
+    look: 'Wears a headband and has bits of obsidian grafted into his arms.',
+    floor: 0
   }
 };
-const CHAR_ORDER = ['johr', 'ashala'];
+const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann is added when unlocked)
+// A short description of each race, shown when the player hovers over a race tag (from the owner's notes on the peoples of Telmari)
+const RACE_DESC = {
+  'Dilucid Human': 'The most numerous humans, from the Dilucian Belt. Large pupils, pale skin and blue eyes, and the widest variety of looks. They burn easily in the sun and see poorly in full dark.',
+  'Solian Human': 'Humans of the sunlit side. Darker skin, almond eyes, less body hair and a shorter build. They run on big bursts of energy, then sleep long in the shade. Poor dark vision, and they struggle with cold.',
+  'Umbral Human': 'The rarest humans, from the dark side. Very pale, with pale irises, pinhole pupils and an infrared-sensing gland under the eyes. Nearly blind in light, with keen hearing and a language of clicks.',
+  'Human': 'The most common people of Telmari. They live about 70 cycles, and come in three sub-races: Dilucid, Solian and Umbral.',
+  'Dwarf': 'Adapted to volcanoes. Short and stocky, they live about 100 cycles. Males are bald on top, with big bushy eyebrows and thick, fast-growing beards. Most dwarf cultures graft metal into the body.',
+  'Elf': 'Tall, slender and long-eared, shaped over generations by Chaos veins. They live only about 50 cycles and must absorb ambient Chaos to stay alive, so most elves are nomads.',
+  'Anphian': 'From wet climates. Small gills on the neck, whiskers by the mouth, no hair and partly webbed fingers. They live about 75 cycles, never sleep (they slow down to recharge), and wear tattoos made with alchemical ink.',
+  'Nautalin': 'The rarest people, living almost entirely in the underwater city of Tarwata. A shell-like head with colorful tentacles, webbed feet and pale translucent skin. Their immune systems are weak on land.',
+  'Verena': 'Also called Shadowfolk. They live in symbiosis with the Verenus fungus, which grows mushrooms from their ears, nose and skin. They need little food and no sleep, and dislike sunlight.'
+};
 const TAG_KINDS = ['race', 'origin', 'occupation'];
 const TAG_LABELS = { race: 'Race', origin: 'Origin Location', occupation: 'Occupation' };
 // stats run from 1 to 10. They have no use yet (the owner will add uses later).
@@ -42,15 +64,15 @@ const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon',
 // ---- Items. sell = what the Shop pays in Reefs. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
 const ITEMS = {
   'Crude Map': { sell: 1, text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. Some events can also use one up. It is used up when it helps.' },
-  'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road. It has no use yet. (PLACEHOLDER)' },
-  'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' },
+  'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road.' },
+  'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
   'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
   'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
   'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch a fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
-  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road. It has no use yet.' },
-  'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone. It has no use yet.' },
+  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
+  'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches. Some events can use it up.' },
   // sell: null = cannot be sold, only thrown away
@@ -144,7 +166,7 @@ const EVENTS = {
       { label: 'Wait it out', def: true, out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
       { label: 'Push on through it',
         risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.15, note: 'is used to dealing with fog' }],
-          ok:  { text: 'Head down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'inspired' },
+          ok:  { text: 'Heading down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'inspired' },
           bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing' } } },
       { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
     ]
@@ -243,7 +265,26 @@ const DIALOGUE = {
     [['johr', 'Only a few more steps. The desert will grow on us.'], ['ashala', 'It is not growing anything.'], ['johr', 'Give it time. I am a very patient gardener.']],
     [['ashala', 'I want to see how far the Veiled Desert goes before it stops being the Veiled Desert.'], ['johr', 'Before lunch, I hope.'], ['ashala', 'Ask me again when we find the edge.']]
   ],
+  // conversations for the other pairs (PLACEHOLDER). A team of three uses the conversations of two of its members.
+  pairs: {
+    'johr+yann': [
+      [['yann', 'In Rel\'kalar we measured a day in platinum. How do you measure one?'], ['johr', 'In watering cans, mostly.'], ['yann', 'Ha! A fine unit. I would buy a hundred of them.']],
+      [['johr', 'Do your arms hurt, with all that obsidian in them?'], ['yann', 'Only when someone asks me that. Or when it rains.'], ['johr', 'I will stop asking. Right after one more question.']],
+      [['yann', 'What does a herbalist sell, exactly?'], ['johr', 'Tinctures. Teas. Occasionally good advice.'], ['yann', 'Never sell the advice. Give it away and sell the tea.']]
+    ],
+    'ashala+yann': [
+      [['ashala', 'Is Rel\'kalar on any map? A proper one?'], ['yann', 'Several. None of them agree.'], ['ashala', 'Then I should map it myself.'], ['yann', 'And I should sell you the copies.']],
+      [['yann', 'Good roads make good markets. Where do the roads out here go?'], ['ashala', 'Nowhere yet. That is what I am here for.'], ['yann', 'A road that goes nowhere is just an opportunity with poor marketing.']],
+      [['ashala', 'What is the deepest you have ever been under the ground?'], ['yann', 'Deeper than the sun has ever been. It was good for business.'], ['ashala', 'I would like to chart that.'], ['yann', 'Bring a lamp. And a good price.']]
+    ]
+  },
   solo: {
+    yann: [
+      [['yann', 'Every road is a trade route, if you are patient and loud enough.']],
+      [['yann', 'Back in Rel\'kalar, we would call this a good, honest wasteland.']],
+      [['yann', 'Rocks. Cacti. More rocks. Someone should be selling something out here.']],
+      [['yann', 'My arms are humming. Either it is a storm or somebody is about to lie to me.']]
+    ],
     johr: [
       [['johr', 'Cheer up, Johr. Every desert has a bright side. Mostly it is the sunburn.']],
       [['johr', 'I would make a joke about thyme, but I do not have the thyme.']],
@@ -262,6 +303,19 @@ const DIALOGUE = {
   // short lines said around the hall while waiting
   hall: {
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
+    yann: ['Prices are a conversation. Come, let us talk.', 'Platinum, obsidian, a decent hat. Anyone buying?', 'Good morning, Seneo! Good prices, Seneo!', 'Rel\'kalar was louder. I miss the echoes.'],
     ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
 };
+
+// ---- The Great Hall Library: research ----
+// The player spends Lore Fragments from storage on research. A node needs the one in `needs` first.
+const LIBRARY_TEXT = [
+  'Situated near the center of Seneo, the Great Hall Library contains the largest collection of books and knowledge in the Syana Empire. Filled over the last millennium, the library contains a vast collection of information on numerous topics, all collected from scholars during the various ages of the empire. The building is very old, but has been well maintained over the years. Many additions and renovations reveal the various time periods in which they occurred. A vast underground basement holds an ancient and well protected archive.',
+  'The library is a popular place for scholars to gather information. Texts are rarely allowed to leave the building, so study occurs inside, with dedicated rooms for those who wish to transcribe texts for their personal use. The library even attracts non-imperial interest, with settlements and kingdoms elsewhere sending scholars to study the great works.'
+];
+const TECH = [
+  { id: 'yann', name: 'A new face', cost: 3, needs: null, text: 'Among the scholars at the library is a Dwarf merchant from Rel\'kalar, looking for company. Researching with him lets Yann join the Wayfarers.' },
+  { id: 'store', name: 'Deeper storage', cost: 3, needs: 'yann', text: 'Catalogue and shelve the base properly. Storage holds 6 items instead of 5.' },
+  { id: 'mine', name: 'Open the mine', cost: 3, needs: 'yann', text: 'Yann knows where a good vein runs. This will open a mine tab in a later version.' }
+];
