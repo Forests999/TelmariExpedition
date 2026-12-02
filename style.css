@@ -318,3 +318,11 @@ b.who-yann { color: #e8a08a; font-family: var(--pixel); }
 .node .lockico::before { content: ''; position: absolute; left: 18%; bottom: 100%; width: 64%; height: 90%; border: 3px solid #8a7a64; border-bottom: 0; border-radius: 40% 40% 0 0; box-sizing: border-box; }
 .cost { font-family: var(--pixel); font-size: 13px; color: var(--muted); }
 .status:empty { display: none; }
+
+/* ---- dev mode (dev.js, only with ?dev in the address) ---- */
+.devbtn { width: auto; padding: 0 8px; font-family: var(--pixel); font-size: 14px; color: var(--amber); }
+.sheet.dev .devrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sheet.dev a.ghost { text-decoration: none; display: inline-block; }
+.devsel { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0; font-family: var(--pixel); }
+.devsel select { flex: 1; max-width: 70%; background: var(--surface2); color: var(--cream); border: 2px solid var(--ink); padding: 4px; font: inherit; font-family: var(--serif); }
+.devchk { font-family: var(--pixel); display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--surface2); border: 2px solid var(--ink); }

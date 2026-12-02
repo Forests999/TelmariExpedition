@@ -1,5 +1,7 @@
 // ---------- game: rules, timers, saving, and all the screens ----------
-const SAVE_KEY = 'telmari-expedition-v2';
+// Dev mode: open the game with ?dev at the end of the address. It uses its own save, so the real save is never touched (see dev.js).
+const DEV = new URLSearchParams(location.search).has('dev');
+const SAVE_KEY = 'telmari-expedition-v2' + (DEV ? '-dev' : '');
 const EVENT_TIMEOUT = 25000;  // ms to choose the live event before the team decides on its own
 const LINE_GAP = 3200;        // ms between lines of a conversation
 const LOC_ID = 'veiled_edge';
@@ -468,10 +470,10 @@ function finishTrip() {
   const spentNames = {};
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
   const back = [];
-  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
-  const used = e.end.filter(ev => ev.two).length;
+  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }  const used = e.end.filter(ev => ev.two).length;
   const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, used, log: buildLog(e, 1e9), hardy };
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
+  if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
   // items an event made the team lose are not "used up": list them as lost
   rep.lost = {};
   for (const ev of allEvs(e)) if (ev.lostNow) { rep.lost[ev.lostNow] = (rep.lost[ev.lostNow] || 0) + 1; if (rep.spent[ev.lostNow]) { rep.spent[ev.lostNow]--; if (!rep.spent[ev.lostNow]) delete rep.spent[ev.lostNow]; } }
@@ -515,6 +517,7 @@ function openEvent(ev, idx) {
     }
     if (ch.need && !locked) chips = `<span class="chip tag-chip">${esc(ch.need)}</span>`;
     // a special option nobody can use yet is hidden behind ???, so it does not give away what it needs
+    if (ch.need && locked && DEV) return `<button class="choice locked" data-i="${i}" disabled><span>${esc(ch.label)}</span><span class="chip tag-chip">${esc(ch.need)}</span><small class="note">Dev mode: shown, but nobody on the team meets it</small></button>`;
     if (ch.need && locked) return `<button class="choice locked" data-i="${i}" disabled><span>???</span></button>`;
     return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
   }).join('');
