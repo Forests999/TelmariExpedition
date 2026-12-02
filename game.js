@@ -507,7 +507,7 @@ function openEvent(ev, idx) {
   const tt = tagTeam(e, ev), poisonedNow = e.team.filter(id => !tt.includes(id));
   const btns = choicesFor(ev, tt).map(({ i, ch, locked }) => {
     let chips = '', note = '';
-    if (i === def) chips = '<span class="chip safe">Safe</span>';
+    if (i === def && !E.noSafeLabel) chips = '<span class="chip safe">Safe</span>';
     if (ch.risk) {
       const ri = riskInfo(ch, tt, e);
       chips = `<span class="chip risky">${Math.round(ri.chance * 100)}%</span>`;
@@ -686,7 +686,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.18</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.19</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');

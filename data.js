@@ -186,6 +186,7 @@ const EVENTS = {
   // A combat event: it surprises the team, so the "safe" option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
   // 'tu' (the first two) or 'all'. For a risky option with no `need`, {t} and {u} are the characters who earned the active Combat bonuses, else {a} and the other one.
   arthropod_attack: {
+    noSafeLabel: true,   // the first option is not labelled Safe (fleeing here costs something)
     title: 'Bug Attack', scene: 'giant arthropod', rarity: 'uncommon',
     text: 'From a small cavernous opening, an arthropod the size of a person leaps out and attacks the nearest character.',
     choices: [
