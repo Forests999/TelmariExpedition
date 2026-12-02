@@ -684,7 +684,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.20</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.21</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');

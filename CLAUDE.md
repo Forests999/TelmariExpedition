@@ -21,11 +21,11 @@ Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://fore
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
 - Keep this file up to date as one current reference (not a change log).
 - Commit as Forests999 with the GitHub noreply email (set in this repo's git config). Never use the owner's real name or email.
-- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.20).
+- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.21).
 - Content (characters, events, dialogue) lives in `data.js`. Keep rules out of it.
 - Telmari canon comes from the owner. Do not invent major lore. Invented content is marked PLACEHOLDER. Write "magick" for the phenomenon, "alchemy" for its study, "cycle" for a year.
 
-## Current scope (prototype v0.20)
+## Current scope (prototype v0.21)
 Kept small on purpose so the owner can give feedback:
 - 2 characters at the start (plus **Yann**, unlocked in the Library, see below): **Johr** (male Dilucid human, Origin Locations Seneo and Syana Empire, Herbalist; raised in Greennotch, dreams of the jungle plants of Umaer) and **Ashala** (Solian human woman, Seneo and Syana Empire, Cartographer; left mapping the Mistveil Isle after dragon reports). First names only, no last names. Both wear Seneo "pull tunics" (collarless, loose, knee length, tailored, with flowers or greenery).
 - **Stats** (`STAT_KEYS`): Stamina, Intelligence, Combat, Charisma, each 1 to 10, shown on the profile. Events can ask for any of them, and some items and abilities raise them. Listed as Stamina/Intelligence/Combat/Charisma: Johr 4/5/2/3, Ashala 5/5/1/4, Yann 4/2/3/6.
