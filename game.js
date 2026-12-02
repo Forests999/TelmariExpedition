@@ -7,7 +7,7 @@ const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop app
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_BASE = 5;         // items the storage holds; the Library research "Deeper storage" adds 1
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0); }
-const START_ITEMS = ['Crude Map', 'Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
+const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
 const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
@@ -31,7 +31,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {} }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {}, mine: { last: 0 } }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -151,7 +151,7 @@ function timeFactor(team) {
   const t = team.reduce((s, id) => s + stacks(id, 'tired'), 0), i = team.filter(id => conds(id).inspired).length;
   return Math.max(0.5, 1 + TIRED_STEP * t - INSPIRED_STEP * i);
 }
-function tagHTML(k, v) { return `<i class="tag t-${k}"${k === 'race' && RACE_DESC[v] ? ` tabindex="0" data-tip="${esc(RACE_DESC[v])}"` : ''}>${esc(v)}</i>`; }
+function tagHTML(k, v, hover) { return `<i class="tag t-${k}"${hover && k === 'race' && RACE_DESC[v] ?` tabindex="0" data-tip="${esc(RACE_DESC[v])}"` : ''}>${esc(v)}</i>`; }
 function tagsHTML(id) { return TAG_KINDS.map(k => tagList(id, k).map(v => tagHTML(k, v)).join('')).join(''); }
 function statsHTML(id) {
   return `<div class="stats">${STAT_KEYS.map(k => { const base = baseStat(id, k), v = effStat(id, k), cls = v < base ? 'low' : v > base ? 'high' : '';
@@ -677,7 +677,7 @@ function showProfile(id) {
   const C = CHARACTERS[id];
   openModal(`<h2>${esc(C.name)}</h2><p class="status s-${status(id)}" data-st="${id}">${statusText(id)}</p>
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
-    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v)).join("")}</span></span>`).join('')}</div></div>
+    <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v, true)).join("")}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
     ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.text)}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
@@ -686,7 +686,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.15</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.16</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -720,8 +720,9 @@ function render() {
   else if (screen === 'bath') p.innerHTML = bathHTML();
   else if (screen === 'lab') p.innerHTML = labHTML();
   else if (screen === 'library') p.innerHTML = libraryHTML();
+  else if (screen === 'mine' && S.tech.mine) p.innerHTML = mineHTML();
   else p.innerHTML = shopHTML();
-  for (const b of document.querySelectorAll('#tabs .tab')) b.classList.toggle('on', b.dataset.tab === (['shop', 'bath', 'lab', 'library'].includes(screen) ? screen : 'hall'));
+  buildTabs();
   sceneUI(); fillPortraits(); wire(); renderLive(true);
 }
 function storageHTML() {
@@ -758,6 +759,7 @@ function shopHTML() {
 // the buttons laid over the picture: goods on the shop counter and the Sell button (shop), or nothing
 function sceneUI() {
   const box = $('sceneui'); if (!box) return;
+  if (screen === 'library') { box.innerHTML = TECH.map(techNodeHTML).join(''); for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
   if (screen !== 'shop') { box.innerHTML = ''; return; }
   const sh = ensureShop(), r = SHOP.burst + 1;
   box.innerHTML = sh.stock.map((n, i) => {
@@ -789,22 +791,34 @@ function sellItem(i) {
   const pay = ITEMS[n].sell; S.store.splice(i, 1); S.reefs += pay; save(); render();
   toast(`Sold ${n} for ${reefText(pay)}.`);
 }
-// ---- the Great Hall Library: spend Lore Fragments on research ----
+// ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
+const techOpen = t => !t.needs || !!S.tech[t.needs];
 function libraryHTML() {
-  const nodes = TECH.map(t => {
-    const done = !!S.tech[t.id], open = !t.needs || S.tech[t.needs], enough = loreCount() >= t.cost;
-    const btn = done ? '<span class="chip done">Researched</span>'
-      : !open ? '<span class="chip">Locked</span>'
-      : `<button class="small${enough ? '' : ' dim'}" data-tech="${t.id}">Research Â· ${t.cost} Lore Fragments</button>`;
-    return `<div class="tech${done ? ' done' : ''}${open ? '' : ' locked'}${t.needs ? ' branch' : ''}"><div><b>${esc(t.name)}</b><small>${esc(t.text)}</small></div>${btn}</div>`;
-  });
   return `<div class="row head"><div><p class="kicker">Seneo, near the center</p><h2>The Great Hall Library</h2></div></div>
     ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
-    <h3>Research</h3>
-    <p class="hint">Scholars here will work for Lore Fragments. You have ${loreCount()} in storage. Spent Lore Fragments leave storage for good.</p>
-    <div class="techtree">${nodes[0]}<div class="techarrow"></div><div class="techsplit">${nodes[1]}${nodes[2]}</div></div>
+    <p class="hint">Tap a node on the picture to research it. Scholars here work for Lore Fragments. You have ${loreCount()} in storage, and spent Lore Fragments leave storage for good.</p>
     ${storageHTML()}`;
+}
+// a node: a lock until it can be researched, then its name; a check once done
+function techNodeHTML(t) {
+  const done = !!S.tech[t.id], open = techOpen(t), r = 15;
+  const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<span class="lockico"></span>';
+  const label = open ? `<span class="nlabel">${esc(t.name)}</span>` : '';
+  return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${open ? esc(t.name) : 'Locked'}">${face}${label}</button>`;
+}
+// tapping a node opens its card
+function openTech(id) {
+  const t = TECH.find(x => x.id === id); if (!t) return;
+  if (!techOpen(t)) { openModal(`<p class="kicker">Great Hall Library</p><h2>Locked</h2><p class="story">This cannot be researched yet.</p><button class="big" id="okBtn">Close</button>`, 'info'); $('okBtn').onclick = closeModal; return; }
+  const done = !!S.tech[id], enough = loreCount() >= t.cost;
+  openModal(`<p class="kicker">Great Hall Library</p><h2>${esc(t.name)}</h2>
+    <p class="story">${esc(t.text)}</p>
+    <p class="hint"><b>Effect:</b> ${esc(t.effect)}</p>
+    ${done ? '<p class="hint">Researched.</p>' : `<p class="hint">Cost: ${t.cost} Lore Fragments (you have ${loreCount()}).</p>`}
+    <div class="row"><button class="ghost" id="noBtn">Close</button>${done ? '' : `<button class="big${enough ? '' : ' dim'}" id="yesBtn">Research</button>`}</div>`, 'info');
+  $('noBtn').onclick = closeModal;
+  if ($('yesBtn')) $('yesBtn').onclick = () => { closeModal(); research(id); };
 }
 function research(id) {
   const t = TECH.find(x => x.id === id); if (!t || S.tech[id]) return;
@@ -813,8 +827,32 @@ function research(id) {
   for (let i = 0; i < t.cost; i++) S.store.splice(S.store.indexOf('Lore Fragment'), 1);
   S.tech[id] = true;
   if (id === 'yann' && !CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
+  if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : t.name + ' researched.');
+  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : t.name + ' researched.');
+}// ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
+const MINE_EVERY = 4 * 3600 * 1000, MINE_PAY = 2;
+const mineWait = () => Math.max(0, ((S.mine && S.mine.last) || 0) + MINE_EVERY - Date.now());
+function mineHTML() {
+  const w = mineWait();
+  return `<div class="row head"><div><p class="kicker">Rel'kalar, far underground</p><h2>The Cinnabar Mine</h2></div></div>
+    <p class="story">Deep underground, Dwarves follow veins of red cinnabar through old lava tubes that now serve as tunnels. The ore is carried out and, in time, refined for its sulfur, which sells well. Yann arranged for the Wayfarers to receive a share of the profits.</p>
+    <p class="hint" id="mineInfo">${w ? 'The next share will be ready in ' + fmt(w) + '.' : 'A share of the profits is waiting.'}</p>
+    <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(MINE_PAY)}</button>
+    <p class="hint">A share can be collected every 4 hours. It does not pile up while you are away.</p>
+    ${storageHTML()}`;
+}
+function collectMine() {
+  if (mineWait() > 0) return;
+  S.mine = S.mine || { last: 0 }; S.mine.last = Date.now(); S.reefs += MINE_PAY; save(); render();
+  toast('The mine paid out ' + reefText(MINE_PAY) + '.');
+}
+// keep the countdown on the mine page current, and show the button once the wait is over
+function mineTimer() {
+  if (screen !== 'mine') return;
+  const w = mineWait(), b = $('mineGo'), i = $('mineInfo'); if (!b || !i) return;
+  if (!w && b.disabled) { render(); return; }
+  if (w) i.textContent = 'The next share will be ready in ' + fmt(w) + '.';
 }// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
@@ -990,7 +1028,7 @@ function wire() {
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
-  for (const b of document.querySelectorAll('[data-tech]')) b.onclick = () => research(b.dataset.tech);
+  on('mineGo', collectMine);
   on('sellOpen', openSell);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
   if (screen === 'shop') setupSellDrag();
@@ -1042,6 +1080,7 @@ function renderLive(force) {
 // =====================================================================
 function tick() {
   dailyBonus();
+  mineTimer();
   const e = S.exp;
   if (e) {
     const el = now() - e.start, lv = e.live;
@@ -1086,13 +1125,15 @@ function updateHall(dt, t) {
 }
 const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900 }[id] || 0)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
+// Only one bed: the first injured character in the roster lies in it, the others are not shown
+function bedder() { return CHAR_ORDER.find(i => status(i) === 'resting'); }
 function drawHall(t) {
   cx.drawImage(HALL_BG, 0, 0);
   drawHallLive(cx, t);
   bubbles = [];
   for (const id of CHAR_ORDER) {
     const st = status(id), h = HW[id], feet = HALL.floors[CHARACTERS[id].floor].feet;
-    if (st === 'resting') { drawSleeper(cx, id, t); continue; }
+    if (st === 'resting') { if (id === bedder()) drawSleeper(cx, id, t); continue; }
     if (st === 'away' || st === 'missing') continue;
     const frame = h.walkT > 0 && h.wait <= 0 ? (Math.floor(h.walkT / 140) % 4) : 0;
     drawChar(cx, id, h.x, feet, { frame, face: h.face, blink: blinkOf(id, t), t, k: HALL.k });
@@ -1182,6 +1223,7 @@ function frame(t) {
   else if (screen === 'bath') drawBathScene(t);
   else if (screen === 'lab') { drawLab(cx, t); bubbles = []; }
   else if (screen === 'library') { drawLib(cx, t); bubbles = []; }
+  else if (screen === 'mine') { drawMine(cx, t); bubbles = []; }
   else { updateHall(dt, t); drawHall(t); drawExpView(t); }
   drawOverlay();
   requestAnimationFrame(frame);
@@ -1192,9 +1234,9 @@ cv.addEventListener('click', ev => {
   const r = cv.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width * W, y = (ev.clientY - r.top) / r.height * H;
   for (const id of CHAR_ORDER) {
     const st = status(id), fl = HALL.floors[CHARACTERS[id].floor];
-    if (st === 'away' || st === 'missing') continue;
+    if (st === 'away' || st === 'missing' || (st === 'resting' && id !== bedder())) continue;
     const [bx, by, bw, bh] = st === 'resting' ? [0, -14, 24, 14] : HITBOX[id].map(v => v * HALL.k);
-    const ox = st === 'resting' ? HALL.beds[id] : HW[id].x, oy = st === 'resting' ? 106 : fl.feet;
+    const ox = st === 'resting' ? HALL.bed : HW[id].x, oy = st === 'resting' ? 106 : fl.feet;
     if (x >= ox + bx - 3 && x <= ox + bx + bw + 3 && y >= oy + by - 3 && y <= oy + by + bh + 3) { showProfile(id); return; }
   }
 });
@@ -1211,9 +1253,18 @@ function fitView() {
 }
 
 // ---- start ----
-buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintLibBG(); paintStars();
+buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintLibBG(); paintMineBG(); paintStars();
 $('menuBtn').onclick = showMenu;
-for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { screen = b.dataset.tab; render(); };
+// The tabs: Home Base first, then the rest in alphabetical order. The Cinnabar Mine appears once its research is done.
+function buildTabs() {
+  const list = [['lab', 'Alchemy Lab'], ['bath', 'Bath House'], ['library', 'Great Hall Library'], ['shop', 'Shop']];
+  if (S.tech && S.tech.mine) list.push(['mine', 'Cinnabar Mine']);
+  list.sort((a, b) => a[1].localeCompare(b[1]));
+  list.unshift(['hall', 'Home Base']);
+  const on = screen === 'plan' ? 'hall' : screen;
+  $('tabs').innerHTML = list.map(([id, name]) => `<button class="tab${id === on ? ' on' : ''}" data-tab="${id}">${name}</button>`).join('');
+  for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { screen = b.dataset.tab; render(); };
+}
 $('modal').addEventListener('click', ev => { if (ev.target.id === 'modal' && !modalLock) closeModal(); });
 document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && modalKind && !modalLock) closeModal(); });
 window.addEventListener('resize', fitView);

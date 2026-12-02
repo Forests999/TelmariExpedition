@@ -192,7 +192,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // feet = the floor level, min/max = how far people walk. beds: x of each bed on the upper floor.
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
-const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], beds: { johr: 178, ashala: 204, yann: 124 },
+const HALL = { horizon: 150, x0: 84, x1: 236, k: 0.85, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], bed: 178,
   screen: { x: 149, y: 82, w: 22, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149]] };
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
@@ -325,7 +325,7 @@ function paintHallBG() {
   // hanging bundles of dried herbs over the bench
   for (const hx of [100, 108, 117]) { R(c, hx, 74, 1, 3, '#6a4226'); R(c, hx - 1, 77, 3, 5, '#7a8a4a'); R(c, hx, 77, 1, 4, '#a0b060'); }
   // Beds
-  for (const [id, bx, col] of [['johr', HALL.beds.johr, '#5f9e8a'], ['ashala', HALL.beds.ashala, '#6a62b8'], ['yann', HALL.beds.yann, '#8a4a3a']]) {
+  for (const [id, bx, col] of [['bed', HALL.bed, '#5f9e8a']]) {
     drawParts(c, [[bx, 96, 2, 10, '#5a3a22'], [bx + 22, 99, 2, 7, '#5a3a22'], [bx, 100, 24, 4, '#7a4f30'], [bx + 2, 97, 6, 3, '#efe4c8'], [bx + 7, 98, 15, 3, col], [bx + 7, 98, 15, 1, '#ffffff22', 1]], 0, 0, 1);
   }
   // Floor between the two stories
@@ -384,7 +384,7 @@ function drawHallLive(c, t) {
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.beds[id], col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a' }[id];
+  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a' }[id];
   const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c' }[id];
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
   if (id === 'johr') R(c, bx + 3, 90, 2, 2, '#e87a9a');
@@ -954,6 +954,15 @@ function paintLibBG() {
 }
 function drawLib(c, t) {
   c.drawImage(LIB_BG, 0, 0);
+  // fade the books back so the research nodes stand out, then draw the paths between the nodes
+  c.globalAlpha = 0.68; R(c, 0, 0, W, H, '#1d1610'); c.globalAlpha = 1;
+  for (const n of TECH) {
+    const par = n.needs && TECH.find(x => x.id === n.needs); if (!par) continue;
+    const lit = !!(S.tech && S.tech[par.id]);
+    c.strokeStyle = lit ? '#e8a33d' : '#6a5a48'; c.lineWidth = 2; c.setLineDash(lit ? [] : [3, 3]);
+    c.beginPath(); c.moveTo(par.x, par.y); c.lineTo(n.x, n.y); c.stroke();
+  }
+  c.setLineDash([]);
   // beams of low golden sun, drifting a little
   c.save();
   for (const [bx, w] of [[70, 20], [150, 26], [225, 18]]) {
@@ -966,5 +975,52 @@ function drawLib(c, t) {
   for (const tx of [52, 176]) glowAt(c, tx + 43, 134, 16, 12, '#8fe8b8', 0.07 + 0.03 * Math.sin(t / 700 + tx));
   // dust motes in the light
   for (let i = 0; i < 26; i++) { const ph = (t / 9000 + hash(i + 400)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.8; R(c, 20 + hash(i + 410) * 280 + Math.sin(t / 1100 + i) * 5, 30 + ph * 110, 1, 1, '#fff3c0'); }
+  c.globalAlpha = 1;
+}
+
+// =====================================================================
+// THE CINNABAR MINE: deep underground in Rel'kalar. Dark volcanic rock, veins of red cinnabar, lava tubes used as tunnels (glowing orange),
+// a rail with a cart and small Dwarf miners swinging picks. (PLACEHOLDER look.)
+// =====================================================================
+let MINE_BG = null;
+function paintMineBG() {
+  const [cv, c] = makeCanvas(W, H);
+  R(c, 0, 0, W, H, '#241c26');
+  // rough rock texture: patches of lighter and darker stone
+  for (let i = 0; i < 260; i++) { const x = Math.floor(hash(i + 900) * W), y = Math.floor(hash(i + 1300) * 140), w = 3 + Math.floor(hash(i + 1700) * 9), h = 2 + Math.floor(hash(i + 2100) * 5); R(c, x, y, w, h, hash(i + 2500) < 0.5 ? '#2e2431' : '#1b151d'); }
+  // lava tubes: round tunnels into the wall with an orange glow inside
+  for (const [tx, ty, r] of [[58, 70, 22], [172, 60, 18], [268, 76, 24]]) {
+    for (let y = -r; y <= r; y++) { const hw = Math.round(Math.sqrt(r * r - y * y)); R(c, tx - hw - 2, ty + y, hw * 2 + 4, 1, '#14101a'); }
+    for (let y = -r + 3; y <= r - 3; y++) { const hw = Math.round(Math.sqrt((r - 3) * (r - 3) - y * y)); R(c, tx - hw, ty + y, hw * 2, 1, y > r * 0.45 ? '#e8742a' : y > r * 0.2 ? '#b3401f' : '#1c1420'); }
+    R(c, tx - r + 8, ty + r - 5, (r - 8) * 2, 2, '#ffd27a');
+  }
+  // veins of cinnabar crystal in the rock
+  const vein = (x, y, n, s) => { for (let i = 0; i < n; i++) { const vx = x + i * s + Math.floor(hash(x + i) * 3), vy = y + Math.floor(Math.sin(i * 1.3) * 5); R(c, vx, vy, 4, 3, '#b8321f'); R(c, vx + 1, vy, 2, 1, '#e8573f'); R(c, vx, vy + 2, 4, 1, '#7a1f16'); } };
+  vein(6, 26, 8, 5); vein(100, 24, 9, 5); vein(210, 34, 7, 5); vein(120, 108, 8, 4); vein(14, 112, 6, 5);
+  // ground: dark basalt with a rail track
+  R(c, 0, 138, W, 42, '#1b151d'); R(c, 0, 138, W, 2, '#3a2c3e');
+  R(c, 0, 158, W, 2, '#6a5a48'); for (let x = 0; x < W; x += 10) R(c, x, 159, 4, 4, '#4a3426');
+  R(c, 0, 156, W, 1, '#a89a84');
+  // a cart full of red ore
+  drawParts(c, [[0, -12, 22, 9, '#5a4a52'], [0, -12, 22, 2, '#8a7a82', 1], [2, -15, 5, 4, '#b8321f'], [8, -16, 6, 5, '#e8573f'], [15, -14, 4, 3, '#b8321f'], [3, -3, 5, 4, '#2a2030'], [14, -3, 5, 4, '#2a2030']], 218, 158, 1);
+  // stalactite-like points at the top
+  for (let x = 4; x < W; x += 14) { const h = 4 + Math.floor(hash(x + 77) * 8); for (let y = 0; y < h; y++) R(c, x + Math.floor(y / 3), y, Math.max(1, 5 - y), 1, '#14101a'); }
+  MINE_BG = cv;
+}
+function drawMine(c, t) {
+  c.drawImage(MINE_BG, 0, 0);
+  // lava glow flickering from the tubes
+  for (const [tx, ty] of [[58, 70], [172, 60], [268, 76]]) glowAt(c, tx, ty + 6, 34, 28, '#ff9a4a', 0.10 + 0.04 * Math.sin(t / 400 + tx));
+  // hanging lanterns
+  for (const lx of [110, 224]) { R(c, lx, 0, 1, 20, '#5a4a40'); drawParts(c, [[-2, 0, 5, 6, '#c9a050'], [-1, 1, 3, 4, '#ffe49a']], lx, 20, 1); glowAt(c, lx, 23, 18, 14, '#ffe49a', 0.07 + 0.02 * Math.sin(t / 300 + lx)); }
+  // Dwarf miners swinging picks at the wall
+  for (const [mx, ph] of [[96, 0], [146, 1.6], [200, 3.1]]) {
+    const sw = Math.sin(t / 260 + ph), arm = sw > 0 ? -1 : 1;
+    drawParts(c, [[-4, -14, 8, 8, '#6a4a3a'], [-3, -19, 6, 5, '#c0906c'], [-3, -17, 6, 4, '#4a3a3a', 1], [-4, -20, 8, 2, '#8a8a92'], [-3, -6, 3, 6, '#3a2a22'], [1, -6, 3, 6, '#3a2a22']], mx, 158, 1);
+    const px = mx + 4 + arm * 3, py = 158 - 16 - sw * 4;
+    R(c, mx + 3, 158 - 12, 4, 2, '#c0906c'); R(c, px, py, 1, 14, '#7a5230'); R(c, px - 3, py, 7, 2, '#a8aab4');
+  }
+  // drifting dust and sparks
+  for (let i = 0; i < 18; i++) { const ph = (t / 7000 + hash(i + 600)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.7; R(c, 10 + hash(i + 610) * 300 + Math.sin(t / 900 + i) * 4, 130 - ph * 110, 1, 1, i % 3 ? '#ffb070' : '#d8c8c0'); }
   c.globalAlpha = 1;
 }

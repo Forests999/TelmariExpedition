@@ -314,8 +314,12 @@ const LIBRARY_TEXT = [
   'Situated near the center of Seneo, the Great Hall Library contains the largest collection of books and knowledge in the Syana Empire. Filled over the last millennium, the library contains a vast collection of information on numerous topics, all collected from scholars during the various ages of the empire. The building is very old, but has been well maintained over the years. Many additions and renovations reveal the various time periods in which they occurred. A vast underground basement holds an ancient and well protected archive.',
   'The library is a popular place for scholars to gather information. Texts are rarely allowed to leave the building, so study occurs inside, with dedicated rooms for those who wish to transcribe texts for their personal use. The library even attracts non-imperial interest, with settlements and kingdoms elsewhere sending scholars to study the great works.'
 ];
+// Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
 const TECH = [
-  { id: 'yann', name: 'A new face', cost: 3, needs: null, text: 'Among the scholars at the library is a Dwarf merchant from Rel\'kalar, looking for company. Researching with him lets Yann join the Wayfarers.' },
-  { id: 'store', name: 'Deeper storage', cost: 3, needs: 'yann', text: 'Catalogue and shelve the base properly. Storage holds 6 items instead of 5.' },
-  { id: 'mine', name: 'Open the mine', cost: 3, needs: 'yann', text: 'Yann knows where a good vein runs. This will open a mine tab in a later version.' }
+  { id: 'yann', name: 'A new face', cost: 3, needs: null, x: 160, y: 46, effect: 'Yann joins the Wayfarers.',
+    text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
+  { id: 'store', name: 'Deeper Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity to 6.',
+    text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
+  { id: 'mine', name: 'Mine Access', cost: 3, needs: 'yann', x: 220, y: 112, effect: 'Unlocks the Cinnabar Mine (new tab).',
+    text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." }
 ];
