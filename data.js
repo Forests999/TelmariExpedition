@@ -45,13 +45,13 @@ const ITEMS = {
   'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road. It has no use yet. (PLACEHOLDER)' },
   'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert. It has no use yet.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
-  'Mutated Desert Rose': { sell: 20, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
+  'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
   'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
   'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch a fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
   'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road. It has no use yet.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone. It has no use yet.' },
-  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick. Use it at the base on a character to remove one stack of Injured.' },
+  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches. Some events can use it up.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }

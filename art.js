@@ -350,7 +350,7 @@ function drawHallLive(c, t) {
     const P = [21000, 29000, 25000, 34000][k], T0 = t + k * 9000, ph = T0 % P, D = 15000;
     if (ph > D) continue;
     const dir = Math.floor(T0 / P) % 2 ? 1 : -1, u = ph / D, x = Math.round(dir > 0 ? 240 + u * 78 : 318 - u * 78), step = Math.floor(ph / 260) % 2;
-    const y = 175 + (k % 2) * 2, col = k % 2 ? '#6e5a50' : '#5a4650';   // their feet stand on the stone walk along the bottom of the picture
+    const y = 168 + (k % 2) * 2, col = k % 2 ? '#6e5a50' : '#5a4650';   // their feet stand on the ground at the foot of the background buildings
     R(c, x, y - 7, 2, 2, col); R(c, x - 1, y - 5, 4, 3, col); R(c, x, y - 2 + step, 1, 2 - step, col); R(c, x + 2 - 1, y - 2, 1, 2 - (1 - step) * 1, col);
   }
   // bubbles from the teal flask
@@ -603,8 +603,8 @@ function merchantFront(b, blink) {
   P.push([-13, -14, 4, 12, tun], [9, -14, 4, 12, tun], [-13, -3, 4, 3, skin, 1], [9, -3, 4, 3, skin, 1]);   // arms on the counter, with hands
   P.push([-10, -18, 20, 18, tun], [-10, -18, 3, 18, tunD, 1], [7, -18, 3, 18, tunD, 1]);                   // pull tunic
   P.push([-5, -13, 10, 13, ap, 1], [-5, -13, 10, 1, '#7a4f30', 1]);                                          // apron
-  P.push([-2, -20, 4, 4, skinD], [-1, -19, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
-  P.push([-6, -38, 12, 2, hair], [-8, -36, 16, 4, hair], [-9, -32, 18, 16, hair], [-9, -30, 3, 14, hair], [6, -30, 3, 14, hair]);                          // long bob, framing the face
+  P.push([-3, -20, 6, 3, skinD], [-1, -19, 2, 2, '#7fe0d0', 1]);                                           // neck and gem
+  P.push([-6, -38, 12, 2, hair], [-8, -36, 16, 4, hair], [-9, -32, 18, 7, hair], [-9, -26, 4, 9, hair], [5, -26, 4, 9, hair]);                          // long bob, framing the face (open at the neck)
   P.push([-6, -32, 12, 14, skin]);                                                                          // head
   P.push([-7, -35, 14, 6, hair, 1], [-6, -31, 3, 3, hair, 1], [3, -31, 3, 3, hair, 1], [-4, -36, 4, 1, hairL, 1], [-8, -28, 1, 10, hairL, 1], [7, -27, 1, 9, hairL, 1]);   // fringe
   P.push([4, -37, 5, 5, '#f2d27a', 2], [5, -36, 2, 2, '#c2553f', 1]);                                      // flower
@@ -768,13 +768,14 @@ function drawBath(c, t) {
 
 // =====================================================================
 // THE ALCHEMY LAB: a stone workshop further toward the terminator, where the sun hangs on the horizon and the sky is golden twilight.
-// Shelves of glowing bottles, a long work table, and a cauldron over a fire. (PLACEHOLDER look.)
+// Shelves of bottles and ingredients (herbs, sulfur, ashes, powders, candles), a long work table with glass beakers, a copper Bunsen burner and dishes of powder. (PLACEHOLDER look.)
 // =====================================================================
 const LAB_SKY = ['#1f1a4a', '#2e2460', '#43307a', '#5e3a88', '#80468c', '#a85690', '#c9688a', '#e47f78', '#f2a066', '#f8c26a', '#fbd98a'];
-const LAB = { cauldron: [262, 150], table: [86, 232] };
+const LAB = { table: [86, 232], ty: 146, candles: [] };
 let LAB_BG = null;
 function paintLabBG() {
   const [cv, c] = makeCanvas(W, H);
+  LAB.candles = [];
   // back wall: dark violet-brown stone blocks
   R(c, 0, 0, W, 132, '#4a3a58');
   for (let y = 0; y < 132; y += 12) { R(c, 0, y + 11, W, 1, '#3b2d48'); for (let x = (y / 12 % 2) * 14; x < W; x += 28) R(c, x, y, 1, 12, '#3b2d48'); }
@@ -805,7 +806,13 @@ function paintLabBG() {
     const cols = ['#6fe0c8', '#b98aff', '#f2d27a', '#e8806a', '#8fd86a', '#7ab8ff'];
     for (let i = 0, x = 6; x < W - 8; i++, x += 17) {
       const col = cols[(i + (sy > 100 ? 3 : 0)) % cols.length], h = 9 + (i * 5 + sy) % 4 * 2;
-      drawParts(c, [[x, sy - h, 8, h, col], [x + 2, sy - h - 3, 4, 3, '#cdbfa0'], [x + 1, sy - h + 2, 2, h - 6, '#ffffff66', 1]], 0, 0, 1);
+      const kind = (i + (sy > 100 ? 2 : 0)) % 7;   // a mix of bottles and ingredients
+      const jar = (fill, parts) => drawParts(c, [[x, sy - 12, 10, 12, '#cfe0dc'], [x + 1, sy - 11, 8, 10, '#1f2c34', 1], [x + 1, sy - 11, 8, 3, fill, 1], [x + 1, sy - 8, 8, 7, fill, 1], [x + 2, sy - 14, 6, 2, '#8a5a34'], [x + 1, sy - 10, 1, 8, '#ffffff66', 1]].concat(parts || []), 0, 0, 1);
+      if (kind === 0 || kind === 3 || kind === 6) drawParts(c, [[x, sy - h, 8, h, col], [x + 2, sy - h - 3, 4, 3, '#cdbfa0'], [x + 1, sy - h + 2, 2, h - 6, '#ffffff66', 1]], 0, 0, 1);
+      else if (kind === 1) jar('#6a8a3a', [[x + 3, sy - 14, 1, 8, '#9ac05a', 1], [x + 6, sy - 13, 1, 7, '#9ac05a', 1], [x + 4, sy - 12, 2, 2, '#b8d86a', 1]]);   // dried herbs
+      else if (kind === 2) jar('#e6c23a', [[x + 2, sy - 6, 3, 2, '#fbe58a', 1], [x + 6, sy - 4, 2, 2, '#c29a22', 1]]);                             // sulfur
+      else if (kind === 4) { drawParts(c, [[x, sy - 9, 4, 9, '#efe4c8'], [x + 6, sy - 6, 4, 6, '#e0d2b0']], 0, 0, 1); LAB.candles.push([x + 2, sy - 10], [x + 8, sy - 7]); }   // candles (flames drawn live)
+      else jar(kind === 5 ? '#6e6a78' : '#e8e0f0', [[x + 3, sy - 7, 4, 1, '#ffffff55', 1]]);                                                       // ashes, powder
     }
   }
   // stone floor in planks, darker toward the back
@@ -819,35 +826,38 @@ function paintLabBG() {
   c.globalAlpha = 1;
   // the long work table
   const [tx0, tx1] = LAB.table;
-  R(c, tx0, 134, tx1 - tx0, 6, '#8a5a34'); R(c, tx0, 134, tx1 - tx0, 1, '#b8844f'); R(c, tx0, 140, tx1 - tx0, 1, '#3a2418');
-  R(c, tx0 + 4, 140, 5, 26, '#6a4226'); R(c, tx1 - 9, 140, 5, 26, '#6a4226'); R(c, tx0 + 4, 150, tx1 - tx0 - 8, 3, '#5a3a22');
-  // barrels at the left
-  for (const bx of [6, 24]) { drawParts(c, [[bx, 148, 15, 20, '#7a5230'], [bx, 152, 15, 2, '#3a2418', 1], [bx, 162, 15, 2, '#3a2418', 1], [bx + 3, 148, 2, 20, '#9a6a40', 1]], 0, 0, 1); }
+  R(c, tx0, LAB.ty, tx1 - tx0, 6, '#8a5a34'); R(c, tx0, LAB.ty, tx1 - tx0, 1, '#b8844f'); R(c, tx0, LAB.ty + 6, tx1 - tx0, 1, '#3a2418');
+  R(c, tx0 + 4, LAB.ty + 6, 5, 20, '#6a4226'); R(c, tx1 - 9, LAB.ty + 6, 5, 20, '#6a4226'); R(c, tx0 + 4, LAB.ty + 16, tx1 - tx0 - 8, 3, '#5a3a22');
   LAB_BG = cv;
 }
-// the lab, alive: a flickering fire under the cauldron, green bubbling brew, rising steam, a glowing flask and drifting motes
+// the lab, alive: beakers and dishes on the table, a Bunsen burner flame under a bubbling beaker, candle flames and drifting motes
 function drawLab(c, t) {
   c.drawImage(LAB_BG, 0, 0);
-  const [tx0] = LAB.table, [cxp, cyp] = LAB.cauldron;
-  // things on the table: flasks, a mortar, a retort
+  const [tx0] = LAB.table, ty = LAB.ty;
+  const glass = '#d6e4e0', pot = '#c9a47a';
+  const beaker = (x, col, h) => drawParts(c, [[0, -h, 9, h, glass], [-1, -h - 1, 11, 1, '#eef6f2'], [1, -h + 3, 7, h - 4, col, 1], [1, -h + 2, 1, h - 4, '#ffffff', 1]], x, ty, 1);
+  const dish = (x, col) => drawParts(c, [[0, -4, 12, 4, pot], [1, -5, 10, 1, '#e3c8a0'], [2, -6, 8, 2, col, 1], [3, -7, 3, 1, col, 1], [1, -3, 10, 1, '#a8845a', 1]], x, ty, 1);
   const glow = 0.5 + 0.5 * Math.sin(t / 500);
-  glowAt(c, tx0 + 19, 124, 16, 12, '#6fe0c8', 0.10 + glow * 0.10);
-  drawParts(c, [[0, -8, 10, 8, '#d6e4e0'], [3, -14, 4, 6, '#d6e4e0'], [1, -6, 8, 5, '#6fe0c8', 1], [3, -11, 1, 3, '#ffffff', 1]], tx0 + 14, 134, 1);
-  drawParts(c, [[0, -4, 12, 4, '#cdbfa0'], [1, -6, 10, 2, '#e8dcc0'], [3, -5, 6, 1, '#6a5a44', 1]], tx0 + 36, 134, 1);
-  drawParts(c, [[0, -10, 3, 10, '#d6e4e0'], [-2, -3, 7, 3, '#d6e4e0'], [0, -6, 3, 6, '#b98aff', 1]], tx0 + 62, 134, 1);
-  drawParts(c, [[0, -12, 8, 12, '#d6e4e0'], [2, -15, 4, 3, '#cdbfa0'], [1, -9, 6, 8, '#f2d27a', 1], [1, -9, 1, 5, '#fff3c0', 1]], tx0 + 86, 134, 1);
-  drawParts(c, [[0, -9, 8, 9, '#d6e4e0'], [2, -12, 4, 3, '#cdbfa0'], [1, -6, 6, 5, '#e8806a', 1]], tx0 + 108, 134, 1);
-  drawParts(c, [[0, -7, 12, 7, '#d6e4e0'], [4, -10, 4, 3, '#cdbfa0'], [1, -5, 10, 4, '#8fd86a', 1], [2, -5, 2, 2, '#ffffff', 1]], tx0 + 124, 134, 1);
-  // the cauldron: an iron pot on a little fire
-  const fl = Math.floor(t / 120) % 3;
-  for (let i = 0; i < 4; i++) { const h = 7 + ((fl + i) % 3) * 3; R(c, cxp - 9 + i * 6, cyp - h + 3, 4, h, '#f08a3c'); R(c, cxp - 8 + i * 6, cyp - h + 5, 2, h - 3, '#ffd45a'); }
-  glowAt(c, cxp, cyp - 14, 38, 30, '#ff9a4a', 0.10);
-  drawParts(c, [[-14, -22, 28, 4, '#2a2230'], [-16, -20, 32, 14, '#3a3040'], [-12, -6, 24, 6, '#2a2230'], [-12, -17, 4, 8, '#5a4a62', 1]], cxp, cyp, 1);
-  R(c, cxp - 12, cyp - 21, 24, 3, '#6fe068'); R(c, cxp - 12, cyp - 21, 24, 1, '#b8f890');
-  for (let i = 0; i < 5; i++) { const ph = (t / 900 + i * 0.37) % 1; c.globalAlpha = 1 - ph; R(c, cxp - 9 + i * 4 + Math.sin(t / 300 + i) * 1.5, cyp - 22 - ph * 7, 2, 2, '#c8ffb0'); }
-  c.globalAlpha = 1;
-  // steam over the pot
-  for (let i = 0; i < 7; i++) { const ph = (t / 3800 + hash(i + 33)) % 1, sx = cxp - 8 + Math.floor(hash(i + 44) * 18) + Math.round(Math.sin(t / 700 + i) * 3), sy = cyp - 26 - ph * 50; c.globalAlpha = 0.30 * Math.sin(ph * Math.PI); R(c, sx, sy, 7, 2, '#e8ffd8'); R(c, sx + 2, sy - 2, 4, 2, '#e8ffd8'); c.globalAlpha = 1; }
+  glowAt(c, tx0 + 14, ty - 10, 14, 10, '#6fe0c8', 0.08 + glow * 0.08);
+  // glass beakers, flasks and small ceramic dishes of powder across the table
+  beaker(tx0 + 6, '#6fe0c8', 13);
+  dish(tx0 + 20, '#c2553f');
+  dish(tx0 + 35, '#f2d27a');
+  drawParts(c, [[0, -9, 3, 9, glass], [-3, -3, 9, 3, glass], [0, -6, 3, 6, '#b98aff', 1], [-2, -2, 5, 2, '#b98aff', 1]], tx0 + 56, ty, 1);   // a flask
+  // a copper Bunsen burner under a glass beaker on a little wire stand
+  const bx = tx0 + 70;
+  R(c, bx - 4, ty - 20, 19, 1, '#7a6a74'); R(c, bx - 4, ty - 20, 1, 20, '#7a6a74'); R(c, bx + 14, ty - 20, 1, 20, '#7a6a74');
+  drawParts(c, [[0, -2, 11, 2, '#b8683a'], [3, -12, 5, 10, '#c97a44'], [2, -14, 7, 2, '#d98a54'], [4, -7, 2, 2, '#7a3a22', 1], [4, -11, 1, 8, '#f0b080', 1]], bx, ty, 1);
+  const fl = Math.floor(t / 110) % 3, fh = 4 + fl;
+  glowAt(c, bx + 6, ty - 18, 16, 10, '#ff9a4a', 0.10);
+  R(c, bx + 4, ty - 14 - fh, 3, fh, '#f08a3c'); R(c, bx + 5, ty - 14 - fh + 1, 1, fh - 1, '#ffd45a'); R(c, bx + 4, ty - 16, 3, 2, '#6aa8ff');
+  drawParts(c, [[0, -11, 10, 11, glass], [-1, -12, 12, 1, '#eef6f2'], [1, -7, 8, 6, '#e8806a', 1], [1, -10, 1, 8, '#ffffff', 1]], bx + 1, ty - 20, 1);
+  for (let i = 0; i < 3; i++) { const ph = (t / 800 + i / 3) % 1; c.globalAlpha = 1 - ph; R(c, bx + 4 + i * 2, ty - 28 - ph * 8, 1, 1, '#ffd9c8'); } c.globalAlpha = 1;
+  dish(tx0 + 94, '#f4efe8');
+  drawParts(c, [[0, -7, 12, 7, glass], [4, -10, 4, 3, glass], [1, -5, 10, 4, '#8fd86a', 1], [2, -5, 2, 2, '#ffffff', 1]], tx0 + 111, ty, 1);   // a flask
+  dish(tx0 + 128, '#6e6a78');
+  // candle flames on the shelves
+  for (const [cx2, cy2] of LAB.candles) { const f = Math.floor(t / 150 + cx2) % 2; R(c, cx2, cy2 - 2 - f, 1, 2 + f, '#ffd45a'); R(c, cx2, cy2 - 1, 1, 1, '#fff3c0'); glowAt(c, cx2, cy2 - 2, 6, 5, '#ffcf6a', 0.07); }
   // drifting motes of glowing dust
   for (let i = 0; i < 16; i++) { const ph = (t / 7000 + hash(i + 70)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.9; R(c, 20 + hash(i + 80) * 280 + Math.sin(t / 900 + i) * 4, 130 - ph * 90, 1, 1, i % 3 ? '#f8e8a0' : '#b8a0ff'); }
   c.globalAlpha = 1;

@@ -259,7 +259,8 @@ function itemsLeft(e, name) {
 }
 // Does the team meet every part? Returns the characters that met the tag-like parts (for {t} and {u}), or null if something is not met.
 // `team` is the team whose tags count (poisoned characters left out); the whole trip team is e.team.
-function needHolders(team, need, e, tagged) {
+function needHolders(team, need, e, tagged, ex) {
+  ex = ex || [];   // characters already claimed by another odds bonus of a stat kind
   e = e || S.exp || { team, carry: {} };
   const used = [];
   for (const p of parseReq(need)) {
@@ -270,7 +271,7 @@ function needHolders(team, need, e, tagged) {
       const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag) && effStat(id, p.stat) >= p.min);
       if (!h) return null; used.push(h); if (tagged) tagged.push(h);
     } else if (p.kind === 'stat') {
-      const h = team.find(id => !used.includes(id) && effStat(id, p.stat) >= p.min);
+      const h = team.find(id => !used.includes(id) && !ex.includes(id) && effStat(id, p.stat) >= p.min);
       if (!h) return null; used.push(h); if (tagged) tagged.push(h);
     } else if (p.kind === 'holding') {
       const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag) && (e.carry || {})[id] === p.item && itemsLeft(e, p.item) > 0);
@@ -302,15 +303,24 @@ function modOn(m, team, e) { return !!needHolders(team, m.need, e || S.exp); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
 function riskInfo(ch, team, e) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
+  // bonuses like "Combat 3+" and "Combat 5+" each need a different fighter: the strictest is given its character first
+  const claim = new Map(), taken = [];
+  const isStat = m => parseReq(m.need).some(p => p.kind === 'stat');
+  for (const m of (ch.risk.mods || []).filter(isStat).sort((a, b) => Math.max(...parseReq(b.need).map(p => p.min || 0)) - Math.max(...parseReq(a.need).map(p => p.min || 0)))) {
+    const tg = []; if (needHolders(team, m.need, e || S.exp, tg, taken)) { claim.set(m, tg); taken.push(...tg); }
+  }
+  const tags = [];
   for (const m of ch.risk.mods || []) {
     const tagged = [];
-    if (!needHolders(team, m.need, e || S.exp, tagged)) continue;
+    if (isStat(m)) { if (!claim.has(m)) continue; tagged.push(...claim.get(m)); }
+    else if (!needHolders(team, m.need, e || S.exp, tagged)) continue;
+    for (const id of tagged) if (!tags.includes(id)) tags.push(id);
     chance += m.add; active.push(m);
     // a Rabbit's Foot in the slot of the character whose tag gives the bonus makes the bonus 5% bigger
     const lucky = tagged.find(id => ((e || S.exp).carry || {})[id] === "Rabbit's Foot");
     if (lucky) { chance += FOOT_BONUS; active.push({ add: FOOT_BONUS, need: "Rabbit's Foot", note: CHARACTERS[lucky].short + "'s lucky charm" }); }
   }
-  return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier };
+  return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
 function outcome(ev, team) {
   const ch = EVENTS[ev.id].choices[ev.c];
@@ -330,7 +340,7 @@ function tokenIds(ev, team) {
   const e = S.exp, ch = EVENTS[ev.id].choices[ev.c];
   let hs = [];
   if (ch && ch.need) hs = needHolders(team, ch.need) || [];
-  else if (ch && ch.risk) for (const m of ch.risk.mods || []) { const tg = []; if (needHolders(team, m.need, e, tg)) for (const id of tg) if (!hs.includes(id)) hs.push(id); }
+  else if (ch && ch.risk) hs = riskInfo(ch, team, e).tags;
   return hs;
 }
 // the characters who get the condition from a result: everyone ('all'), the first two named ('tu'), the first named ('t'), or {a}
@@ -658,7 +668,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.13</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.14</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -722,7 +732,7 @@ function hallHTML() {
 function shopHTML() {
   return `<div class="row head"><div><p class="kicker">Seneo market</p><h2>The Market Stall</h2></div></div>
     <p class="story">A little stall in the Seneo market, run by a local trader. The trader buys whatever you bring back from the road, and puts a few goods on the counter each day.</p>
-    <p class="hint">Tap an item on the counter to buy it. Tap Sell, at the bottom right of the picture, to sell things from storage. The counter is restocked with a new mix every day.</p>
+    <p class="hint">Tap an item on the counter to buy it. Tap Sell, at the bottom right of the picture, to sell things from storage, or drag an item from storage onto the Sell button. The counter is restocked with a new mix every day.</p>
     ${storageHTML()}
     <p class="hint">Items carried on an expedition come home first, then they can be sold.</p>`;
 }
@@ -764,7 +774,7 @@ function sellItem(i) {
 function labHTML() {
   const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Further toward the terminator</p><h2>The Alchemy Lab</h2></div></div>
-    <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. A stone workshop of bottles, a long table and a bubbling cauldron, where alchemists make items of the magick variety.</p>
+    <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
     <h3>Craft</h3><div class="sell">${rows}</div>
     <p class="hint">Reagents cost Reefs. More recipes will come later. Crafted items go into your storage.</p>
     ${storageHTML()}`;
@@ -925,13 +935,42 @@ function wire() {
   for (const b of document.querySelectorAll('.len')) b.onclick = () => { plan.len = b.dataset.len; render(); };
   for (const b of document.querySelectorAll('.diff')) b.onclick = () => { plan.diff = +b.dataset.diff; render(); };
   for (const b of document.querySelectorAll('.bagrow')) b.onclick = () => pickItem(b.dataset.bag);
-  for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => showItem(+b.dataset.store);
+  for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
   on('sellOpen', openSell);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
+  if (screen === 'shop') setupSellDrag();
 }
-// The parts of the panel that change every second
+// In the shop, an item in storage can be dragged (mouse or finger) onto the Sell button to sell it
+let dragMoved = false;
+function setupSellDrag() {
+  for (const b of document.querySelectorAll('.slot.full')) {
+    b.style.touchAction = 'none';
+    b.addEventListener('pointerdown', ev => {
+      if (ev.button > 0) return;
+      const i = +b.dataset.store, n = S.store[i], sx = ev.clientX, sy = ev.clientY;
+      let ghost = null;
+      const sell = () => $('sellOpen');
+      const over = (x, y) => { const r = sell() && sell().getBoundingClientRect(); return !!r && x >= r.left - 12 && x <= r.right + 12 && y >= r.top - 12 && y <= r.bottom + 12; };
+      const move = e2 => {
+        if (!ghost && Math.hypot(e2.clientX - sx, e2.clientY - sy) < 8) return;
+        if (!ghost) { ghost = document.createElement('div'); ghost.className = 'dragghost'; ghost.innerHTML = icon(n); document.body.appendChild(ghost); dragMoved = true; b.classList.add('lifted'); if (sell()) sell().classList.add('ready'); }
+        ghost.style.left = e2.clientX + 'px'; ghost.style.top = e2.clientY + 'px';
+        if (sell()) sell().classList.toggle('over', over(e2.clientX, e2.clientY));
+      };
+      const up = e2 => {
+        document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up); document.removeEventListener('pointercancel', up);
+        if (!ghost) return;
+        ghost.remove(); b.classList.remove('lifted');
+        if (sell()) sell().classList.remove('ready', 'over');
+        if (e2.type === 'pointerup' && over(e2.clientX, e2.clientY)) { if (canSell(n)) sellItem(i); else toast(n + ' cannot be sold.'); }
+        setTimeout(() => { dragMoved = false; }, 0);
+      };
+      document.addEventListener('pointermove', move); document.addEventListener('pointerup', up); document.addEventListener('pointercancel', up);
+    });
+  }
+}// The parts of the panel that change every second
 
 function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;

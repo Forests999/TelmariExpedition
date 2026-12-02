@@ -295,3 +295,12 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .buyrow b { font-family: var(--pixel); font-weight: normal; }
 .buyrow small { font-family: 'Lora', serif; font-size: 12px; color: var(--cream); opacity: .8; white-space: normal; overflow-wrap: anywhere; }
 .buyrow:disabled { opacity: .45; cursor: not-allowed; }
+.dragghost { position: fixed; z-index: 60; width: 40px; height: 40px; margin: -20px 0 0 -20px; pointer-events: none; opacity: .92; filter: drop-shadow(0 3px 0 #0006); }
+.dragghost .ico { width: 40px; height: 40px; }
+button.slot.full.lifted { opacity: .4; }
+.scenebtn.ready { animation: sellpulse .8s ease-in-out infinite; }
+.scenebtn.over { filter: brightness(1.25); transform: scale(1.12); animation: none; }
+@keyframes sellpulse { 50% { transform: scale(1.06); } }
+.trashrow { flex-wrap: wrap; }
+.trashrow > span:nth-of-type(1) { flex: 1 1 8em; }
+.trashrow .small { white-space: nowrap; padding: 5px 9px; font-size: 13px; }
