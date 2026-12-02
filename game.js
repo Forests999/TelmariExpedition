@@ -807,14 +807,13 @@ function libTimer() {
   if (screen !== 'library') return;
   const w = libWait(), b = $('libGo'), i = $('libInfo'); if (!b || !i) return;
   if (!w && b.disabled) { render(); return; }
-  if (w) i.textContent = 'The scholars will have another Lore Fragment for you in ' + fmt(w) + '.';
+  if (w) i.textContent = 'A new piece of lore will be available in ' + fmt(w) + '.';
 }
 function libraryHTML() {
   return `<div class="row head"><div><p class="kicker">Seneo</p><h2>The Great Hall Library</h2></div></div>
     ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
-    <p class="hint" id="libInfo">${libWait() ? 'The scholars will have another Lore Fragment for you in ' + fmt(libWait()) + '.' : 'The scholars have a Lore Fragment for you.'}</p>
     <button class="big" id="libGo"${libWait() ? ' disabled' : ''}>Collect · 1 Lore Fragment</button>
-    <p class="hint">A Lore Fragment can be collected every 24 hours. It does not pile up while you are away.</p>
+    <p class="hint" id="libInfo" style="text-align:center">${libWait() ? 'A new piece of lore will be available in ' + fmt(libWait()) + '.' : ''}</p>
     <p class="hint">Utilize the library's knowledge by researching pieces of lore picked up during expeditions. Select a node and spend Lore Fragments to unlock permanent characters, locations, upgrades, and more.</p>
     ${storageHTML()}`;
 }
