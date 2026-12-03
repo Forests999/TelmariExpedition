@@ -103,7 +103,7 @@ const LOCATIONS = {
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
-      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 20, events: [4, 8] }
+      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [4, 8] }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack']
   }

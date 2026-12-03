@@ -654,7 +654,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.25</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.26</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -968,8 +968,8 @@ function planHTML() {
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this trip ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Inspired team members make this trip ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this trip.</p>' : ''}
-    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${Math.round(l.reefs * dif.reefs)} base ${Math.round(l.reefs * dif.reefs) === 1 ? 'Reef' : 'Reefs'}</small></button>`).join('')}</div>
-    <p class="hint">Longer trips end with more events, and you find out how many when they happen. Pay is the base Reefs plus what your choices earn.</p>
+    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${Math.round(l.reefs * dif.reefs)} base ${Math.round(l.reefs * dif.reefs) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
+    <p class="hint">Longer trips end with more events. Pay is the base Reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
     <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
