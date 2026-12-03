@@ -56,7 +56,7 @@ if (DEV) (function () {
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
     S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.hardy = {}; S.tonic = {};
-    for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; if (S.cond[id].n) delete S.cond[id].n.tired; }
+    for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; if (S.cond[id].n) delete S.cond[id].n.tired; }
     dailyBonus(); ensureShop();
     done('A new day: shop restocked, bath, net and Hardy reset, Tired and Ashamed gone.');
   }

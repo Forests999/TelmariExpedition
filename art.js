@@ -369,6 +369,8 @@ const ICON_PIX = {
     rows: ['yWWYYyo', 'yYWYYyo', '.yYYyo.', '..yYo..', '...y...', '..yYo..', '.ooood.'] },
   'Pillow': { pal: { W: '#fffaf0', P: '#e8dcc0', p: '#c4ae8c', q: '#9a8468' },   // a plump square pillow with pointed corners
     rows: ['.......', 'W.....P', 'PWWWWPp', '.WWWPp.', '.WPPPp.', 'PPpppPp', 'p.....q'] },
+  'Lute': { pal: { H: '#f2c890', W: '#cf9456', w: '#9a6434', k: '#2e1c14', N: '#7a5030', P: '#e8dcc0' },   // a round-bellied lute with its neck up to the right
+    rows: ['.....PN', '....NN.', '.HHNN..', 'HWWNww.', 'HWkWww.', 'WWWwww.', '.wwww..'] },
   'Fish': { pal: { W: '#eef2f2', S: '#c4ccd0', s: '#9aa6ae', d: '#6e7a84', e: '#1c1c1c' },   // a salted, dried seabass
     rows: ['.......', 'd..sss.', 'dssSSSs', '.sSSSeS', 'dsWWWSs', 'd..sss.', '.......'] },
   'Cactus Fruit': { pal: { G: '#7ac04a', g: '#4a8a3a', H: '#f48ab8', P: '#d6417a', p: '#a0285a', d: '#6a1a40', y: '#f2d27a' },   // a prickly magenta fruit with a green top

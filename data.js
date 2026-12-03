@@ -70,13 +70,14 @@ const ITEMS = {
   'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
   'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
-  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch a fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
+  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
   'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
   'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +1 Stamina and +1 Combat (up to 10) for the rest of the day. It does not stack.' },
   'Pillow': { sell: 1, text:'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
+  'Lute': { sell: 3, text: 'A small, well-worn stringed instrument. Carry it in a character\'s slot to give that character +1 Charisma (up to 10) for the whole expedition.' },   // sell price PLACEHOLDER
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
@@ -84,7 +85,7 @@ const ITEMS = {
 const CRAFTS = [{ name: 'Acidic Concoction', ing: 10 }, { name: 'Herbal Remedy', ing: 20, reefs: 5 }, { name: 'Hardiness', ing: 20, reefs: 5 }];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }];
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }];   // Lute price PLACEHOLDER
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
@@ -114,7 +115,7 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
@@ -122,7 +123,7 @@ const LOCATIONS = {
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [4, 8], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, upgrade: 'packs' }
     ],
-    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree']
   }
 };
 
@@ -142,7 +143,7 @@ const LOCATIONS = {
 const EVENTS = {
   // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
   strange_mineral: {
-    title: 'Strange Mineral', scene: 'glitter', rarity: 'rare',
+    title: 'Strange Mineral', rarity: 'rare',
     text: 'An area of strange mineral shows, where the wind has stripped the ground bare. It glitters violet and white in the low sun, and it does not look like any stone the team knows.',
     choices: [
       { label: 'Leave it and walk on', out: { text: 'The team steps around the mineral and walks on.' } },
@@ -154,7 +155,7 @@ const EVENTS = {
     ]
   },
   cactus_cluster: {
-    title: 'Cluster of Cactus', scene: 'cacti', rarity: 'common',
+    title: 'Cluster of Cactus', rarity: 'common',
     text: 'In a crack where the ground has trapped a little soil, a cluster of squat cacti grows, fat with water. A woody bush leans over them for shade.',
     choices: [
       { label: 'Rest in the shade for a while', out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
@@ -166,7 +167,7 @@ const EVENTS = {
     ]
   },
   waystone: {
-    title: 'Faded Waystone', scene: 'waystone', rarity: 'common',
+    title: 'Faded Waystone', rarity: 'common',
     text: 'A squat stone, carved in faded script, leaning in the rust-colored ground. It gives a distance and vague direction to a settlement that no longer exists.',
     choices: [
       { label: 'Walk past it', out: { text: 'The team leaves the stone to its slow lean.' } },
@@ -178,7 +179,7 @@ const EVENTS = {
     ]
   },
   desert_fog: {
-    title: 'Desert Fog', scene: 'desert fog', rarity: 'uncommon',
+    title: 'Desert Fog', rarity: 'uncommon',
     text: 'A thin but expansive fog rolls in. The air grows cool, damp, and silent.',
     choices: [
       { label: 'Wait it out', out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
@@ -191,12 +192,12 @@ const EVENTS = {
     ]
   },
   merchant_caravan: {
-    title: 'Merchant Caravan', scene: 'distant caravan', rarity: 'uncommon',
+    title: 'Merchant Caravan', rarity: 'uncommon',
     text: 'A donkey-pulled wagon wrapped in cream canvas appears in the distance. It would be easy to catch up to them.',
     choices: [
       { label: 'Wave and keep walking', out: { text: 'The caravan rolls on without noticing. A pleasant sight to pass the time.' } },
       { label: 'Catch up and ask for a lift',
-        risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speak Parse, a pidgin language of the region, to the trader' }],
+        risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speaks Parse, a pidgin language of the region, to the trader' }],
           ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
           bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of Reefs the team spent haggling.', reefs: -2 } } },
       { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
@@ -205,20 +206,225 @@ const EVENTS = {
   // A combat event: it surprises the team, so the first option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
   // 'tu' (the first two) or 'all'. For a risky option with no `need`, {t} and {u} are the characters who earned the active Combat bonuses, else {a} and the other one.
   arthropod_attack: {
-    title: 'Bug Attack', scene: 'giant arthropod', rarity: 'uncommon',
+    title: 'Bug Attack', rarity: 'uncommon',
     text: 'From a small cavernous opening, an arthropod the size of a person leaps out and attacks the nearest character.',
     choices: [
-      { label: 'Attempt to flee', out: { text: 'The group attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
+      { label: 'Attempt to flee', out: { text: 'The team attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
       { label: 'Strike at the oversized bug',
-        risk: { tier: 'difficult', mods: [{ need: 'Combat 3+', add: 0.25, note: 'strike at the bug\'s soft tissue' }, { need: 'Combat 5+', add: 0.3, note: 'pierce through the foe\'s fortified exoskeleton' }],
-          ok:  { text: 'The arthropod is defeated, leaving behind a foul smelling corpse.', item: 'Arthropod Carapace', cond: 'energetic', who: 'tu' },
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 3+', add: 0.25, note: 'strikes at the bug\'s soft tissue' }, { need: 'Combat 5+', add: 0.3, note: 'pierces through the foe\'s fortified exoskeleton' }],
+          ok:  { text: 'The arthropod is defeated, leaving behind a foul-smelling corpse.', item: 'Arthropod Carapace', cond: 'energetic', who: 'tu' },
           bad: { text: 'The nasty bug attacks the group, leaving great gashes upon the limbs of their brave defender.', cond: 'injured', who: 't' } } },
       { label: 'Burn through its shell with magick', need: 'Alchemist holding Acidic Concoction (used up)', out: { text: '{t} finalizes their casting as the Chaos causes the solution to bubble. {t} throws the solution at the horrid creature, watching as the magick burns through it, leaving nothing but a pile of mush.', item: 'Trophy' } }
     ]
   },
+  hill_shadow: {
+    title: 'Shadowed Land', rarity: 'uncommon',
+    text: 'Ahead, a nearby hill casts a large area into shadow. The land there is likely to be frigid, dark, and potentially dangerous.',
+    choices: [
+      { label: 'Walk around it', out: { text: 'Though it takes extra time, the team finds a way around the shadow. The long detour wears on {a}.', cond: 'tired' } },
+      { label: 'Walk through it',
+        risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.3, note: 'withstands the tundra-like conditions' }],
+          ok:  { text: 'The land is successfully traversed, with no surprises.', cond: 'inspired' },
+          bad: { text: 'The frigid conditions get to {a}, slowing them down and tiring them.', cond: 'tired' } } },
+      { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }   // PLACEHOLDER
+    ]
+  },
+  uneventful_path: {
+    title: 'Uneventful', rarity: 'common',
+    text: 'The team continues along their path, with little else occurring.',
+    choices: [
+      { label: 'Carry on', out: { text: 'The team continues along with idle chatter.' } },
+      { label: 'Play a song',
+        risk: { tier: 'hard', mods: [{ need: 'Character holding Lute', add: 0.2, note: 'plays the Lute, keeping everyone in time' }],   // 20% PLACEHOLDER
+          ok:  { text: 'The team bonds over the shared moment.', cond: 'bonded', who: 'all' },
+          bad: { text: 'The team is out of sync and the pitch is off. It was worth the effort, at least.' } } },
+      { label: 'Inspire the group', need: 'Yann', out: { text: 'Yann livens up the mood, adding lyrics about his previous adventures and encouraging the others to sing along. The team shares a laugh and enjoys each other\'s company.', cond: 'cheered', who: 'all' } }
+    ]
+  },
+  // the events below are PLACEHOLDER
+  humming_cactus: {
+    title: 'Humming Cactus', rarity: 'common',
+    text: 'A rare, tall cactus hums. Small insects stream in and out of a hollow in its side, where a waxy comb glistens.',
+    choices: [
+      { label: 'Give it space', out: { text: 'The team swings wide of the cactus and leaves the insects to their work.' } },
+      { label: 'Reach in for the comb',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows how to keep the insects calm' }],
+          ok:  { text: '{a} draws out a thick piece of comb. The wax is useful alchemical material.', ing: 4 },
+          bad: { text: 'The insects pour out over {a}\'s arms. The bites swell and itch terribly.', cond: 'itching' } } },
+      { label: 'Smoke them out', need: 'Herbalist', out: { text: '{t} smolders a bundle of dry herbs beneath the hollow. The insects drift off drowsily, and the team takes some comb for the lab and some to chew on the road.', ing: 6, noTired: true } }
+    ]
+  },
+  old_cairn: {
+    title: 'Old Cairn', rarity: 'uncommon',
+    text: 'A waist-high stack of flat stones stands alone on a rise. Something pale is wedged between two of them.',
+    choices: [
+      { label: 'Leave it standing', out: { text: 'Whoever built it had a reason. The team leaves it be.' } },
+      { label: 'Pull out what is tucked inside',
+        risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.2, note: 'knows how travelers hide their notes' }],
+          ok:  { text: 'It is a tightly rolled scrap of writing, left by someone who passed this way long ago.', item: 'Lore Fragment' },
+          bad: { text: 'The stones slide and fall. The scrap crumbles to dust, and {a} cannot shake the feeling of having broken something important.', cond: 'cursed' } } },
+      { label: 'Read the stonework', need: 'Intelligence 6+', out: { text: '{t} runs a thumb along the stacked edges. Each flat face points somewhere on purpose, and {t} copies them down as a rough map.', item: 'Crude Map' } }
+    ]
+  },
+  sunken_hollow: {
+    title: 'Sunken Hollow', rarity: 'uncommon',
+    text: 'The hard ground has split open into a narrow hollow. Cool air rises from it, and something below catches the light.',
+    choices: [
+      { label: 'Step around it', out: { text: 'The team gives the edge a wide berth and walks on.' } },
+      { label: 'Climb down',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can manage the climb back up' }],
+          ok:  { text: 'At the bottom, {a} breaks a whole piece of violet and white mineral from the wall and climbs out with it.', item: 'Rare Mineral' },
+          bad: { text: 'A ledge gives way, and {a} lands hard.', cond: 'injured' } } },
+      { label: 'Gather what grows in the dark', need: 'Alchemist', out: { text: '{t} recognizes the pale crusts and growths on the shaded walls, and scrapes a generous supply into jars.', ing: 10 } }
+    ]
+  },
+  bitter_wind: {
+    title: 'Bitter Wind', rarity: 'common',
+    text: 'A cold, sharp wind pours down off the high ground and flings grit across the flats.',
+    choices: [
+      { label: 'Hunker down', out: { text: 'The team puts their backs to the wind and waits for it to ease.' } },
+      { label: 'Press on against it',
+        risk: { tier: 'hard', mods: [{ need: 'Average Stamina 4+', add: 0.2, note: 'can keep everyone at a steady pace' }],
+          ok:  { text: 'The team leans into the wind, step after step, and arrives ahead of schedule.', reefs: 2 },
+          bad: { text: 'The wind wins. {a} arrives raw-faced and worn out.', cond: 'tired' } } },
+      { label: 'Find a cleft in the rock', need: 'Crude Map (used up)', out: { text: '{t} reads a regional map and finds a deep cleft out of the wind. Everyone rests so well that the road is soon forgotten.', noTired: true } }
+    ]
+  },
+  broken_cart: {
+    title: 'Broken Cart', rarity: 'common',
+    text: 'A small cart sits tilted beside the track, one wheel split, while its owner frowns at the damage.',
+    choices: [
+      { label: 'Nod and pass by', out: { text: 'The team offers a sympathetic nod and keeps walking.' } },
+      { label: 'Help with the wheel',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can bear the weight of the cart' }],
+          ok:  { text: 'The wheel is bound and seated. The owner counts out a few Reefs with real relief.', reefs: 3 },
+          bad: { text: 'The patched wheel gives way, and the team pays toward a proper repair.', reefs: -2 } } },
+      { label: 'Lift the owner\'s spirits', need: 'Charisma 5+', out: { text: '{t} has the owner laughing within minutes. In thanks, the owner hands over a spare spear.', item: 'Spear' } }
+    ]
+  },
+  fragrant_scrub: {
+    title: 'Fragrant Scrub', rarity: 'common',
+    text: 'Low, woody scrub grows thick along a dry gully, and some of it gives off a sharp, clean smell.',
+    choices: [
+      { label: 'Walk on by', out: { text: 'The team enjoys the smell for a moment and walks on.' } },
+      { label: 'Pick through the scrub',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'can tell useful leaves from lookalikes' }],
+          ok:  { text: '{a} fills a pouch with fragrant leaves.', ing: 3 },
+          bad: { text: '{a} grabs the wrong leaves, and a rash creeps up both arms.', cond: 'itching' } } },
+      { label: 'Brew a remedy on the spot', need: 'Herbalist Intelligence 5+', out: { text: '{t} steeps the best leaves over a small fire and bottles the result.', item: 'Herbal Remedy' } }
+    ]
+  },
+  fellow_traveler: {
+    title: 'Fellow Traveler', rarity: 'common',
+    text: 'A traveler rests on a flat stone with their boots off, and raises a hand in greeting.',
+    choices: [
+      { label: 'Return the greeting', out: { text: 'The team waves back and carries on.' } },
+      { label: 'Share a meal and trade news',
+        risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can keep the talk flowing' }],
+          ok:  { text: 'The talk is lively, and {a} walks away full of ideas for the road.', cond: 'inspired' },
+          bad: { text: 'The meal turns into a game of dice, and the traveler is much better at it than they let on.', reefs: -3 } } },
+      { label: 'Compare routes', need: 'Cartographer', out: { text: '{t} lays the routes side by side with the traveler and spots a shortcut neither had seen.', extra: true } }
+    ]
+  },
+  lichen_shelf: {
+    title: 'Lichen Shelf', rarity: 'common',
+    text: 'Patches of lichen spread across a broad shelf of brownish stone.',
+    choices: [
+      { label: 'Leave it be', out: { text: 'The team admires the patchwork of colors and moves on.' } },
+      { label: 'Scrape some loose',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows which lichens are worth taking' }],
+          ok:  { text: '{a} comes away with a good bundle of lichen, prized by dyers.', reefs: 2, ing: 2 },
+          bad: { text: 'The lichen clings fast, and {a} spends ages scraping for nothing but sore knees.', cond: 'tired' } } },
+      { label: 'Cook up a meal', need: 'Herbalist', out: { text: '{t} picks out the edible kinds and boils them into a surprisingly filling stew.', cond: 'energetic', who: 't' } }
+    ]
+  },
+  fog_nets: {
+    title: 'Fog Collectors', rarity: 'common',
+    text: 'Tall nets stand in a row along a ridge, catching water from the fog for a small settlement below.',
+    choices: [
+      { label: 'Wave and walk on', out: { text: 'The team waves to the keepers of the nets and carries on.' } },
+      { label: 'Help mend the nets',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can haul the posts upright' }, { need: 'Fishing Net', add: 0.2, note: 'patches the gaps with spare netting' }],
+          ok:  { text: 'The nets are strung tight again, and the keepers pay the team for the help.', reefs: 3 },
+          bad: { text: 'A net tears loose in the wind, and {a} spends ages chasing it down the slope.', cond: 'tired' } } },
+      { label: 'Strike a trade', need: 'Merchant', out: { text: '{t} swaps news and small goods with the keepers and leaves with a heavier purse.', reefs: 6 } }
+    ]
+  },
+  bat_roost: {
+    title: 'Bat Roost', rarity: 'common',
+    text: 'A small cave opens in a rocky bank, and the rustle of bats comes from the dark inside.',
+    choices: [
+      { label: 'Keep your distance', out: { text: 'The team gives the cave a wide berth.' } },
+      { label: 'Search the cave floor',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Combat 3+', add: 0.2, note: 'keeps the swarm at bay' }],
+          ok:  { text: '{a} finds a heap of wing cases and shell scraps left over from the bats\' meals.', ing: 4 },
+          bad: { text: 'The bats burst out all at once, and {a} runs away shrieking.', cond: 'ashamed' } } },
+      { label: 'Follow the seams in the rock', need: 'Miner', out: { text: '{t} traces a seam in the cave wall past the roost and chips out a rare mineral.', item: 'Rare Mineral' } }
+    ]
+  },
+  buried_jar: {
+    title: 'Buried Jar', rarity: 'uncommon',
+    text: 'The rim of a sealed clay jar pokes out of the hard ground beneath a leaning scrub tree.',
+    choices: [
+      { label: 'Leave it buried', out: { text: 'Whoever buried it may be back. The team moves on.' } },
+      { label: 'Pry the jar free',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can break up the packed soil' }, { need: 'Spear', add: 0.15, note: 'levers the jar loose with the spear shaft' }],
+          ok:  { text: 'The jar comes up whole. Inside, wrapped in cloth, is a small stash of Reefs.', reefs: 5 },
+          bad: { text: 'The jar breaks apart, and a shard cuts {a} deeply.', cond: 'injured' } } },
+      { label: 'Read the seal', need: 'Intelligence 5+', out: { text: '{t} makes out the faded mark on the seal and opens the jar cleanly. A stoppered bottle of Hardiness tonic sits inside, still good.', item: 'Hardiness' } }
+    ]
+  },
+  alchemist_camp: {
+    title: 'Alchemist\'s Camp', rarity: 'uncommon',
+    text: 'An empty camp holds glass flasks and a cold fire. A note says an alchemist set out to gather ingredients for a town\'s dry wells.',
+    choices: [
+      { label: 'Leave the camp as it is', out: { text: 'The team leaves everything in place, in case the alchemist returns.' } },
+      { label: 'Search for the alchemist',
+        risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.2, note: 'can work out the route the alchemist took' }],
+          ok:  { text: 'The team finds the alchemist nursing a twisted ankle and helps them back. In thanks, the alchemist shares some old research notes.', reefs: 4, item: 'Lore Fragment' },
+          bad: { text: 'The tracks vanish into the fog, and {a} keeps searching long after hope is gone.', cond: 'tired' } } },
+      { label: 'Finish the half-made mixture', need: 'Alchemist', out: { text: '{t} reads the notes, finishes the mixture, and bottles it for the road.', item: 'Acidic Concoction' } }
+    ]
+  },
+  mijinee_tree: {
+    title: 'Mijinee Tree', rarity: 'rare',
+    text: 'A short, wide tree spreads a thin canopy of olive leaves, and it hangs heavy with miji fruit, a sight seen only every few cycles.',
+    choices: [
+      { label: 'Admire it and move on', out: { text: 'The team takes in the rare sight and moves on.' } },
+      { label: 'Climb for the fruit',
+        risk: { tier: 'difficult', mods: [{ need: 'Herbalist', add: 0.25, note: 'can tell which fruit is ripe' }, { need: 'Spear', add: 0.15, note: 'knocks fruit down with the spear shaft' }],
+          ok:  { text: '{a} comes down with an armful of sweet fruit that fetches a high price.', reefs: 8 },
+          bad: { text: 'A branch snaps, and {a} lands hard on the stony ground.', cond: 'injured' } } },
+      { label: 'Pick for a wealthy buyer', need: 'Merchant', out: { text: '{t} knows what the wealthy will pay for miji fruit, and wraps each one with care.', reefs: 12 } }
+    ]
+  },
   // ---------- events only on Difficulty 1 (Haven River) ----------
+  stray_donkey: {
+    title: 'Stray Donkey', rarity: 'uncommon',
+    text: 'A donkey stands alone near the river, still wearing a loaded pack. A trail of hoofprints leads back the way it came.',
+    choices: [
+      { label: 'Let it drink and move on', out: { text: 'The donkey drinks, flicks an ear, and watches the team go.' } },
+      { label: 'Lead it home',
+        risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can coax a stubborn animal along' }],
+          ok:  { text: 'The hoofprints end at a worried farmer, who gladly pays for the return of both donkey and pack.', reefs: 2 },
+          bad: { text: 'The donkey bolts, and everyone spends a hot hour chasing it for nothing.', cond: 'tired', who: 'all' } } },
+      { label: 'Find the owner by the trade mark', need: 'Merchant', out: { text: '{t} knows the mark stitched on the pack. Its owner pays a proper finder\'s fee, and throws in a pillow from the load.', reefs: 4, item: 'Pillow' } }
+    ]
+  },
+  river_crossing: {
+    title: 'River Crossing', rarity: 'common',
+    text: 'The Haven River loops back on itself. A crossing here would cut off a long bend.',
+    choices: [
+      { label: 'Take the long way', out: { text: 'The team follows the bend, dry and unhurried.' } },
+      { label: 'Wade across',
+        risk: { tier: 'hard', mods: [{ need: 'Anphian', add: 0.3, note: 'is at home in the water' }],
+          ok:  { text: 'The water never rises above the waist. With the bend cut off, there is time to see more.', extra: true },
+          bad: { text: '{a} slips midstream, and the current takes something from their pack.', loseItem: true, reefs: -2 } } },
+      { label: 'Fish on the way across', need: 'Fishing Net', out: { text: 'The team strings the net across the shallows as they cross, and comes out the far side with supper to spare and a few oddly shaped shells.', item: 'Fish', ing: 5 } }
+    ]
+  },
   abandoned_boat: {
-    title: 'Abandoned Boat', scene: 'abandoned boat', rarity: 'uncommon',
+    title: 'Abandoned Boat', rarity: 'uncommon',
     text: 'The Haven River bends ahead, wide and slow. A small boat made of reed, with a canvas draped overhead for shade, lies half-pulled onto the bank, with nobody in sight. A few crates of goods can be seen on the boat.',
     choices: [
       { label: 'Leave the boat alone', out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
@@ -230,7 +436,7 @@ const EVENTS = {
     ]
   },
   farming_village: {
-    title: 'Farming Village', scene: 'small farm village', rarity: 'common',
+    title: 'Farming Village', rarity: 'common',
     text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a chance to earn a few Reefs, if time permits.',
     choices: [
       { label: 'Walk on through', out: { text: 'The villagers wave from the fields. The team walks on.' } },
@@ -242,19 +448,19 @@ const EVENTS = {
     ]
   },
   jackalope_meadow: {
-    title: 'Flowery Meadow', scene: 'flowery meadow', rarity: 'common',
+    title: 'Flowery Meadow', rarity: 'common',
     text: 'Ahead, a large green space flourishes with colorful wildflowers, blooming cacti, and buzzing insects. There is a blur as some creature darts behind a stalky tree.',
     choices: [
-      { label: 'Enjoy the moment', out: { text: 'The adventurers take in the moment of peace and beauty before continuing onward.' } },
+      { label: 'Enjoy the moment', out: { text: 'The team takes in the moment of peace and beauty before continuing onward.' } },
       { label: 'Investigate the animal',
         risk: { tier: 'hard', mods: [],
           ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'energetic', who: 'all' },
-          bad: { text: 'Something slipped out of {a}\'s pack while they crept into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
+          bad: { text: 'Something slips out of {a}\'s pack as they creep into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
       { label: 'Slay the animal', need: 'Highest Combat 4+', out: { text: 'The creature is a jackalope, and its paws are rumored to hold good luck. With a carefully planned ambush, {t} quickly captures and slays the beast.', item: 'Rabbit\'s Foot' } }
     ]
   },
   desert_rose: {
-    title: 'Desert Rose', scene: 'crystal desert rose', rarity: 'rare',
+    title: 'Desert Rose', rarity: 'rare',
     text: 'A strange plant is spotted. It vaguely resembles a native desert rose plant from Seneo, but has a strange crystalline structure near its base.',
     choices: [
       { label: 'Acknowledge and move on', out: { text: 'While a cool sight, the plant is not the purpose of this adventure, and the team moves on.' } },
