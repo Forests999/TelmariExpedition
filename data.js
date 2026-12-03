@@ -63,7 +63,7 @@ const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Di
 const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon', w: 3 }, rare: { name: 'Rare', w: 1 } };
 // ---- Items. sell = what the Shop pays in Reefs. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
 const ITEMS = {
-  'Crude Map': { sell: 1, text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot) and at the end, one event gets a second event to choose between. Some events can also use one up. It is used up when it helps.' },
+  'Crude Map': { sell: 1, text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot). When an event comes up, you may use it to find a different event instead. Some events can also use one up. You keep it until you use it.' },
   'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road.' },
   'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
@@ -86,7 +86,7 @@ const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Locations ----
 // A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
-// lengths: min = minutes. (Every trip has a number of events at the end, plus one live event if the page is open.)
+// lengths: min = minutes. (Events only happen at the end of a trip.)
 //   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
 // events (on the location) = general events, used at every difficulty.
 // difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
@@ -111,7 +111,7 @@ const LOCATIONS = {
 
 // ---- Events ----
 // Every event has exactly 3 options, in this order:
-//   1. SAFE: no reward, no consequence. It is what the team does if nobody chooses in time (`def: true`).
+//   1. PLAIN: usually no reward and no consequence. It has no label on screen.
 //   2. RISKY: `risk` = { tier, mods, ok, bad }. `tier` is hard, difficult or extreme (see RISK_TIERS). `mods` = [{ need, add, note }]:
 //      if the team meets the requirement `need`, `add` is added to the chance and `note` is shown to the player.
 //   3. SPECIAL: needs a requirement (`need`). Shown grayed out when the team does not meet it.
@@ -120,6 +120,7 @@ const LOCATIONS = {
 //   a character's name ("Johr"), or an item the team carries ("Crude Map", or "Crude Map (used up)" to use it up).
 // A result can give: reefs (a whole number, can be negative), item (an item name, +1), cond (a condition, given to the {a} character
 // or to the {t} character if `who: 't'`, or to everyone on the team if `who: 'all'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip),
+// soloText (used instead of text when a character travels alone: they cannot go missing),
 // perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead).
 const EVENTS = {
   // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
@@ -127,7 +128,7 @@ const EVENTS = {
     title: 'Strange Mineral', scene: 'glitter', rarity: 'rare',
     text: 'An area of strange mineral shows, where the wind has stripped the ground bare. It glitters violet and white in the low sun, and it does not look like any stone the team knows.',
     choices: [
-      { label: 'Leave it and walk on', def: true, out: { text: 'The team steps around the mineral and walks on.' } },
+      { label: 'Leave it and walk on', out: { text: 'The team steps around the mineral and walks on.' } },
       { label: 'Chip a piece loose',
         risk: { tier: 'difficult', mods: [{ need: 'Miner', add: 0.3, note: 'knows where to strike' }],
           ok:  { text: 'A large piece is chipped off. It has no clear use, but somebody will pay well for it.', reefs: 4 },
@@ -139,7 +140,7 @@ const EVENTS = {
     title: 'Cluster of Cactus', scene: 'cacti', rarity: 'common',
     text: 'In a crack where the ground has trapped a little soil, a cluster of squat cacti grows, fat with water. A woody bush leans over them for shade.',
     choices: [
-      { label: 'Rest in the shade for a while', def: true, out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
+      { label: 'Rest in the shade for a while', out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
       { label: 'Cut one open for water',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'knows which ones are safe' }],
           ok:  { text: 'Cool, clean water. The flasks are full again, and the team is refreshed for the rest of the trip.', noTired: true },
@@ -151,7 +152,7 @@ const EVENTS = {
     title: 'Faded Waystone', scene: 'waystone', rarity: 'common',
     text: 'A squat stone, carved in faded script, leaning in the rust-colored ground. It gives a distance and vague direction to a settlement that no longer exists.',
     choices: [
-      { label: 'Walk past it', def: true, out: { text: 'The team leaves the stone to its slow lean.' } },
+      { label: 'Walk past it', out: { text: 'The team leaves the stone to its slow lean.' } },
       { label: 'Dig around the base',
         risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.2, note: 'can estimate where the settlement is' }],
           ok:  { text: 'A long-lost settlement is found, though only a few bricks remain. At least these ruins can be used as a future landmark.', item: 'Crude Map' },
@@ -163,11 +164,12 @@ const EVENTS = {
     title: 'Desert Fog', scene: 'desert fog', rarity: 'uncommon',
     text: 'A thin but expansive fog rolls in. The air grows cool, damp, and silent.',
     choices: [
-      { label: 'Wait it out', def: true, out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
+      { label: 'Wait it out', out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
       { label: 'Push on through it',
         risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.15, note: 'is used to dealing with fog' }],
           ok:  { text: 'Heading down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'inspired' },
-          bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing' } } },
+          bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing',
+                 soloText: '{a} becomes disoriented and unknowingly leaves the path, and only finds the way again once the fog clears.' } } },   // PLACEHOLDER
       { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
     ]
   },
@@ -175,7 +177,7 @@ const EVENTS = {
     title: 'Merchant Caravan', scene: 'distant caravan', rarity: 'uncommon',
     text: 'A donkey-pulled wagon wrapped in cream canvas appears in the distance. It would be easy to catch up to them.',
     choices: [
-      { label: 'Wave and keep walking', def: true, out: { text: 'The caravan rolls on without noticing. A pleasant sight to pass the time.' } },
+      { label: 'Wave and keep walking', out: { text: 'The caravan rolls on without noticing. A pleasant sight to pass the time.' } },
       { label: 'Catch up and ask for a lift',
         risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speak Parse, a pidgin language of the region, to the trader' }],
           ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
@@ -183,14 +185,13 @@ const EVENTS = {
       { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
     ]
   },
-  // A combat event: it surprises the team, so the "safe" option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
+  // A combat event: it surprises the team, so the first option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
   // 'tu' (the first two) or 'all'. For a risky option with no `need`, {t} and {u} are the characters who earned the active Combat bonuses, else {a} and the other one.
   arthropod_attack: {
-    noSafeLabel: true,   // the first option is not labelled Safe (fleeing here costs something)
     title: 'Bug Attack', scene: 'giant arthropod', rarity: 'uncommon',
     text: 'From a small cavernous opening, an arthropod the size of a person leaps out and attacks the nearest character.',
     choices: [
-      { label: 'Attempt to flee', def: true, out: { text: 'The group attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
+      { label: 'Attempt to flee', out: { text: 'The group attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
       { label: 'Strike at the oversized bug',
         risk: { tier: 'difficult', mods: [{ need: 'Combat 3+', add: 0.25, note: 'strike at the bug\'s soft tissue' }, { need: 'Combat 5+', add: 0.3, note: 'pierce through the foe\'s fortified exoskeleton' }],
           ok:  { text: 'The arthropod is defeated, leaving behind a foul smelling corpse.', item: 'Arthropod Carapace', cond: 'inspired', who: 'tu' },
@@ -203,7 +204,7 @@ const EVENTS = {
     title: 'Abandoned Boat', scene: 'abandoned boat', rarity: 'uncommon',
     text: 'The Haven River bends ahead, wide and slow. A small boat made of reed, with a canvas draped overhead for shade, lies half-pulled onto the bank, with nobody in sight. A few crates of goods can be seen on the boat.',
     choices: [
-      { label: 'Leave the boat alone', def: true, out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
+      { label: 'Leave the boat alone', out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
       { label: 'Search the crates',
         risk: { tier: 'difficult', mods: [],
           ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of Reefs.', reefs: 3 },
@@ -215,7 +216,7 @@ const EVENTS = {
     title: 'Farming Village', scene: 'small farm village', rarity: 'common',
     text: 'A small village sprawls along the river, boasting vast fields of crops. It could be a chance to earn a few Reefs, if time permits.',
     choices: [
-      { label: 'Walk on through', def: true, out: { text: 'The villagers wave from the fields. The team walks on.' } },
+      { label: 'Walk on through', out: { text: 'The villagers wave from the fields. The team walks on.' } },
       { label: 'Lend a hand with the harvest',
         risk: { tier: 'hard', mods: [{ need: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
           ok:  { text: 'A few hours of work, and the villagers press a Reef into everyone\'s hands.', reefs: 1, perChar: true },
@@ -227,7 +228,7 @@ const EVENTS = {
     title: 'Flowery Meadow', scene: 'flowery meadow', rarity: 'common',
     text: 'Ahead, a large green space flourishes with colorful wildflowers, blooming cacti, and buzzing insects. There is a blur as some creature darts behind a stalky tree.',
     choices: [
-      { label: 'Enjoy the moment', def: true, out: { text: 'The adventurers take in the moment of peace and beauty before continuing onward.' } },
+      { label: 'Enjoy the moment', out: { text: 'The adventurers take in the moment of peace and beauty before continuing onward.' } },
       { label: 'Investigate the animal',
         risk: { tier: 'hard', mods: [],
           ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'inspired', who: 'all' },
@@ -239,7 +240,7 @@ const EVENTS = {
     title: 'Desert Rose', scene: 'crystal desert rose', rarity: 'rare',
     text: 'A strange plant is spotted. It vaguely resembles a native desert rose plant from Seneo, but has a strange crystalline structure near its base.',
     choices: [
-      { label: 'Acknowledge and move on', def: true, out: { text: 'While a cool sight, the plant is not the purpose of this adventure, and the team moves on.' } },
+      { label: 'Acknowledge and move on', out: { text: 'While a cool sight, the plant is not the purpose of this adventure, and the team moves on.' } },
       { label: 'Harvest the plant',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'can separate the crystals from the plant' }],
           ok:  { text: 'The harvested crystalline mineral may be valuable to someone.', reefs: 2 },

@@ -2,7 +2,7 @@
 // Dev mode has its own save (SAVE_KEY ends in -dev, see game.js), so nothing here touches the real save.
 // It adds a DEV button to the header that opens this panel. Locked special options also show what they need.
 if (DEV) (function () {
-  const dv = { ev: Object.keys(EVENTS)[0], mode: 'end', force: 'random', team: CHAR_ORDER.slice(0, 2), carry: {}, item: Object.keys(ITEMS)[0], who: 'johr', cond: 'injured' };
+  const dv = { ev: Object.keys(EVENTS)[0], force: 'random', team: CHAR_ORDER.slice(0, 2), carry: {}, item: Object.keys(ITEMS)[0], who: 'johr', cond: 'injured' };
   const allChars = () => Object.keys(CHARACTERS);
   const opt = (v, label, cur) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(label)}</option>`;
 
@@ -20,10 +20,6 @@ if (DEV) (function () {
     const e = S.exp; if (!e) return;
     e.start = now() - e.dur - 1; closeModal(); tick();
   }
-  function liveNow() {
-    const e = S.exp; if (!e || !e.live || e.live.c !== null) return;
-    e.start = now() - e.live.t; closeModal(); tick();
-  }
 
   // ---- event tester: a pretend trip with just the chosen event, ready at once ----
   function testEvent() {
@@ -33,17 +29,12 @@ if (DEV) (function () {
     const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (k === 'satchel' || team.includes(k))) carry[k] = dv.carry[k];
     const e = makeExp(team, 'short', 1, carry);
     const roll = dv.force === 'win' ? 0 : dv.force === 'lose' ? 0.9999 : Math.random();
-    const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null, auto: false, ct: 0, opts: [dv.ev], picked: true };
+    const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null };
     e.team = team; e.poisoned = team.filter(id => conds(id).poisoned);   // makeExp leaves out characters not yet unlocked; a test keeps them
     e.devTest = true; e.talk = []; e.bonus = e.bonus || [];
-    if (dv.mode === 'live') {
-      Object.assign(ev, { live: true, t: 12000 }); delete ev.opts; delete ev.picked;
-      e.live = ev; e.end = []; e.start = now() - 12000;
-    } else {
-      e.live = null; e.end = [ev]; e.start = now() - e.dur - 1; e.done = true;
-    }
+    e.end = [ev]; e.start = now() - e.dur - 1; e.done = true;
     S.exp = e; save(); closeModal(); screen = 'hall'; render();
-    if (dv.mode === 'live') tick(); else nextEnd();
+    nextEnd();
   }
 
   // ---- unlocks ----
@@ -78,12 +69,10 @@ if (DEV) (function () {
     const carry = ['satchel'].concat(allChars()).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : esc(CHARACTERS[k].short) + "'s slot"} <select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
     openModal(`<p class="kicker">Dev mode · separate save</p><h2>Dev tools</h2>
       <h3>Current trip</h3>
-      ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button>
-        <button class="ghost small" id="dvLive"${e.live && e.live.c === null ? '' : ' disabled'}>Live event now</button></div>`
+      ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button></div>`
         : '<p class="hint">No trip running. Plan one, then come back here to finish it at once.</p>'}
       <h3>Test an event</h3>
       <label class="devsel">Event <select id="dvEv">${evOpts}</select></label>
-      <label class="devsel">Show it as <select id="dvMode">${opt('end', 'an end event (report)', dv.mode)}${opt('live', 'the live event (with timer)', dv.mode)}</select></label>
       <label class="devsel">Risky roll <select id="dvForce">${opt('random', 'random', dv.force)}${opt('win', 'always succeeds', dv.force)}${opt('lose', 'always fails', dv.force)}</select></label>
       <p class="hint">Team (any character, even locked ones):</p><div class="devrow">${team}</div>
       <p class="hint">Carried items (made up for the test, they do not come home):</p>${carry}
@@ -107,7 +96,6 @@ if (DEV) (function () {
     const on = (id, f) => { const el = $(id); if (el) el.onclick = f; };
     const val = id => $(id).value;
     $('dvEv').onchange = () => { dv.ev = val('dvEv'); };
-    $('dvMode').onchange = () => { dv.mode = val('dvMode'); };
     $('dvForce').onchange = () => { dv.force = val('dvForce'); };
     $('dvItem').onchange = () => { dv.item = val('dvItem'); };
     $('dvWho').onchange = () => { dv.who = val('dvWho'); };
@@ -118,7 +106,7 @@ if (DEV) (function () {
       dv.team = c.checked ? dv.team.concat(id) : dv.team.filter(x => x !== id);
     };
     for (const s of document.querySelectorAll('[data-dvcarry]')) s.onchange = () => { dv.carry[s.dataset.dvcarry] = s.value; };
-    on('dvFinish', finishNow); on('dvLive', liveNow); on('dvTest', testEvent);
+    on('dvFinish', finishNow); on('dvTest', testEvent);
     on('dvUnlock', unlockAll); on('dvLock', lockAll);
     for (const b of document.querySelectorAll('[data-dvreefs]')) b.onclick = () => { S.reefs += +b.dataset.dvreefs; save(); renderLive(true); };
     on('dvZero', () => { S.reefs = 0; save(); renderLive(true); });
@@ -131,8 +119,7 @@ if (DEV) (function () {
     on('dvMine', () => done((S.mine = { last: 0 }, 'The mine has Reefs ready.')));
     on('dvReset', () => {
       if (!confirm('Wipe the dev save? (The real save is not touched.)')) return;
-      S = fresh(); const i = CHAR_ORDER.indexOf('yann'); if (i >= 0) CHAR_ORDER.splice(i, 1);
-      screen = 'hall'; done('Dev save reset.');
+      resetGame();
     });
     on('okBtn', closeModal);
   }

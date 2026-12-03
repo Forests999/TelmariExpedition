@@ -111,9 +111,8 @@ h4 { font-family: var(--pixel); font-weight: 400; font-size: 18px; margin: 2px 0
 .len.on { box-shadow: inset 0 0 0 2px var(--amber); background: #3a2a4c; }
 
 /* progress bars */
-.bar, .timer { height: 12px; background: var(--deep); border: 2px solid var(--ink); margin: 8px 0 6px; position: relative; }
-.bar i, .timer i { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, var(--amber) 0 6px, #f7c35e 6px 8px); transition: width .25s linear; }
-.timer i { background: var(--violet); }
+.bar { height: 12px; background: var(--deep); border: 2px solid var(--ink); margin: 8px 0 6px; position: relative; }
+.bar i { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, var(--amber) 0 6px, #f7c35e 6px 8px); transition: width .25s linear; }
 [data-left] { font-family: var(--pixel); font-size: 16px; }
 
 /* stash / codex */
@@ -147,7 +146,6 @@ b.who-ashala { color: #f2b66a; font-family: var(--pixel); }
 .choice:hover { box-shadow: inset 0 0 0 2px var(--amber); background: #46325f; }
 .chip { font-family: var(--pixel); font-size: 12px; padding: 1px 7px; border: 2px solid var(--ink); background: var(--deep); }
 .chip.risky { color: #f0a090; }
-.chip.safe { color: var(--muted); }
 .choice .note { flex-basis: 100%; font-size: 12px; color: var(--amber); }
 .choice:disabled, .choice.locked { opacity: .45; cursor: not-allowed; }
 .choice:disabled:hover { box-shadow: inset 0 0 0 2px var(--line); background: var(--surface2); }
@@ -224,9 +222,9 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .r-common { color: var(--muted); }
 .r-uncommon { color: #7fd0a8; }
 .r-rare { color: #c9a2ff; }
-.pickcard { flex-direction: column; align-items: flex-start; }
-.pickcard span:first-child { min-width: 0; }
-.pickcard .note { color: var(--cream); font-size: 13px; opacity: .85; }
+/* the Crude Map reroll button under an event's choices */
+.reroll { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; }
+.reroll .ico { width: 22px; height: 22px; vertical-align: -6px; }
 
 /* bring-along rows: face + name on the left, an empty box for the item on the right */
 .bagrow { padding: 6px 10px; }
@@ -273,12 +271,6 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .expwrap { position: relative; margin: 10px 0; }
 .expbub { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .expbub .bub { font-size: 12px; max-width: 62%; }
-/* Crude Map: two event cards to pick between (title, text, then rarity, stacked) */
-.choice.pickcard { display: flex; flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 6px; }
-.choice.pickcard > * { flex: none; min-width: 0; max-width: 100%; }
-.choice.pickcard > span:first-child { flex: none; }
-.choice.pickcard .note { order: 2; display: block; white-space: normal; overflow-wrap: anywhere; }
-.choice.pickcard .rar { order: 3; align-self: flex-start; margin-left: 0; }
 
 /* character profile: name on top, portrait with the tags to its right, then stats, ability, conditions, bio */
 .prof .big-tags { margin: 0; flex: 1; min-width: 0; }

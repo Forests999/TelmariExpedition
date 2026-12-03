@@ -2,10 +2,8 @@
 // Dev mode: open the game with ?dev at the end of the address. It uses its own save, so the real save is never touched (see dev.js).
 const DEV = new URLSearchParams(location.search).has('dev');
 const SAVE_KEY = 'telmari-expedition-v2' + (DEV ? '-dev' : '');
-const EVENT_TIMEOUT = 25000;  // ms to choose the live event before the team decides on its own
 const LINE_GAP = 3200;        // ms between lines of a conversation
 const LOC_ID = 'veiled_edge';
-const PROP_AHEAD = 178;       // how far ahead of the scroll an event's prop appears (screen x)
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_BASE = 5;         // items the storage holds; the Library research "Learned Storage" adds 1
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0); }
@@ -165,12 +163,11 @@ function statsHTML(id) {
 // EXPEDITIONS
 // Everything is rolled when the team sets out (from a seed), and the clock is just "start time + elapsed".
 // So the trip plays out the same whether the player watches, leaves, or closes the game.
-// Every trip has events waiting at the end (how many depends on the trip length) (e.end), the same for players who watch and players who are away.
-// It also has one live event partway through (e.live): it only matters if the page is open when it happens.
+// Events only happen at the end: they wait for the player (e.end; how many depends on the trip length), whether they watched the trip or not.
+// What a choice leads to is worked out once, when it is made, and kept on the event (ev.res).
 // =====================================================================
 function lengthOf(e) { return LOCATIONS[e.loc].lengths.find(l => l.id === e.len); }
 function diffOf(e) { return LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff) || LOCATIONS[e.loc].difficulties[0]; }
-function allEvs(e) { return [e.live].concat(e.end).filter(Boolean); }
 function carriedNames(e) { return Object.values(e.carry || {}).filter(Boolean); }
 // draw n different events from a list, rarer ones less often
 function pickEvents(pool, n, r) {
@@ -194,22 +191,9 @@ function makeExp(team, lenId, diffLevel, carry) {
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
   const nEnd = len.events[0] + Math.floor(r() * (len.events[1] - len.events[0] + 1));   // each trip length has its own range of events
-  const picks = pickEvents(pool, nEnd + 1, r);   // the first is the live event, the rest wait at the end
-  const mk = (id, extra) => Object.assign({ id, roll: r(), a: team[Math.floor(r() * team.length)], c: null, auto: false, ct: 0 }, extra);
-  let live = null;
-  if (picks.length) {
-    let t = Math.round(dur * (0.2 + r() * 0.55));
-    live = mk(picks[0], { live: true, t: Math.round(Math.max(12000, Math.min(dur - EVENT_TIMEOUT - 4000, t))) });
-  }
-  const endIds = picks.slice(1);
-  const end = endIds.map(id => {
-    const ev = mk(id, { opts: [id], picked: false });
-    // the second event a Crude Map lets the player choose instead
-    const others = pool.filter(x => x !== id && x !== picks[0] && !endIds.includes(x));
-    const alt = pickEvents(others.length ? others : pool.filter(x => x !== id), 1, r)[0];
-    if (alt) ev.opts.push(alt);
-    return ev;
-  });
+  const picks = pickEvents(pool, nEnd, r);
+  const mk = id => ({ id, roll: r(), a: team[Math.floor(r() * team.length)], c: null });
+  const end = picks.map(mk);
   // one character talks to themselves; two have their own conversations; a team of three uses the conversations of two of them
   let set = team[0];
   if (team.length > 1) {
@@ -222,15 +206,12 @@ function makeExp(team, lenId, diffLevel, carry) {
   const talk = [];
   for (let j = 0; j < len.talks && j < order.length; j++) {
     const span = pl[order[j]].length * LINE_GAP;
-    let t = Math.round(6000 + (dur - 6000) * j / len.talks + r() * 4000);
-    // keep conversations out of the time when the live event is waiting for a choice
-    if (live) for (let pass = 0; pass < 3; pass++) if (t + span > live.t - 2000 && t < live.t + EVENT_TIMEOUT + 3000) t = live.t + EVENT_TIMEOUT + 3000;
+    const t = Math.round(6000 + (dur - 6000) * j / len.talks + r() * 4000);
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, live, end, talk, carry: carry || {}, done: false, poisoned, factor };
+  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, poisoned, factor };
   // spare events: a Merchant-Caravan style result adds one of these right after itself
-  const taken = picks.concat(endIds);
-  e.bonus = pickEvents(pool.filter(x => !taken.includes(x)), 2, r).map(id => mk(id, { opts: [id], picked: true }));
+  e.bonus = pickEvents(pool.filter(x => !picks.includes(x)), 2, r).map(mk);
   return e;
 }
 function pickOrder(n, r) { const a = Array.from({ length: n }, (_, i) => i); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
@@ -257,13 +238,13 @@ function parseReq(text) {
     return { kind: 'tag', tag: s, text: s };
   });
 }
-// items of one kind the team still has to spend: carried, minus ones used up by requirements, minus Crude Maps spent on a choice of two events
+// items of one kind the team still has: carried, minus ones used up by requirements or lost, minus Crude Maps spent on rerolls
 function itemsLeft(e, name) {
   let n = carriedNames(e).filter(x => x === name).length;
-  for (const ev of allEvs(e)) {
-    if (name === 'Crude Map' && ev.two) n--;
-    if (ev.c === null || ev.missed) continue;
-    if (ev.lostNow === name) n--;   // an event made the team lose one of these
+  for (const ev of e.end || []) {
+    if (name === 'Crude Map' && ev.rerolled) n--;
+    if (ev.c === null) continue;
+    if (ev.res && ev.res.lost === name) n--;   // an event made the team lose one of these
     const ch = EVENTS[ev.id].choices[ev.c];
     if (ch.need) for (const p of parseReq(ch.need)) if ((p.kind === 'item' || p.kind === 'holding') && p.used && p.item === name) n--;
   }
@@ -302,14 +283,13 @@ function needHolders(team, need, e, tagged, ex) {
 // Poisoned characters' tags do not count. This is the team whose tags count at the moment of an event.
 function tagTeam(e, ev) {
   const bad = new Set(e.poisoned || []);
-  for (const p of allEvs(e)) {
+  for (const p of e.end) {
     if (p === ev) break;
-    if (p.c !== null && !p.missed) { const tt = tagTeam(e, p), o = outcome(p, tt); if (o.cond === 'poisoned') for (const id of condTargets(p, o, tt)) bad.add(id); }
+    if (p.c !== null && p.res.cond === 'poisoned') for (const id of p.res.targets) bad.add(id);
   }
   return e.team.filter(id => !bad.has(id));
 }
 function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
-function defIndex(ev) { return EVENTS[ev.id].choices.findIndex(ch => ch.def); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
 function riskInfo(ch, team, e) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
@@ -332,60 +312,68 @@ function riskInfo(ch, team, e) {
   }
   return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
-function outcome(ev, team) {
-  const ch = EVENTS[ev.id].choices[ev.c];
-  let o;
-  if (ch.risk) { const ok = ev.roll < riskInfo(ch, team, S.exp).chance; o = Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); }
-  else o = Object.assign({ ok: true }, ch.out);
-  if (o.perChar && o.reefs) o.reefs *= S.exp.team.length;   // paid once for every character on the trip
-  if (o.loseItem) { if (ev.lost) { o.lost = ev.lost; delete o.reefs; } }   // an item is lost; the reefs only apply when there is nothing to lose
-  return o;
-}
-// what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing)
-function lostItem(e, ev) { return (e.carry || {})[ev.a] || (e.carry || {}).satchel || null; }
-// the character who gets the condition from an event result: {a}, or the {t} character if `who: 't'`
-// who {t} and {u} are for a choice: the characters that met its requirement, or (for a risky option) the ones who earned its active bonuses; the rest fall back to {a}, then the others
-function tokenIds(ev, team) {
-  const e = S.exp, ch = EVENTS[ev.id].choices[ev.c];
-  let hs = [];
-  if (ch && ch.need) hs = needHolders(team, ch.need) || [];
-  else if (ch && ch.risk) hs = riskInfo(ch, team, e).tags;
-  return hs;
-}
-// the characters who get the condition from a result: everyone ('all'), the first two named ('tu'), the first named ('t'), or {a}
-function condTargets(ev, o, team) {
-  const e = S.exp, ids = tokenIds(ev, team), order = ids.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, i, arr) => arr.indexOf(id) === i);
-  if (o.who === 'all') return e.team.slice();
-  if (o.who === 'tu') return order.slice(0, 2);
-  if (o.who === 't') return [order[0]];
-  return [ev.a];
-}
-function fill(text, ev, team) {
-  const ch = EVENTS[ev.id].choices[ev.c], a = CHARACTERS[ev.a].short, other = team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
-  const hs = tokenIds(ev, team), nm = i => hs[i] ? CHARACTERS[hs[i]].short : (ch && ch.risk && i === 1 ? b : a);
-  return (text || '').replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{t\}/g, hs[0] ? nm(0) : a).replace(/\{u\}/g, nm(1));
-}
-function eventEnd(ev, el) { return ev.c !== null ? ev.ct : el; }
-// time actually spent walking (the team stops while the live event waits for a choice)
-function walkTime(e, el) {
-  const ev = e.live;
-  if (!ev || ev.t >= el) return el;
-  return el - (Math.min(eventEnd(ev, el), el) - ev.t);
-}
-function chooseEvent(ev, i, auto) {
-  const e = S.exp; if (!e || ev.c !== null) return;
-  ev.c = i; ev.auto = !!auto;
-  const chs = EVENTS[ev.id].choices[i];
-  if (JSON.stringify(chs).includes('loseItem')) ev.lost = lostItem(e, ev);
-  ev.ct = ev.live ? (auto ? Math.min(ev.t + EVENT_TIMEOUT, e.dur) : Math.max(ev.t, elapsed(e))) : e.dur;
-  const o0 = outcome(ev, tagTeam(e, ev));
-  if (o0.lost) ev.lostNow = o0.lost;
-  // a result can add one more event right after this one
-  if (!ev.extraGiven && o0.extra) {
-    ev.extraGiven = true;
-    const more = (e.bonus || []).shift();
-    if (more) { if (ev.live) e.end.unshift(more); else e.end.splice(e.end.indexOf(ev) + 1, 0, more); }
+// what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing left to lose)
+function lostItem(e, ev) { return [(e.carry || {})[ev.a], (e.carry || {}).satchel].find(n => n && itemsLeft(e, n) > 0) || null; }
+// Work out what choice i leads to. Called once, before the choice is recorded (so an item it uses up still counts),
+// and the answer is stored on the event: nothing that changes later can alter it.
+//   {t} and {u} = the characters that met the requirement, or (risky) the ones who earned its active bonuses; the rest fall back to {a}, then the others
+//   targets = who gets the condition: everyone ('all'), the first two named ('tu'), the first named ('t'), or {a}
+function resolve(e, ev, i) {
+  const team = tagTeam(e, ev), ch = EVENTS[ev.id].choices[i];
+  let o, hs = [];
+  if (ch.risk) {
+    const ri = riskInfo(ch, team, e), ok = ev.roll < ri.chance;
+    o = Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); hs = ri.tags;
+  } else {
+    o = Object.assign({ ok: true }, ch.out);
+    if (ch.need) hs = needHolders(team, ch.need, e) || [];
   }
+  // a character travelling alone cannot go missing
+  if (o.cond === 'missing' && e.team.length === 1) { delete o.cond; o.text = o.soloText || o.text; }
+  if (o.perChar && o.reefs) o.reefs *= e.team.length;   // paid once for every character on the trip
+  if (o.loseItem) { const lost = lostItem(e, ev); if (lost) { o.lost = lost; delete o.reefs; } }   // the reefs only apply when there is nothing to lose
+
+  const a = CHARACTERS[ev.a].short, other = team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
+  const name = n => hs[n] ? CHARACTERS[hs[n]].short : (ch.risk && n === 1 ? b : a);
+  const text = (o.text || '').replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{t\}/g, name(0)).replace(/\{u\}/g, name(1));
+
+  const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
+  const targets = !o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a];
+  return { ok: o.ok, text, reefs: o.reefs, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost };
+}
+function chooseEvent(ev, i) {
+  const e = S.exp; if (!e || ev.c !== null) return;
+  ev.res = resolve(e, ev, i); ev.c = i;
+  // a result can add one more event right after this one
+  if (ev.res.extra) {
+    const k = (e.bonus || []).findIndex(b => !e.end.some(x => x.id === b.id));   // a reroll may already have brought a spare onto the trip
+    if (k >= 0) e.end.splice(e.end.indexOf(ev) + 1, 0, e.bonus.splice(k, 1)[0]);
+  }
+  save();
+}
+// A Crude Map swaps the event the team is facing for a different one (once per event). The map is used up.
+function rerollEvent(ev) {
+  const e = S.exp; if (!e || ev.c !== null || ev.rerolled || itemsLeft(e, 'Crude Map') < 1) return false;
+  const pool = LOCATIONS[e.loc].events.concat(diffOf(e).events || []);
+  // prefer an event this trip has not used; if there is none left, one that is not already in the list
+  const seen = e.end.concat(e.bonus || []).reduce((l, x) => l.concat(x.id, x.was || []), []);
+  let left = pool.filter(id => !seen.includes(id));
+  if (!left.length) left = pool.filter(id => !e.end.some(x => x.id === id));
+  if (!left.length) left = pool.filter(id => id !== ev.id);
+  const id = pickEvents(left, 1, rng((e.seed + 7919 * (e.end.indexOf(ev) + 1)) >>> 0))[0];
+  if (!id) return false;
+  ev.was = ev.id; ev.id = id; ev.rerolled = true; save();
+  return true;
+}
+// A trip saved by v0.23 or earlier can hold a mid-trip event, and decided events with no stored result
+function upgradeTrip() {
+  const e = S.exp; if (!e) return;
+  if (e.live && e.live.c !== null && !e.live.missed) e.end.unshift(e.live);
+  delete e.live;
+  for (const ev of e.end) if (ev.two) { ev.rerolled = true; delete ev.two; }
+  const old = e.end.filter(ev => ev.c !== null && !ev.res).map(ev => [ev, ev.c]);
+  for (const [ev] of old) ev.c = null;
+  for (const [ev, i] of old) { ev.res = resolve(e, ev, i); ev.c = i; }
   save();
 }
 function lootText(o) {
@@ -401,34 +389,34 @@ function lootText(o) {
 // everything gained from the events decided so far on this trip
 function tally(e) {
   const T = { reefs: 0, conds: [], items: {}, noTired: false };
-  for (const ev of allEvs(e)) {
-    if (ev.c === null || ev.missed) continue;
-    const tt = tagTeam(e, ev), o = outcome(ev, tt);
+  for (const ev of e.end) {
+    if (ev.c === null) continue;
+    const o = ev.res;
     T.reefs += o.reefs || 0;
     if (o.item) T.items[o.item] = (T.items[o.item] || 0) + 1;
     if (o.noTired) T.noTired = true;
-    if (o.cond) for (const id of condTargets(ev, o, tt)) T.conds.push({ id, cond: o.cond });
+    if (o.cond) for (const id of o.targets) T.conds.push({ id, cond: o.cond });
   }
   return T;
 }
-function convoList(set) { return set === 'pair' ? DIALOGUE.pair : DIALOGUE.pairs[set] || DIALOGUE.solo[set]; }
+// the conversations for a set of speakers. A pair with none written uses each one's solo lines; a character with no lines at all just stays quiet.
+function convoList(set) {
+  if (set === 'pair') return DIALOGUE.pair;
+  return DIALOGUE.pairs[set] || set.split('+').reduce((l, id) => l.concat(DIALOGUE.solo[id] || []), []);
+}
 function convo(k) { return convoList(k.set)[k.i]; }
 // The story log up to a moment in the trip. The events at the end only appear once they have been decided.
 function buildLog(e, upTo) {
   const L = LOCATIONS[e.loc], out = [];
   out.push({ t: 0, kind: 'note', text: `${names(e.team)} set${e.team.length > 1 ? '' : 's'} out from Seneo, heading for the ${L.name}.` });
   for (const k of e.talk) convo(k).forEach(([who, text], n) => out.push({ t: k.t + n * LINE_GAP, kind: 'say', who, text }));
-  const add = (ev, t0, tr) => {
-    const E = EVENTS[ev.id];
-    out.push({ t: t0, kind: 'event', title: E.title, text: E.text });
-    if (ev.c !== null) {
-      const tt = tagTeam(e, ev), ch = E.choices[ev.c], o = outcome(ev, tt);
-      out.push({ t: tr, kind: 'result', auto: ev.auto, choice: ch.label, text: fill(o.text, ev, tt), loot: lootText(o), bad: !o.ok });
-    }
-  };
-  if (e.live && !e.live.missed) add(e.live, e.live.t, e.live.ct);
   if (upTo >= e.dur) out.push({ t: e.dur, kind: 'note', text: 'The team turns for home.' });
-  e.end.forEach((ev, i) => { if (ev.c !== null) add(ev, e.dur + 1 + i * 2, e.dur + 2 + i * 2); });
+  e.end.forEach((ev, i) => {
+    if (ev.c === null) return;
+    const E = EVENTS[ev.id], o = ev.res;
+    out.push({ t: e.dur + 1 + i * 2, kind: 'event', title: E.title, text: E.text });
+    out.push({ t: e.dur + 2 + i * 2, kind: 'result', choice: E.choices[ev.c].label, text: o.text, loot: lootText(o), bad: !o.ok });
+  });
   return out.filter(x => x.t <= upTo).sort((a, b) => a.t - b.t);
 }
 function logHTML(list) {
@@ -436,22 +424,17 @@ function logHTML(list) {
     const ts = `<span class="ts">${fmt(Math.min(x.t, 1e9))}</span>`;
     if (x.kind === 'say') return `<p class="l-say">${ts}<b class="who-${x.who}">${CHARACTERS[x.who].short}:</b> ${esc(x.text)}</p>`;
     if (x.kind === 'event') return `<p class="l-event">${ts}<b>${esc(x.title)}.</b> ${esc(x.text)}</p>`;
-    if (x.kind === 'result') return `<p class="l-result${x.bad ? ' bad' : ''}">${ts}<i>${x.auto ? 'Nobody chose, so the team went with: ' : ''}${esc(x.choice)}.</i> ${esc(x.text)}${x.loot ? `<span class="loot">${x.loot}</span>` : ''}</p>`;
+    if (x.kind === 'result') return `<p class="l-result${x.bad ? ' bad' : ''}">${ts}<i>${esc(x.choice)}.</i> ${esc(x.text)}${x.loot ? `<span class="loot">${x.loot}</span>` : ''}</p>`;
     return `<p class="l-note">${ts}${esc(x.text)}</p>`;
   }).join('');
 }
 
-// The events at the end, one after another (a Crude Map lets an event be a choice between two events)
+// The events at the end, one after another
 function nextEnd() {
   const e = S.exp; if (!e) return;
   const i = e.end.findIndex(ev => ev.c === null);
   if (i < 0) { finishTrip(); return; }
-  const ev = e.end[i];
-  if (!ev.picked) {
-    if (ev.opts.length > 1 && itemsLeft(e, 'Crude Map') > 0) { showPick(ev, i); return; }
-    ev.picked = true; save();
-  }
-  openEvent(ev, i);
+  openEvent(e.end[i], i);
 }
 // Bring the team home: pay out, then show the report
 function finishTrip() {
@@ -470,13 +453,13 @@ function finishTrip() {
   const spentNames = {};
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
   const back = [];
-  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }  const used = e.end.filter(ev => ev.two).length;
-  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, used, log: buildLog(e, 1e9), hardy };
+  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
+  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
   // items an event made the team lose are not "used up": list them as lost
   rep.lost = {};
-  for (const ev of allEvs(e)) if (ev.lostNow) { rep.lost[ev.lostNow] = (rep.lost[ev.lostNow] || 0) + 1; if (rep.spent[ev.lostNow]) { rep.spent[ev.lostNow]--; if (!rep.spent[ev.lostNow]) delete rep.spent[ev.lostNow]; } }
+  for (const ev of e.end) { const n = ev.res && ev.res.lost; if (!n) continue; rep.lost[n] = (rep.lost[n] || 0) + 1; if (rep.spent[n]) { rep.spent[n]--; if (!rep.spent[n]) delete rep.spent[n]; } }
   S.reefs += rep.reefs;
   addItems(back);
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
@@ -497,17 +480,19 @@ function finishTrip() {
 // =====================================================================
 // MODALS (event choices, reports, profiles, menu)
 // =====================================================================
-let modalKind = null, modalEv = null, modalLock = false;
+let modalKind = null, modalLock = false;
 function openModal(html, kind, lock) { const m = $('modal'); m.innerHTML = `<div class="sheet ${kind}">${html}</div>`; m.hidden = false; modalKind = kind; modalLock = !!lock; }
-function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; modalKind = null; modalEv = null; modalLock = false; }
+function closeModal() { $('modal').hidden = true; $('modal').innerHTML = ''; modalKind = null; modalLock = false; }
+// closing by tapping outside or pressing Escape: after a report, still ask about items that did not fit in storage
+function dismissModal() { const report = modalKind === 'report'; closeModal(); if (report) checkPending(); }
 function rarityChip(id) { const r = EVENTS[id].rarity || 'common'; return `<span class="rar r-${r}">${RARITY[r].name}</span>`; }
-// the live event (has a countdown) and the events at the end (no hurry)
+// one of the events waiting at the end (no hurry)
 function openEvent(ev, idx) {
-  const e = S.exp, E = EVENTS[ev.id], def = defIndex(ev);
+  const e = S.exp, E = EVENTS[ev.id];
   const tt = tagTeam(e, ev), poisonedNow = e.team.filter(id => !tt.includes(id));
+  const maps = itemsLeft(e, 'Crude Map');
   const btns = choicesFor(ev, tt).map(({ i, ch, locked }) => {
     let chips = '', note = '';
-    if (i === def && !E.noSafeLabel) chips = '<span class="chip safe">Safe</span>';
     if (ch.risk) {
       const ri = riskInfo(ch, tt, e);
       chips = `<span class="chip risky">${Math.round(ri.chance * 100)}%</span>`;
@@ -521,42 +506,24 @@ function openEvent(ev, idx) {
     if (ch.need && locked) return `<button class="choice locked" data-i="${i}" disabled><span>???</span></button>`;
     return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
   }).join('');
-  const live = !!ev.live;
-  openModal(`<p class="kicker">${live ? 'Something on the road · live' : 'Something on the road'} ${rarityChip(ev.id)}</p><h2>${esc(E.title)}</h2>
-    ${live ? '' : `<p class="sub">Event ${idx + 1} of ${e.end.length}</p>`}
+  openModal(`<p class="kicker">Something on the road ${rarityChip(ev.id)}</p><h2>${esc(E.title)}</h2>
+    <p class="sub">Event ${idx + 1} of ${e.end.length}</p>
     <p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
     ${poisonedNow.length ? `<p class="hint bad">${names(poisonedNow)} ${poisonedNow.length > 1 ? 'are' : 'is'} poisoned, so their tags do not count.</p>` : ''}
-    ${live ? `<div class="timer"><i id="evBar"></i></div>
-    <p class="hint">If nobody chooses in <b id="evLeft"></b>, the team will: <i>${esc(E.choices[def].label)}</i>.</p>` : ''}`, 'event', true);
-  modalEv = live ? ev : null;
-  for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i, false); showResult(ev); };
-  updateEventTimer();
-}
-// With a Crude Map: pick which of two events the team meets
-function showPick(ev, idx) {
-  const e = S.exp;
-  const cards = ev.opts.map((id, j) => `<button class="choice pickcard" data-j="${j}"><span><b>${esc(EVENTS[id].title)}</b></span>${rarityChip(id)}<small class="note">${esc(EVENTS[id].text)}</small></button>`).join('');
-  openModal(`<p class="kicker">${icon('Crude Map')}Crude Map</p><h2>Two paths ahead</h2><p class="sub">Event ${idx + 1} of ${e.end.length}</p>
-    <p class="story">The map shows two things the team could meet here. Which way do they go?</p>
-    <div class="choices">${cards}</div><p class="hint">The Crude Map is used up.</p>`, 'event', true);
-  for (const b of document.querySelectorAll('.pickcard')) b.onclick = () => { ev.id = ev.opts[+b.dataset.j]; ev.two = true; ev.picked = true; save(); openEvent(ev, idx); };
+    ${ev.rerolled ? '<p class="hint">A Crude Map led the team here.</p>'
+      : maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : ''}`, 'event', true);
+  for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
+  if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
 }
 function showResult(ev) {
-  const e = S.exp, E = EVENTS[ev.id], tt = tagTeam(e, ev), o = outcome(ev, tt), ch = E.choices[ev.c], live = !!ev.live;
-  openModal(`<p class="kicker">${ev.auto ? 'Time ran out, so the team chose' : 'You chose'}</p><h2>${esc(ch.label)}</h2>
-    <p class="story${o.ok ? '' : ' bad'}">${esc(fill(o.text, ev, tt))}</p>
+  const e = S.exp, o = ev.res, ch = EVENTS[ev.id].choices[ev.c];
+  openModal(`<p class="kicker">You chose</p><h2>${esc(ch.label)}</h2>
+    <p class="story${o.ok ? '' : ' bad'}">${esc(o.text)}</p>
     ${lootText(o) ? `<p class="loot">${lootText(o)}</p>` : ''}
-    <button class="big" id="okBtn">${!live && e.end.some(x => x.c === null) ? 'Next' : (live ? 'Continue' : 'See the report')}</button>`, 'result', !live);
-  modalEv = null;
-  $('okBtn').onclick = () => { if (live) closeModal(); else nextEnd(); };
+    <button class="big" id="okBtn">${e.end.some(x => x.c === null) ? 'Next' : 'See the report'}</button>`, 'result', true);
+  $('okBtn').onclick = nextEnd;
   renderLive(true);
-}
-function updateEventTimer() {
-  if (modalKind !== 'event' || !modalEv || !S.exp) return;
-  const left = modalEv.t + EVENT_TIMEOUT - elapsed(S.exp);
-  const bar = $('evBar'); if (bar) bar.style.width = Math.max(0, left / EVENT_TIMEOUT * 100) + '%';
-  const tx = $('evLeft'); if (tx) tx.textContent = Math.ceil(Math.max(0, left) / 1000) + 's';
 }
 function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
@@ -572,7 +539,7 @@ function showReport(rep) {
     <ul class="rewards">${rows.join('')}</ul>
     <details><summary>Read the full field log</summary><div class="log">${logHTML(rep.log)}</div></details>
     <button class="big" id="okBtn">Done</button>`, 'report');
-  $('okBtn').onclick = () => { closeModal(); checkPending(); };
+  $('okBtn').onclick = dismissModal;
 }
 // Storage is full: the player chooses what to throw away
 function checkPending() { if (S.pend.length && modalKind === null) openTrash(); }
@@ -687,16 +654,18 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.23</p>
-    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you at the end (longer trips have more). If you are watching, one more can happen along the way. Each event has a safe option, a risky one, and sometimes a special one that needs the right person. Characters chat as they walk.</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.24</p>
+    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
   $('resetBtn').onclick = () => {
-    if (now() - resetArmed < 4000) { S = fresh(); save(); closeModal(); screen = 'hall'; render(); toast('Save reset.'); return; }
+    if (now() - resetArmed < 4000) { resetGame(); return; }
     resetArmed = now(); $('resetBtn').textContent = 'Tap again to wipe everything';
   };
 }
+// wipe the save and reload the page, so nothing left in memory (such as unlocked characters) survives
+function resetGame() { S = fresh(); save(); location.reload(); }
 let toastT = 0;
 function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 3200); }
 
@@ -1003,7 +972,7 @@ function planHTML() {
     <p class="hint">Longer trips end with more events, and you find out how many when they happen. Pay is the base Reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
-    <p class="hint">Items come out of storage and come back with the team. A Crude Map lets one of the end events be a choice between two.</p>
+    <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len).min, plan.team)) : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
@@ -1100,29 +1069,16 @@ function renderLive(force) {
 }
 
 // =====================================================================
-// THE CLOCK: the live event, and the trip ending (4 times a second)
+// THE CLOCK: daily things, countdowns, and the trip ending (4 times a second)
 // =====================================================================
 function tick() {
   dailyBonus();
   mineTimer(); libTimer();
   const e = S.exp;
-  if (e) {
-    const el = now() - e.start, lv = e.live;
-    if (lv && lv.c === null && el >= lv.t) {
-      if (el >= lv.t + EVENT_TIMEOUT || el >= e.dur) {
-        // the time to choose is over. If nobody was watching (page closed), the event simply passed by.
-        const wasOpen = modalEv === lv;
-        if (!wasOpen) lv.missed = true;
-        chooseEvent(lv, defIndex(lv), true);
-        if (wasOpen) showResult(lv);
-      } else if (modalEv !== lv && modalKind !== 'event') openEvent(lv, 0);
-    }
-    if (el >= e.dur && !e.done) {
-      e.done = true; save();
-      toast(`${names(e.team)} ${e.team.length > 1 ? 'are' : 'is'} back in Seneo!`);
-      render();
-    }
-    updateEventTimer();
+  if (e && !e.done && now() - e.start >= e.dur) {
+    e.done = true; save();
+    toast(`${names(e.team)} ${e.team.length > 1 ? 'are' : 'is'} back in Seneo!`);
+    render();
   }
   renderLive(false);
 }
@@ -1143,7 +1099,8 @@ function updateHall(dt, t) {
     const d = h.tx - h.x;
     if (Math.abs(d) < 1) {
       h.wait = 1500 + Math.random() * 4500; h.walkT = 0;
-      if (Math.random() < 0.3 && !CHAR_ORDER.some(o => HW[o].say)) { const lines = DIALOGUE.hall[id]; h.say = lines[Math.floor(Math.random() * lines.length)]; h.sayT = t + 3500; }
+      const lines = DIALOGUE.hall[id] || [];
+      if (lines.length && Math.random() < 0.3 && !CHAR_ORDER.some(o => HW[o].say)) { h.say = lines[Math.floor(Math.random() * lines.length)]; h.sayT = t + 3500; }
     } else { h.face = Math.sign(d); h.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.025); h.walkT += dt; }
   }
 }
@@ -1174,30 +1131,15 @@ function drawShopScene(t) {
   const lines = DIALOGUE.shop, ph = t % 11000;
   if (ph < 3600) bubbles.push({ x: SHOP.x + 70, y: SHOP.counter - 55, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
 }
-function expFX(e, el) {
-  const dif = LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff);
-  const fx = { props: [], weather: null, k: 0, river: !!(dif && dif.river) };
-  const ev = e.live;
-  if (ev && ev.t <= el && !ev.missed) {
-    const sc = EVENTS[ev.id].scene, at = walkTime(e, ev.t) * DES.speed;
-    if (sc === 'veil' || sc === 'rain' || sc === 'desert fog') {
-      const end = eventEnd(ev, el); let k = 0;
-      if (el <= end) k = Math.min(1, (el - ev.t) / 2000); else k = Math.max(0, 1 - (el - end) / 5000);
-      if (k > fx.k) { fx.k = k; fx.weather = sc === 'desert fog' ? 'fog' : sc; }
-    } else if (sc) fx.props.push({ kind: sc, x: at + PROP_AHEAD });
-  }
-  return fx;
-}
 function teamXs(n) { return n > 2 ? [150, 126, 102] : n > 1 ? [150, 126] : [140]; }
 // draws the walking expedition onto the given canvas context
 function drawExpedition(c, t) {
-  const e = S.exp, el = elapsed(e), wt = walkTime(e, el), scroll = wt * DES.speed;
-  const fx = expFX(e, el);
-  const waiting = (e.live && !e.live.missed && e.live.t <= el && eventEnd(e.live, el) >= el) || el >= e.dur;
+  const e = S.exp, el = elapsed(e), scroll = el * DES.speed;
+  const home = el >= e.dur;
   const xs = teamXs(e.team.length);
-  const chars = e.team.map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: waiting ? 0 : 1 + (Math.floor(wt / 150) % 4), face: el >= e.dur ? -1 : 1, blink: blinkOf(id, t), t }) }));  drawDesert(c, t, scroll, fx, chars);
+  const chars = e.team.map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: home ? 0 : 1 + (Math.floor(el / 150) % 4), face: home ? -1 : 1, blink: blinkOf(id, t), t }) }));
+  drawDesert(c, t, scroll, { props: [], river: !!diffOf(e).river }, chars);
   drawDust(c, t);
-  drawWeather(c, t, fx.weather, fx.k);
 }
 // draws the walking expedition into the canvas in the panel (under the progress bar), if it is on screen
 function drawExpView(t) {
@@ -1291,9 +1233,10 @@ function buildTabs() {
   $('tabs').innerHTML = list.map(([id, name]) => `<button class="tab${id === on ? ' on' : ''}" data-tab="${id}">${name}</button>`).join('');
   for (const b of document.querySelectorAll('#tabs .tab')) b.onclick = () => { screen = b.dataset.tab; render(); };
 }
-$('modal').addEventListener('click', ev => { if (ev.target.id === 'modal' && !modalLock) closeModal(); });
-document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && modalKind && !modalLock) closeModal(); });
+$('modal').addEventListener('click', ev => { if (ev.target.id === 'modal' && !modalLock) dismissModal(); });
+document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && modalKind && !modalLock) dismissModal(); });
 window.addEventListener('resize', fitView);
+upgradeTrip();
 fitView(); render();
 setInterval(tick, 250); tick();
 requestAnimationFrame(frame);
