@@ -75,12 +75,14 @@ const ITEMS = {
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
-  'Pillow': { sell: 1, text: 'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
+  'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +1 Stamina and +1 Combat (up to 10) for the rest of the day. It does not stack.' },
+  'Pillow': { sell: 1, text:'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
-// ---- The Alchemy Lab: what the player can craft, and what it costs in Reefs (more will come later) ----
-const CRAFTS = [{ name: 'Acidic Concoction', cost: 10 }, { name: 'Herbal Remedy', cost: 10 }];
+// ---- The Alchemy Lab: what the player can craft (more will come later). ing = Alchemical Ingredients, reefs = Reefs ----
+const CRAFTS = [{ name: 'Acidic Concoction', ing: 10 }, { name: 'Herbal Remedy', ing: 20, reefs: 5 }, { name: 'Hardiness', ing: 20, reefs: 5 }];
+const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
 const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }];
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once

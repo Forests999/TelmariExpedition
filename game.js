@@ -33,7 +33,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 } }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 }, ing: 0, lab: { last: 0 }, tonic: {} }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -89,7 +89,10 @@ const ROSE_CHARISMA = 3;       // Mutated Desert Rose held by a Herbalist: +3 Ch
 const FOOT_BONUS = 0.05;       // Rabbit's Foot: a tag bonus for the holder is this much bigger
 // a stat before anything temporary: the character's own number plus any permanent Trophy boosts (S.boost[id][stat]), up to 10
 function baseStat(id, k) { return Math.min(10, CHARACTERS[id].stats[k] + (((S.boost || {})[id] || {})[k] || 0)); }
-const poisonMs = id => Math.max(5, (10 - baseStat(id, 'stamina')) * 10) * 60000;   // Poisoned: (10 - Stamina) x 10 minutes, at least 5
+// the Hardiness potion: +1 Stamina and +1 Combat until the day ends. S.tonic[id] = the day it was taken, so it cannot stack.
+const hasTonic = id => (S.tonic || {})[id] === todayKey();
+const tonicBonus = (id, k) => (k === 'stamina' || k === 'combat') && hasTonic(id) ? TONIC_STAT : 0;
+const poisonMs = id => Math.max(5, (10 - Math.min(10, baseStat(id, 'stamina') + tonicBonus(id, 'stamina'))) * 10) * 60000;   // Poisoned: (10 - Stamina) x 10 minutes, at least 5
 function nextMidnight() { const d = new Date(); d.setHours(24, 0, 0, 0); return +d; }
 const CONDS = {
   tired: { name: 'Tired', cls: 'c-tired' },
@@ -125,7 +128,7 @@ function stacks(id, k) {
 }
 // a stat as it counts right now (Ashamed lowers Charisma)
 function effStat(id, k) {
-  let v = baseStat(id, k);
+  let v = Math.min(10, baseStat(id, k) + tonicBonus(id, k));
   const e = S.exp, on = !!(e && e.team.includes(id)), held = on ? (e.carry || {})[id] : null;
   // Map Enthusiast: +1 to every stat while the character carries a Crude Map that is not used up
   if (on && held === 'Crude Map' && (CHARACTERS[id].ability || {}).name === 'Map Enthusiast' && itemsLeft(e, 'Crude Map') > 0) v = Math.min(10, v + MAP_STAT);
@@ -138,7 +141,8 @@ function effStat(id, k) {
 function condTime(k, ms) { return k === 'cursed' || k === 'missing' || k === 'inspired' ? '' : k === 'tired' || k === 'ashamed' ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('');
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('')
+    + (hasTonic(id) ? `<i class="cond c-inspired" tabindex="0" data-tip="${esc('+' + TONIC_STAT + ' Stamina and +' + TONIC_STAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow ? '' : ' · until tomorrow'}</i>` : '');
 }
 function giveCond(id, kind) {
   const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
@@ -578,14 +582,14 @@ function openTrash() {
 }
 function showItem(i) {
   const name = S.store[i]; if (!name) return;
-  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Trophy': 'Give it to someone…' }[name];
+  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Trophy': 'Give it to someone…' }[name];
   openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2></div></div>
     <p class="story">${esc((ITEMS[name] || {}).text || '')}</p>
     <p class="hint">${canSell(name) ? 'Sells for ' + reefText(ITEMS[name].sell) + ' at the Shop.' : 'Cannot be sold.'}</p>
     ${use ? `<button class="big" id="useBtn">${use}</button>` : ''}
     <div class="row"><button class="ghost danger" id="trashBtn">Throw away</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
-  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Trophy': () => useTrophy(i) }[name])();
+  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Hardiness': () => useTonic(i), 'Trophy': () => useTrophy(i) }[name])();
   let armed = 0;
   $('trashBtn').onclick = () => {
     if (now() - armed < 4000) { S.store.splice(i, 1); save(); closeModal(); render(); return; }
@@ -627,6 +631,22 @@ function useRemedy(i) {
     toast(CHARACTERS[b.dataset.id].short + (conds(b.dataset.id).injured ? ' feels a little better.' : ' is back on their feet.'));
   };
 }
+// Hardiness: +1 Stamina and Combat for the rest of the day, for a character who is at the base and not already under it
+function useTonic(i) {
+  const opts = CHAR_ORDER.filter(id => status(id) !== 'away' && !hasTonic(id));
+  openModal(`<p class="kicker">${icon('Hardiness')}Hardiness</p><h2>Who drinks it?</h2>
+    <p class="story">${opts.length ? 'It gives +1 Stamina and +1 Combat (up to 10) for the rest of the day to a character who is at the base.' : 'Nobody at the base can take it right now. It does not stack.'}</p>
+    <div class="choices">${opts.map(id => `<button class="choice" data-id="${id}"><span>${esc(CHARACTERS[id].name)}</span></button>`).join('')}</div>
+    <button class="ghost" id="okBtn">Cancel</button>`, 'info');
+  $('okBtn').onclick = closeModal;
+  for (const b of document.querySelectorAll('#modal .choice')) b.onclick = () => {
+    const id = b.dataset.id;
+    if (S.store[i] !== 'Hardiness' || hasTonic(id)) return;
+    S.tonic = S.tonic || {}; S.tonic[id] = todayKey();
+    S.store.splice(i, 1); save(); closeModal(); render();
+    toast(CHARACTERS[id].short + ' feels hardier for the rest of the day.');
+  };
+}
 // Trophy: pick a character, then the stat to raise by 1 for good (up to 10)
 function useTrophy(i) {
   openModal(`<p class="kicker">${icon('Trophy')}Trophy</p><h2>Who gets it?</h2>
@@ -664,7 +684,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.28</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.29</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -889,20 +909,40 @@ function mineTimer() {
   if (w) i.textContent = 'The next share will be ready in ' + fmt(w) + '.';
 }
 
-// ---- the Alchemy Lab: spend Reefs to craft items of the magick variety (more recipes will come later) ----
+// ---- the Alchemy Lab: spend Alchemical Ingredients (and sometimes Reefs) to craft items of the magick variety (more recipes will come later) ----
+// every 4 hours the lab has Ingredients to collect; like the mine, they do not pile up
+const LAB_EVERY = 4 * 3600 * 1000, LAB_YIELD = 2;
+const labWait = () => Math.max(0, ((S.lab && S.lab.last) || 0) + LAB_EVERY - Date.now());
+const ingText = n => n + (n === 1 ? ' Ingredient' : ' Ingredients');
+const craftCost = c => ingText(c.ing) + (c.reefs ? ' + ' + reefText(c.reefs) : '');
+function collectLab() {
+  if (labWait() > 0) return;
+  S.lab = { last: Date.now() }; S.ing += LAB_YIELD; save(); render();
+  toast('Gathered ' + ingText(LAB_YIELD) + '.');
+}
+function labTimer() {
+  if (screen !== 'lab') return;
+  const w = labWait(), b = $('labGo'), i = $('labInfo'); if (!b || !i) return;
+  if (!w && b.disabled) { render(); return; }
+  if (w) i.textContent = 'More Alchemical Ingredients will be ready in ' + fmt(w) + '.';
+}
 function labHTML() {
-  const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make · ${reefText(c.cost)}</span></button>`).join('');
+  const w = labWait();
+  const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make<br>${icon('ingredients')}${c.ing}${c.reefs ? ' ' + icon('reefs') + c.reefs : ''}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory</p><h2>The Alchemy Lab</h2></div></div>
     <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
+    <p class="hint" id="labInfo">${w ? 'More Alchemical Ingredients will be ready in ' + fmt(w) + '.' : 'Alchemical Ingredients are ready.'}</p>
+    <button class="big" id="labGo"${w ? ' disabled' : ''}>Collect · ${ingText(LAB_YIELD)}</button>
+    <p class="hint">Ingredients can be collected every 4 hours. They do not pile up while you are away.</p>
     <h3>Craft</h3><div class="sell">${rows}</div>
-    <p class="hint">Reagents cost Reefs. More recipes will come later. Crafted items go into your storage.</p>
+    <p class="hint">Recipes use Alchemical Ingredients, and some also cost Reefs. Crafted items go into your storage.</p>
     ${storageHTML()}`;
 }
 function craft(name) {
   const c = CRAFTS.find(x => x.name === name); if (!c) return;
-  if (S.reefs < c.cost) { toast('That costs ' + reefText(c.cost) + '. You do not have enough.'); return; }
+  if (S.ing < c.ing || S.reefs < (c.reefs || 0)) { toast('That costs ' + craftCost(c) + '. You do not have enough.'); return; }
   if (S.store.length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
-  S.reefs -= c.cost; S.store.push(name); save(); render();
+  S.ing -= c.ing; S.reefs -= c.reefs || 0; S.store.push(name); save(); render();
   toast('Crafted ' + name + '.');
 }
 // ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
@@ -1068,6 +1108,7 @@ function wire() {
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
   on('mineGo', collectMine);
+  on('labGo', collectLab);
   on('libGo', collectLore);
   on('sellOpen', openSell);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
@@ -1107,6 +1148,7 @@ function setupSellDrag() {
 
 function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;
+  $('ingPurse').innerHTML = `${icon('ingredients')}<b>${S.ing}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
   for (const el of document.querySelectorAll('[data-cond]')) { const h = condsHTML(el.dataset.cond) || (el.dataset.none ? '<span class="hint">None</span>' : ''); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
   const e = S.exp;
@@ -1122,7 +1164,7 @@ function renderLive(force) {
 // =====================================================================
 function tick() {
   dailyBonus();
-  mineTimer(); libTimer();
+  mineTimer(); libTimer(); labTimer();
   const e = S.exp;
   if (e && !e.done && now() - e.start >= e.dur) {
     e.done = true; save();

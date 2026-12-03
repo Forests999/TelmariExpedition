@@ -337,7 +337,11 @@ function portrait(id, scale) {
 const ICON_PIX = {
   reefs: { pal: { H: '#ffd6c6', L: '#f7a08a', M: '#e8806a', D: '#c45a48', d: '#8a3a3a' },   // a round piece of coral with polyp spots
     rows: ['..LLM..', '.LHLMM.', 'LHLMDMD', 'LLMMMMd', 'MDMMDMd', '.MMMDd.', '..Ddd..'] },
-  satchel: { pal: { S: '#5a3a22', A: '#c8925e', B: '#a8744a', b: '#8a5a34', c: '#5e3a22', G: '#f2c84a' },
+  ingredients: { pal: { W: '#fbf4ff', H: '#e2ccf2', L: '#c4a4de', M: '#a383c4', D: '#7e60a0', d: '#5c447c' },   // a heap of powder with a few loose grains
+    rows: ['.......', '...H...', '..HWL..', '..HLLM.', '.HLWMMD', 'HLLLMDd', 'MLMDDdd'] },
+  'Hardiness': { aura: '#ffffff', pal: { K: '#c08a5a', k: '#7a5030', g: '#f0fbff', G: '#a8c8d8', W: '#ffffff', A: '#d4f4ff', a: '#8ed4f6', b: '#58a8dc' },   // a pale blue potion with a soft white glow
+    rows: ['.......', '..Kk...', '..gG...', '.gAaG..', '.WAab..', '.Aaab..', '.GGGG..'] },
+  satchel: { pal:{ S: '#5a3a22', A: '#c8925e', B: '#a8744a', b: '#8a5a34', c: '#5e3a22', G: '#f2c84a' },
     rows: ['..SSS..', '.S...S.', 'AAAAAAB', 'AAAGABb', 'bbbbbbc', 'BBBBBbc', 'bbbbbcc'] },
   rest: { pal: { z: '#cfc4e8', P: '#f4ecd8', p: '#cfc0a0', V: '#8a6ab0', v: '#6a4f8e', w: '#4a3468' },   // a pillow and blanket, and a "z"
     rows: ['...zzz.', '....z..', '...zzz.', 'PPp....', 'VVVVVVV', 'vvvvvvv', 'wwwwwww'] },
@@ -374,10 +378,13 @@ const ICONS = {}, ICON_CV = {};
 function buildIcons() {
   for (const k in ICON_PIX) {
     const { pal, rows } = ICON_PIX[k], at = (x, y) => y >= 0 && y < 7 && x >= 0 && x < 7 && rows[y][x] !== '.';
-    const p = painter(9, 9);
+    const p = painter(9, 9), aura = ICON_PIX[k].aura;
+    const ink = (x, y) => !at(x, y) && (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1));
     for (let y = -1; y < 8; y++) for (let x = -1; x < 8; x++) {
       if (at(x, y)) p.set(x + 1, y + 1, pal[rows[y][x]]);
-      else if (at(x - 1, y) || at(x + 1, y) || at(x, y - 1) || at(x, y + 1)) p.set(x + 1, y + 1, PROP_INK);
+      else if (ink(x, y)) p.set(x + 1, y + 1, PROP_INK);
+      // a soft glow just outside the outline (the shape has to leave an empty column and row for it)
+      else if (aura && (ink(x - 1, y) || ink(x + 1, y) || ink(x, y - 1) || ink(x, y + 1))) p.setA(x + 1, y + 1, aura, 0.4);
     }
     ICON_CV[k] = p.done(); ICONS[k] = ICON_CV[k].toDataURL();
   }
