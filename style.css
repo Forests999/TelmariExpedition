@@ -69,7 +69,7 @@ h4 { font-family: var(--pixel); font-weight: 400; font-size: 18px; margin: 2px 0
 .story { margin: 8px 0; }
 .row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
 .row.head { align-items: flex-start; margin-top: 4px; }
-.row .ghost { white-space: nowrap; }
+.row .ghost { white-space: nowrap; flex: none; }   /* never narrower than its words; the button beside it gives up the room */
 .card { background: var(--surface); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); padding: 12px 14px; margin: 10px 0; }
 .card p { margin: 4px 0; }
 .card.intro { border-left: 6px solid var(--amber); }
@@ -241,6 +241,7 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .bagrow .bbox { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #160f24; border: 2px dashed #3a2b57; font-size: 14px; }
 .bagrow .bbox.full { border-style: solid; border-color: var(--line); }
 .bagrow .bbox .ico { width: 28px; height: 28px; }
+/* a character with two slots: two boxes side by side in the one row */.bagrow.two { cursor: default; }.bagrow.two:hover { box-shadow: none; }.bagrow.two .bbox { flex: 1 1 0; min-width: 0; flex-wrap: wrap; padding: 4px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; text-align: center; }.bagrow.two button.bbox:hover { border-color: var(--amber); }
 .expcv { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); background: #000; }
 
 /* conditions: hover (or focus) one to read what it does */
@@ -300,11 +301,14 @@ button.slot.full.lifted { opacity: .4; }
 @keyframes sellpulse { 50% { transform: scale(1.06); } }
 .trashrow { flex-wrap: wrap; }
 .trashrow > span:nth-of-type(1) { flex: 1 1 8em; }
-.trashrow .small { white-space: nowrap; padding: 5px 9px; font-size: 13px; }
+.trashrow .small { white-space: nowrap; padding: 5px 9px; font-size: 13px; flex: none; }
+.locsel { width: 100%; padding: 8px 10px; background: var(--surface2); color: var(--cream); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--amber); font-family: var(--pixel); font-size: 16px; cursor: pointer; }
 .bub.who-yann { border-color: #7a3a2a; }
 b.who-yann { color: #e8a08a; font-family: var(--pixel); }
 .bub.who-ronan { border-color: #4e3424; }
 b.who-ronan { color: #c8a478; font-family: var(--pixel); }
+.bub.who-lukas { border-color: #2e6a6a; }
+b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .tag[data-tip] { outline: none; }
 
 /* Library research nodes: round buttons over the faded books */

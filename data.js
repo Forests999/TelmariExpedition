@@ -43,9 +43,19 @@ const CHARACTERS = {
     ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 3 Alchemical Ingredients.' },
     look: 'Wears brown clothes and a brown cloak, and looks a bit dirty and rugged.',
     floor: 1
+  },
+  // Lukas joins when the Library research "Pack Carrier" is done (see TECH). He is not in CHAR_ORDER until then.
+  lukas: {
+    id: 'lukas', name: 'Lukas', short: 'Lukas',
+    tags: { race: 'Anphian', origin: ['Drinn'], occupation: 'Cartographer' },
+    stats: { stamina: 2, intelligence: 3, combat: 1, charisma: 8 },
+    bio: 'While most people of the world keep to the safety of their settlement, Lukas loves to travel. The world is full of dangers, excitement, people, and good food. Not very skilled at defending himself, Lukas has survived thanks to a combination of luck and the kindness of strangers. And he makes sure to find space to carry all knick-knacks he finds along the way. After traveling much of the world, Lukas has joined up with the Wayfarers in hopes of seeing even more.',
+    ability: { name: 'Pack Man', text: 'Lukas can carry two items during an expedition.' },
+    look: 'Thick catfish-like whiskers, external gills like an axolotl, watercolor tattoos, a massive pack on his back and small satchels and pouches all over.',
+    floor: 0
   }
 };
-const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann and Ronan are added when unlocked)
+const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann, Ronan and Lukas are added when unlocked)
 // A short description of each race, shown when the player hovers over a race tag (from the owner's notes on the peoples of Telmari)
 const RACE_DESC = {
   'Dilucid Human': 'The most numerous humans, from the Dilucian Belt. Large pupils, pale skin and blue eyes, and the widest variety of looks. They burn easily in the sun and see poorly in full dark.',
@@ -116,7 +126,7 @@ const UPGRADES = [
   { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 3 Reefs each day instead of 1.' },
   { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
   { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' },   // PLACEHOLDER cost
-  { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 20, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
+  { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 35, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
   { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The first 2 soaks at the Bath House each day are free.' },
   { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
   { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
@@ -127,7 +137,8 @@ const UPGRADES = [
 ];
 
 // ---- Locations ----
-// A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
+// A location has Regions, trip lengths, and a pool of events. In the code a Region is still called a "difficulty"
+// (the game shows only its name; the owner may drop difficulties altogether).
 // lengths: min = minutes. (Events only happen at the end of a trip.)
 //   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
 //   rescues = finishing it finds anyone who is Missing, tech = only offered once that Library research (a TECH id) is done.
@@ -136,7 +147,7 @@ const UPGRADES = [
 //   river = draw the Haven River in the scene. Only level 1 exists so far.
 const LOCATIONS = {
   veiled_edge: {
-    id: 'veiled_edge', name: 'Veiled Desert Lowlands', region: 'Veiled Desert, Duellum',
+    id: 'veiled_edge', name: 'Veiled Desert', continent: 'Duellum',
     blurb: 'The Veiled Desert covers most of the continent, kept dry by the Korik Mountains to the south and a general lack of moisture. It is not bare rock: the ground is hardened, rust-colored soil mixed with brownish stone. A few tough plants and small trees dot it in specks of olive green. Fog is common, especially near the coast, and it hides the way ahead. That little moisture is enough for the creatures and plants adapted to it, but not for big animals or big cities. Only the Haven and Ukan river valleys run green, and life thickens the farther you travel from the mountains.',
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
@@ -149,7 +160,7 @@ const LOCATIONS = {
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [6, 8], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, tech: 'packs' }
     ],
-    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle']
   }
 };
 
@@ -426,6 +437,54 @@ const EVENTS = {
       { label: 'Pick for a wealthy buyer', need: 'Merchant', out: { text: '{t} knows what the wealthy will pay for miji fruit, and wraps each one with care.', reefs: 12 } }
     ]
   },
+  shadow_lurker: {
+    title: 'Shadow Lurker', rarity: 'rare',
+    text: 'The way ahead runs along the foot of a steep hill, deep inside its shadow. The air turns bitter cold, and something unfolds out of the dark: part mangy wolf, part great mantis. A shadow lurker.',
+    choices: [
+      { label: 'Back away slowly', out: { text: 'The team edges back toward the light without once turning their backs. The long way around the hill takes its toll.', cond: 'tired', who: 'all' } },
+      { label: 'Stand and fight',
+        risk: { tier: 'extreme', mods: [{ need: 'Combat 4+', add: 0.2, note: 'holds the clawed forelimbs at bay' }, { need: 'Combat 5+', add: 0.25, note: 'lands a blow where the hide is thin' }],
+          ok:  { text: 'The lurker crumples at the edge of the shadow. The team carries home proof that few would believe.', item: 'Trophy' },
+          bad: { text: 'The lurker is faster than anything that size should be. The team barely drags one another back into the light, scattering Reefs as they run.', reefs: -5, cond: 'injured', who: 'all' } } },
+      { label: 'Blind it with a burst of magick', need: 'Alchemist holding Blasting Brew (used up)', out: { text: '{t} hurls the Blasting Brew, and the shadow fills with roaring light. Blinded and burning, the lurker falls before it can find them.', item: 'Trophy' } }
+    ]
+  },
+  basking_lizards: {
+    title: 'Basking Lizards', rarity: 'common',
+    text: 'A flat rock is crowded with small lizards, holding perfectly still while beads of fog gather on their scales.',
+    choices: [
+      { label: 'Watch for a moment', out: { text: 'The lizards pay the team no mind. It is a quiet moment before the walk goes on.' } },
+      { label: 'Search the cracks for shed skins',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Intelligence 5+', add: 0.2, note: 'can tell where lizards like to shed' }],
+          ok:  { text: '{a} gathers a handful of thin, papery skins, a fine material for alchemy.', ing: 4 },
+          bad: { text: '{a} reaches into the wrong crack and comes out covered in tiny biting mites.', cond: 'itching' } } },
+      { label: 'Mark where they find water', need: 'Cartographer', out: { text: '{t} knows that lizards never stray far from damp ground, and marks the likely spots on a fresh sketch.', item: 'Crude Map' } }
+    ]
+  },
+  succulent_bloom: {
+    title: 'Succulent Bloom', rarity: 'common',
+    text: 'A patch of succulents has burst into color, red, violet and yellow against the rust-colored ground, their thick leaves swollen with water.',
+    choices: [
+      { label: 'Step around them', out: { text: 'The team picks a path between the plants and leaves the color as they found it.' } },
+      { label: 'Gather the thick leaves',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows how to cut without bruising' }],
+          ok:  { text: '{a} bundles the leaves with care, and a passing farmer is glad to buy them.', reefs: 3 },
+          bad: { text: 'The leaves are guarded by hair-fine spines, and {a} spends a tiresome hour picking them out.', cond: 'tired' } } },
+      { label: 'Share a meal among the colors', need: 'Average Charisma 4+', out: { text: 'The team spreads out a meal among the blooms, and the talk and laughter carry on well after the food is gone.', cond: 'cheered', who: 'all' } }
+    ]
+  },
+  fog_drizzle: {
+    title: 'Drizzling Fog', rarity: 'uncommon',
+    text: 'The fog grows so thick that it begins to drizzle, a rare thing in the desert. The stone turns slick and the way ahead disappears.',
+    choices: [
+      { label: 'Huddle until it passes', out: { text: 'The team huddles under their cloaks until the drizzle thins and the path shows again.' } },
+      { label: 'Catch the water',
+        risk: { tier: 'hard', mods: [{ need: 'Fishing Net', add: 0.2, note: 'strings up the net to gather drops' }],
+          ok:  { text: 'The flasks fill drop by drop, and everyone drinks their fill of cool, clean water.', noTired: true },
+          bad: { text: '{a} slips on the slick stone while fussing with the flasks, and spends the rest of the walk cold and soaked.', cond: 'tired' } } },
+      { label: 'Revel in the rain', need: 'Anphian', out: { text: '{t} splashes about with pure delight, gills fluttering, and nobody can stay gloomy for long.', cond: 'cheered', who: 'all' } }
+    ]
+  },
   // ---------- events only on Difficulty 1 (Haven River) ----------
   stray_donkey: {
     title: 'Stray Donkey', rarity: 'uncommon',
@@ -567,8 +626,43 @@ const DIALOGUE = {
       [['ashala', 'Have you ever met someone who could actually wield magick?'], ['yann', 'Oh, a few! They never stop talking about it. I was thrilled. Tell me, what do you think it feels like?'], ['ashala', 'I would like to find out.'], ['yann', 'That is the spirit! Take notes. And take me with you.']],
       [['yann', 'You should have seen my face when I joined the Wayfarers. Everyone froze.'], ['ashala', 'Because you are a Dwarf?'], ['yann', 'Because I am older than the furniture. I told them to sit. They did.']],
       [['ashala', 'You are very cheerful for someone with shards of stone in his arms.'], ['yann', 'What else would I be? I have friends, a road, and a pair of very sparkly arms. The stone is just company.']]
+    ],
+    // Lukas is cheerful, loves new people and new food, is used to rain, and keeps souvenirs in his packs (PLACEHOLDER lines)
+    'johr+lukas': [
+      [['lukas', 'Johr! Is this one tasty?'], ['johr', 'It is a cactus.'], ['lukas', 'That is not a no.'], ['johr', 'It is a very pointed no.']],
+      [['johr', 'What is in the third pouch on the left?'], ['lukas', 'Seeds! A kind stranger gave me some. I have forgotten which stranger. And which seeds.'], ['johr', 'May I plant one? I love a mystery with roots.']],
+      [['lukas', 'In Drinn it rains so much that the plants wear wax, like little raincoats.'], ['johr', 'Jungle plants? Tell me everything. Slowly. I want to savor it.'], ['lukas', 'Slowly is the only way I know!']],
+      [['lukas', 'My gills are so dry. Is the whole desert like this?'], ['johr', 'All of it.'], ['lukas', 'Amazing. A whole country that never needs to wring out its socks.']]
+    ],
+    'ashala+lukas': [
+      [['ashala', 'You have been to Umaer. Nobody has charted half of its rivers.'], ['lukas', 'The rivers keep moving! One was in a different place when I walked home.'], ['ashala', 'I need to see that immediately.']],
+      [['lukas', 'I drew a map once. It mostly shows where I ate.'], ['ashala', 'Show me.'], ['lukas', 'This circle is soup.'], ['ashala', '...That is honestly a useful landmark.']],
+      [['ashala', 'What is that rattling in your pack?'], ['lukas', 'A shell from the coast, a very good spoon, and a button from a man who liked me.'], ['ashala', 'Where on the coast? Mark it for me.']],
+      [['lukas', 'The fog came in and I felt right at home. Almost rain!'], ['ashala', 'It is hiding the whole ridge.'], ['lukas', 'Then there is a surprise behind it. Those are my favorite.']]
+    ],
+    'yann+lukas': [
+      [['yann', 'Lukas, my boy, what a pack! What do you want for the lot?'], ['lukas', 'Oh, none of it is for sale. Every piece is a friend.'], ['yann', 'A man who cannot be haggled with! Marvelous. Terrible. Marvelous.']],
+      [['lukas', 'Yann, what do they cook in Rel\'kalar?'], ['yann', 'Mushroom stew, hot enough to melt the spoon!'], ['lukas', 'May I keep the melted spoon?'], ['yann', 'I will send for two.']],
+      [['yann', 'People stare at your whiskers, you know.'], ['lukas', 'They do! I wave them. People like that.'], ['yann', 'I do the very same with my arms. We are artists.']],
+      [['lukas', 'Do you never get tired of walking?'], ['yann', 'At my age I am tired before I start. It saves time.'], ['lukas', 'I slow down to rest. You may slow down with me.'], ['yann', 'Friend, I have been practicing for decades.']]
+    ],
+    'ronan+lukas': [
+      [['lukas', 'Ronan, have you ever eaten one of the things you hunted?'], ['ronan', 'When I had to.'], ['lukas', 'How was it?'], ['ronan', '...Needed salt.'], ['lukas', 'I have salt! Three kinds!']],
+      [['lukas', 'I brought you a present. It is a very round pebble.'], ['ronan', 'What does it do?'], ['lukas', 'It is round.'], ['ronan', '...I will keep it.']],
+      [['ronan', 'That pack makes noise. Things hear noise.'], ['lukas', 'Then they will know that friends are coming!'], ['ronan', 'That is what worries me.']],
+      [['lukas', 'No rain at all out here. How do you know when to feel cozy?'], ['ronan', 'You do not.'], ['lukas', 'Then I will hum you some rain.'], ['ronan', 'Please do not. ...Quietly, then.']]
     ]
-  },  solo: {
+  },
+  solo: {
+    lukas: [   // PLACEHOLDER lines, about the desert (there is no other place yet)
+      [['lukas', 'No rain yet. Not a drop. I am starting to take it personally.']],
+      [['lukas', 'A new pebble! It can live in the blue pouch with the other pebbles.']],
+      [['lukas', 'Fog! Hello, old friend. You are the closest thing to home out here.']],
+      [['lukas', 'I wonder what people out here eat. I hope someone offers.']],
+      [['lukas', 'The ground is so dry it does not even squelch. How do people know they are walking?']],
+      [['lukas', 'This pouch has a button from Seneo, a fish hook and half a sweet. The sweet is for emergencies.']],
+      [['lukas', 'A lizard with dew on its back. Clever. I just carry a flask. Four flasks.']]
+    ],
     ronan: [   // PLACEHOLDER lines
       [['ronan', 'Something with too many legs passed through here. Not long ago, either.']],
       [['ronan', 'Open sky. Still not used to it.']],
@@ -602,6 +696,7 @@ const DIALOGUE = {
   shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
+    lukas: ['Does anyone want a snack? I have eleven.', 'I found the nicest spoon today. Look at it!', 'So dry in here. Lovely people, though.', 'New friends! New food! What a good morning.', 'If you need anything at all, it is in one of my pouches. Probably.'],   // PLACEHOLDER lines
     ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.', 'Is this where people... chat? Fine. Nice floor.', 'Kept a beast\'s tooth once, long as my forearm. Made a good doorstop.', 'You can stop looking. I washed.'],   // PLACEHOLDER lines
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
     yann: ['Good morning, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, the mornings and I are on first-name terms.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
@@ -615,7 +710,7 @@ const LIBRARY_TEXT = [
   'The library is a popular place for scholars to gather information. Texts are rarely allowed to leave the building, so study occurs inside, with dedicated rooms for those who wish to transcribe texts for their personal use. The library even attracts non-imperial interest, with settlements and kingdoms elsewhere sending scholars to study the great works.'
 ];
 // Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
-// gives = items put into storage when it is researched.
+// gives = items put into storage when it is researched. joins = a character who joins the group. needs can be a list (all of them).
 const TECH = [
   { id: 'study', name: 'Study', cost: 0, needs: null, x: 54, y: 32, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
     text: 'The library is a place to gather knowledge and piece together rumors and facts.' },
@@ -623,12 +718,14 @@ const TECH = [
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
   { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 88, y: 88, effect: 'Full Account expedition length.',
     text: 'Larger bags means further distance. Simple math.' },
-  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 32, effect: 'Yann joins the Wayfarers.',
+  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 32, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
   { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 150, y: 88, effect: 'Storage holds 1 more item.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
   { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 262, y: 88, effect: 'The Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
-  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 262, y: 144, effect: 'The Blasting Brew recipe.',
-    text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' }
+  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 262, y: 147, effect: 'The Blasting Brew recipe.',
+    text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' },
+  { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 119, y: 147, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
+    text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' }
 ];

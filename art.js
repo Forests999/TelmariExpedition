@@ -117,7 +117,7 @@ const PIX = {
   // the back shoulder; a purple pull tunic with a pink-dotted gold hem, a flower pinned on, a map tube on her back.
   ashala: {
     pal: {
-      S: '#b47c52', s: '#98643e', k: '#74482e', m: '#a8443e', E: '#1a1018',
+      S: '#b47c52', s: '#98643e', k: '#74482e', E: '#1a1018',
       H: '#4a3448', h: '#2a1a28', j: '#160c16', y: '#f2c84a', Y: '#c08a2a',
       T: '#8e86d6', t: '#6a62b8', u: '#524a9a', W: '#f7f0d8', w: '#e8a33d',
       a: '#3a3270', A: '#5a4e9a', G: '#f2d27a', g: '#c89a3a', C: '#e87a9a',
@@ -143,7 +143,7 @@ const PIX = {
         pixArm(-5, -13 + b, 'ut', 5, 'sS', liftB ? 1 : 0),
         pixArm(3, -13 + b, 'tT', 5, 'sS', liftA ? 1 : 0),
         { x: -5, y: -14 + b, rows: ['jh', 'jh', 'jh', '.j'] },                                                 // long hair falling over the back shoulder
-        { x: -5, y: -23 + b, rows: [                                                                          // head: side-swept bangs, two dark eyes, lips
+        { x: -5, y: -23 + b, rows: [                                                                          // head: side-swept bangs, two dark eyes
           '..jhhhhj..',
           '.jhHHHHHj.',
           'jhHHHHHHHh',
@@ -152,7 +152,7 @@ const PIX = {
           'jhsSSSSSSS',
           'jhsS' + eye + 'SS' + eye + 'S',
           'jhsS' + eye + 'SS' + eye + 'S',
-          'jhsSSSSmSs',
+          'jhsSSSSSSs',
           '.jkssssss.'] },
         { x: -6, y: -26 + b, rows: ['..y', '.jHy', 'jhHh', 'jhh.'] },                                         // bun at the back of the head, with a pencil
       ];
@@ -260,6 +260,70 @@ const PIX = {
       ];
     },
   },
+  // Lukas: Anphian traveler from Drinn (PLACEHOLDER colors). Hairless, very pale, almost translucent skin, feathery pink gills like an
+  // axolotl's at the neck, long catfish whiskers from the corners of his mouth, watercolor tattoos on his arms and head,
+  // a dark wine tunic, pouches all round, and a huge pack with a bedroll and a hanging pot, taller than his shoulders.
+  lukas: {
+    pal: {
+      S: '#f1e3e3', s: '#d6c4d0', k: '#a998b2', E: '#182028', w: '#8c7486', M: '#b4707c',
+      R: '#e47c7c', r: '#b04e5c',
+      '1': '#3f7fd0', '2': '#8e52b8', '3': '#2a9c94',
+      T: '#8e3f56', t: '#722f46', u: '#521f34', a: '#4a2e22', G: '#f2d27a',
+      B: '#7a9a5a', b: '#5c7c48', q: '#40583a', O: '#d8704a', o: '#a84a34', Y: '#e8d8a8', y: '#b8a070',
+      P: '#b07c50', p: '#7a5030', Z: '#7a7a8a', z: '#2e1a12', X: '#7a4e2e', x: '#5a3a22', N: '#5a6a78', n: '#43505e',
+    },
+    layers(f, bl) {
+      const { b, liftA, liftB, apart } = pixWalk(f);
+      const eye = bl ? 'k' : 'E';
+      return [
+        { x: -9, y: -22 + b, rows: [                                                                          // the huge pack behind him: a bedroll on top,
+          '.oOOOOo...',                                                                                        // then canvas with straps and a pocket
+          'oOOOOOOo..',
+          'qbBBBBBBb.',
+          'qbBBBBBBBb',
+          'qbppppppBb',
+          'qbBBBBBBBb',
+          'qbBYYyBBBb',
+          'qbByyyBBBb',
+          'qbBBBBBBBb',
+          'qbppppppBb',
+          'qbBBBBBBBb',
+          'qbBBBBBBBb',
+          '.qbbbbbbb.'] },
+        { x: -9, y: -9 + b, rows: ['p.', 'ZZ', 'ZZ'] },                                                        // a little pot swinging from the pack
+        pixLeg(-3 - apart, -5, ['nn', 'nn', 'nn'], ['XXx', 'xxz'], liftA),                                    // legs and boots
+        pixLeg(1 + apart, -5, ['NN', 'NN', 'NN'], ['XXX', 'xxz'], liftB),
+        { x: -3, y: -13 + b, rows: [                                                                          // tunic with crossed pack straps and a belt
+          'upSSpT',
+          'utpTpT',
+          'uttpTT',
+          'utpTpT',
+          'aaaGaa',
+          'utTTTT',
+          'uttTuT',
+          'uutttu'] },
+        { x: -5, y: -13 + b, rows: ['ut', 'sS', '1S', '12', 's3'].slice(0, 5 - (liftB ? 1 : 0)).concat(['sS']) },   // arms with watercolor tattoos
+        { x: 3, y: -13 + b, rows: ['tT', 'S3', '32', '2S', 'S1'].slice(0, 5 - (liftA ? 1 : 0)).concat(['sS']) },
+        { x: -4 - apart, y: -9 + b, rows: ['pp', 'PP', 'pz'] },                                                // pouches at the belt
+        { x: 1 + apart, y: -9 + b, rows: ['qq.', 'BGB', 'bbq'] },
+        { x: -5, y: -23 + b, rows: [                                                                          // a smooth, hairless head with a tattoo bloom,
+          '..ksSSSs..',                                                                                        // wide-set dark eyes and a wide mouth
+          '.ksSSSSSS.',
+          'ks12SSSSSS',
+          'ks132SSSSS',
+          'ksS2SSSSSS',
+          'ksSSSSSSSS',
+          'ksS' + eye + 'SSS' + eye + 'S',
+          'ksS' + eye + 'SSS' + eye + 'S',
+          '.ksSSMMMSs',
+          '..kssssss.'] },
+        { x: -7, y: -17 + b, rows: ['r..', '.Rr', 'rRR', '.Rr', 'r..'] },                                      // feathery gills at both sides of the neck
+        { x: 5, y: -16 + b, rows: ['.r', 'R.', 'Rr', '.r'] },
+        { x: -4, y: -15 + b, rows: ['.www', 'w', 'w', 'w', '.w'] },                                            // long whiskers drooping from the corners of the mouth
+        { x: 3, y: -15 + b, rows: ['www.', '...w', '...w', '...w', '..w.'] },
+      ];
+    },
+  },
   // The shop's trader (PLACEHOLDER look), seen straight from the front behind the counter: only the upper body, y = 0 is
   // the counter top. A long brown bob, a golden flower, a cream pull tunic with a gem at the neckline and a leather apron,
   // hands resting on the counter. Drawn at triple size since the shop is a close-up (drawShop). Does not walk or bob.
@@ -363,7 +427,7 @@ function drawPix(c, id, x, y, f, bl, face) {
   if (face < 0) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(sp.cv, -sp.ox, y - sp.oy); c.restore(); }
   else c.drawImage(sp.cv, x - sp.ox, y - sp.oy);
 }
-const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21], ronan: [-7, -24, 14, 24] };
+const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21], ronan: [-7, -24, 14, 24], lukas: [-9, -23, 16, 23] };
 // o.k = size (the hall draws people smaller than the desert does)
 const CHAR_INK = { ink: INK };
 function drawChar(c, id, x, y, o) {
@@ -675,9 +739,10 @@ function drawHallLive(c, t) {
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a', ronan: '#6a4a30' }[id];
-  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f', ronan: '#4a3428' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c', ronan: '#eed8c8' }[id];
+  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a', ronan: '#6a4a30', lukas: '#c8823a' }[id];
+  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f', ronan: '#4a3428', lukas: '#d6c4d0' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c', ronan: '#eed8c8', lukas: '#f1e3e3' }[id];   // Lukas has no hair
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
+  if (id === 'lukas') { R(c, bx + 1, 95, 2, 2, '#e86a8a'); R(c, bx + 8, 94, 2, 2, '#e86a8a'); }   // his gills
   if (id === 'johr') { R(c, bx + 3, 90, 2, 2, '#5a4cb8'); R(c, bx + 4, 91, 1, 1, '#f2c84a'); }
   const ph = (t / 1600) % 1;
   c.globalAlpha = 1 - ph; R(c, bx + 6 + ph * 6, 88 - ph * 12, 3, 1, '#f4ecd8'); R(c, bx + 7 + ph * 6, 89 - ph * 12, 1, 1, '#f4ecd8'); R(c, bx + 6 + ph * 6, 90 - ph * 12, 3, 1, '#f4ecd8'); c.globalAlpha = 1;
@@ -1524,8 +1589,8 @@ function drawLib(c, t) {
   c.drawImage(LIB_BG, 0, 0);
   // fade the books back so the research nodes stand out, then draw the paths between the nodes
   c.globalAlpha = 0.62; R(c, 0, 0, W, H, '#1d1610'); c.globalAlpha = 1;
-  for (const n of TECH) {
-    const par = n.needs && TECH.find(x => x.id === n.needs); if (!par) continue;
+  for (const n of TECH) for (const pid of [].concat(n.needs || [])) {   // one path from each node this one needs
+    const par = TECH.find(x => x.id === pid); if (!par) continue;
     const lit = !!(S.tech && S.tech[par.id]);
     c.strokeStyle = lit ? '#e8a33d' : '#6a5a48'; c.lineWidth = 2; c.setLineDash(lit ? [] : [3, 3]);
     c.beginPath(); c.moveTo(par.x, par.y); c.lineTo(n.x, n.y); c.stroke();

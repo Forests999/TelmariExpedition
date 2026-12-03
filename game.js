@@ -76,7 +76,7 @@ function renameEnergetic(s) {
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 let S = load();
-if (S.tech && S.tech.yann && !CHAR_ORDER.includes('yann')) CHAR_ORDER.push('yann');   // Yann stays in the group once researched
+for (const t of TECH) if (t.joins && (S.tech || {})[t.id] && !CHAR_ORDER.includes(t.joins)) CHAR_ORDER.push(t.joins);   // Yann and Lukas stay in the group once researched
 for (const id in (S.crew || {})) if (CHARACTERS[id] && !CHAR_ORDER.includes(id)) CHAR_ORDER.push(id);   // and so does anyone recruited by an event (S.crew)
 // a character joins through an event
 function recruit(id) { S.crew = S.crew || {}; S.crew[id] = true; if (!CHAR_ORDER.includes(id)) { CHAR_ORDER.push(id); initHW(id); } }
@@ -173,17 +173,17 @@ function stacks(id, k) {
 // a stat as it counts right now (Ashamed lowers Charisma)
 function effStat(id, k) {
   let v = Math.min(10, baseStat(id, k) + tonicBonus(id, k));
-  const e = S.exp, on = !!(e && e.team.includes(id)), held = on ? (e.carry || {})[id] : null;
+  const e = S.exp, on = !!(e && e.team.includes(id)), held = on ? heldBy(e.carry, id) : [];
   // Map Enthusiast: +1 to every stat while the character carries a Crude Map that is not used up
-  if (on && held === 'Crude Map' && (CHARACTERS[id].ability || {}).name === 'Map Enthusiast' && itemsLeft(e, 'Crude Map') > 0) v = Math.min(10, v + MAP_STAT);
+  if (on && held.includes('Crude Map') &&(CHARACTERS[id].ability || {}).name === 'Map Enthusiast' && itemsLeft(e, 'Crude Map') > 0) v = Math.min(10, v + MAP_STAT);
   // a Spear in the slot gives +2 Combat (up to 10)
-  if (k === 'combat' && held === 'Spear') v = Math.min(10, v + SPEAR_COMBAT);
+  if (k === 'combat' && held.includes('Spear')) v = Math.min(10, v + SPEAR_COMBAT);
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
-  if (k === 'charisma' && held === 'Mutated Desert Rose' && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
+  if (k === 'charisma' && held.includes('Mutated Desert Rose') && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
   // a Blasting Brew in an Alchemist's slot gives +3 Combat (up to 10)
-  if (k === 'combat' && held === 'Blasting Brew' && tagHolder([id], 'Alchemist')) v = Math.min(10, v + BREW_COMBAT);
+  if (k === 'combat' && held.includes('Blasting Brew') && tagHolder([id], 'Alchemist')) v = Math.min(10, v + BREW_COMBAT);
   // a Lute in the slot gives +1 Charisma (up to 10)
-  if (k === 'charisma' && held === 'Lute') v = Math.min(10, v + LUTE_CHARISMA);
+  if (k === 'charisma' && held.includes('Lute')) v = Math.min(10, v + LUTE_CHARISMA);
   if (k !== 'charisma') return v;
   const c = conds(id);
   if (c.cheered) v = Math.min(10, v + CHEER_CHARISMA);
@@ -227,6 +227,10 @@ function statsHTML(id) {
 function lengthOf(e) { return LOCATIONS[e.loc].lengths.find(l => l.id === e.len); }
 function diffOf(e) { return LOCATIONS[e.loc].difficulties.find(d => d.level === e.diff) || LOCATIONS[e.loc].difficulties[0]; }
 function carriedNames(e) { return Object.values(e.carry || {}).filter(Boolean); }
+// Carry slots: 'satchel', one per character (its id), and a second one ('<id>:2') for Pack Man
+const slotsOf = id => (CHARACTERS[id].ability || {}).name === 'Pack Man' ? [id, id + ':2'] : [id];
+const slotOwner = key => key.split(':')[0];
+const heldBy = (carry, id) => slotsOf(id).map(k => (carry || {})[k]).filter(Boolean);   // what one character carries
 // draw n different events from a list, rarer ones less often
 function pickEvents(pool, n, r) {
   const left = pool.slice(), out = [], w = id => RARITY[EVENTS[id].rarity || 'common'].w;
@@ -237,8 +241,8 @@ function pickEvents(pool, n, r) {
   }
   return out;
 }
-function makeExp(team, lenId, diffLevel, carry) {
-  const L = LOCATIONS[LOC_ID], len = L.lengths.find(l => l.id === lenId);
+function makeExp(team, lenId, diffLevel, carry, locId) {
+  const loc = locId || LOC_ID, L = LOCATIONS[loc],len = L.lengths.find(l => l.id === lenId);
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
   // conditions the team carries out: Tired stacks make the trip longer, Energetic characters make it shorter (and are used up), Poisoned switches off tags for the trip
@@ -269,7 +273,7 @@ function makeExp(team, lenId, diffLevel, carry) {
     const t = Math.round(6000 + (dur - 6000) * j / len.talks + r() * 4000);
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  const e = { loc: LOC_ID, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, poisoned, factor };
+  const e = { loc, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, poisoned, factor };
   // spare events: a Merchant-Caravan style result adds one of these right after itself
   e.bonus = pickEvents(pool.filter(x => !picks.includes(x)), 2, r).map(mk);
   return e;
@@ -327,7 +331,7 @@ function needHolders(team, need, e, tagged, ex) {
       const h = team.find(id => !used.includes(id) && !ex.includes(id) && effStat(id, p.stat) >= p.min);
       if (!h) return null; used.push(h); if (tagged) tagged.push(h);
     } else if (p.kind === 'holding') {
-      const h = team.find(id => !used.includes(id) && (p.tag === 'Character' || tagHolder([id], p.tag)) && (e.carry || {})[id] === p.item && itemsLeft(e, p.item) > 0);
+      const h = team.find(id => !used.includes(id) && (p.tag === 'Character' || tagHolder([id], p.tag)) && heldBy(e.carry, id).includes(p.item) &&itemsLeft(e, p.item) > 0);
       if (!h) return null; used.push(h); if (tagged) tagged.push(h);
     } else if (p.kind === 'high') {
       const best = e.team.slice().sort((a, b) => effStat(b, p.stat) - effStat(a, p.stat))[0];
@@ -367,7 +371,7 @@ function riskInfo(ch, team, e) {
     for (const id of tagged) if (!tags.includes(id)) tags.push(id);
     chance += m.add; active.push(m);
     // a Rabbit's Foot in the slot of the character whose tag gives the bonus makes the bonus 5% bigger
-    const lucky = tagged.find(id => ((e || S.exp).carry || {})[id] === "Rabbit's Foot");
+    const lucky = tagged.find(id => heldBy((e || S.exp).carry, id).includes("Rabbit's Foot"));
     if (lucky) { chance += FOOT_BONUS; active.push({ add: FOOT_BONUS, need: "Rabbit's Foot", note: CHARACTERS[lucky].short + "'s lucky charm" }); }
   }
   // Inspired characters add to the next event's odds. It is not a tag, so the whole trip team counts (poisoned or not).
@@ -377,7 +381,7 @@ function riskInfo(ch, team, e) {
   return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
 // what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing left to lose)
-function lostItem(e, ev) { return [(e.carry || {})[ev.a], (e.carry || {}).satchel].find(n => n && itemsLeft(e, n) > 0) || null; }
+function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel).find(n => n && itemsLeft(e, n) > 0) || null; }
 // Work out what choice i leads to. Called once, before the choice is recorded (so an item it uses up still counts),
 // and the answer is stored on the event: nothing that changes later can alter it.
 //   {t} and {u} = the characters that met the requirement, or (risky) the ones who earned its active bonuses; the rest fall back to {a}, then the others
@@ -535,7 +539,7 @@ function finishTrip() {
   const missing = id => T.conds.some(c => c.id === id && c.cond === 'missing'), tired = [], pillowed = [];
   if (!T.noTired) for (const id of e.team) {
     if (missing(id)) continue;
-    const p = (e.carry || {})[id] === 'Pillow' && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
+    const p = heldBy(e.carry, id).includes('Pillow') && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
     if (p >= 0) { back.splice(p, 1); pillowed.push(id); } else tired.push(id);
   }
   // Harvester: more Alchemical Ingredients for having that character along (not if they went missing)
@@ -630,7 +634,7 @@ function showReport(rep) {
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
   for (const n in rep.lost || {}) rows.push(`<li class="bad">${icon(n)}<b>${rep.lost[n]} ${esc(n)} lost</b></li>`);
-  openModal(`<p class="kicker">Field report · Difficulty ${rep.diff} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
+  openModal(`<p class="kicker">Field report · ${esc(diffOf(rep).name)} · ${esc(len.name)}</p><h2>Home from the ${esc(L.name)}</h2>
     <p class="sub">${names(rep.team)}</p>
     <ul class="rewards">${rows.join('')}</ul>
     <details><summary>Read the full field log</summary><div class="log">${logHTML(rep.log)}</div></details>
@@ -769,7 +773,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.34</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.35</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -788,7 +792,7 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 // SCREENS (the panel beside / under the picture). screen = 'hall' (Home Base), 'plan' (planning a trip, also Home Base), 'lab', 'bath', 'mine', 'library' or 'shop'.
 // =====================================================================
 let screen = 'hall';
-const plan = { team: [], len: 'short', diff: 1, bag: {} };   // bag: slot ('satchel' or a character id) -> index into S.store
+const plan = { team: [], loc: LOC_ID, len: 'short', diff: 1, bag: {} };   // diff = the Region picked. bag: slot ('satchel', a character id, or '<id>:2') -> index into S.store
 function fillPortraits() { for (const el of document.querySelectorAll('.pf')) if (!el.firstChild) el.appendChild(portrait(el.dataset.id, +(el.dataset.s || 2))); }
 function charCard(id, toggle) {
   const C = CHARACTERS[id], st = status(id), on = toggle && plan.team.includes(id);
@@ -822,7 +826,7 @@ function hallHTML() {
     const len = lengthOf(e), started = e.end.some(ev => ev.c !== null);
     expCard = e.done
       ? `<div class="card exp done"><p><b>${names(e.team)}</b> ${e.team.length > 1 ? 'are' : 'is'} back from the ${LOCATIONS[e.loc].name}!</p><p class="hint">${e.end.length === 1 ? 'An event' : e.end.length + ' events'} waited for you on the way.</p><button class="big" id="homeBtn">${started ? 'Carry on with the report' : 'Hear their report'}</button></div>`
-      : `<div class="card exp"><p class="kicker">On expedition · Difficulty ${e.diff} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
+      : `<div class="card exp"><p class="kicker">On expedition · ${esc(diffOf(e).name)} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
          <div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div>
          <div class="expwrap"><canvas id="expCv" class="expcv" width="320" height="180"></canvas><div id="expBub" class="expbub"></div></div></div>`;
   }
@@ -883,18 +887,16 @@ const tierOpen = t => !!S.tech[TIER_TECH[t]];
 const upgradeOpen = u => tierOpen(u.tier) && (!u.needs || !!S.tech[u.needs]) && (!u.needsUp || has(u.needsUp));
 let upTier = 1;   // the tier tab that is showing
 function openUpgrades() {
-  const list = UPGRADES.filter(u => u.tier === upTier).sort((a, b) => a.name.localeCompare(b.name));
+  // locked upgrades are not shown at all; bought ones stay listed
+  const list = UPGRADES.filter(u => u.tier === upTier && (has(u.id) || upgradeOpen(u))).sort((a, b) => a.name.localeCompare(b.name));
   const row = u => {
-    const open = upgradeOpen(u);
-    const side = has(u.id) ? '<span class="chip">Owned</span>'
-      : open ? `<button class="small" data-up="${u.id}">${reefText(u.cost)}</button>` : '<span class="chip">Locked</span>';
-    const note = open || has(u.id) || !tierOpen(u.tier) ? u.text : u.text + (u.needsUp ? ' Needs the ' + UPGRADES.find(x => x.id === u.needsUp).name + ' upgrade.' : ' Needs ' + TECH.find(t => t.id === u.needs).name + ' from the Library.');
-    return `<div class="trashrow uprow"><span><b>${esc(u.name)}</b><small>${esc(note)}</small></span>${side}</div>`;
+    const side = has(u.id) ? '<span class="chip">Owned</span>' : `<button class="small" data-up="${u.id}">${reefText(u.cost)}</button>`;
+    return `<div class="trashrow uprow"><span><b>${esc(u.name)}</b><small>${esc(u.text)}</small></span>${side}</div>`;
   };
   openModal(`<p class="kicker">Home Base · you have ${reefText(S.reefs)}</p><h2>Upgrades</h2>
     <div class="uptabs">${UPGRADE_TIERS.map((n, i) => `<button class="tab${i + 1 === upTier ? ' on' : ''}" data-tier="${i + 1}">Tier ${n}</button>`).join('')}</div>
-    ${tierOpen(upTier) || !list.length ? '' : `<p class="hint">${upTier === 1 ? 'Research Advance in the Library to buy Tier I upgrades.' : 'This tier cannot be opened yet.'}</p>`}
-    <div class="trashlist">${list.length ? list.map(row).join('') : '<p class="hint">No upgrades here yet.</p>'}</div>
+    ${tierOpen(upTier) ? '' : `<p class="hint">${upTier === 1 ? 'Research Advance in the Library to buy Tier I upgrades.' : 'This tier cannot be opened yet.'}</p>`}
+    <div class="trashlist">${list.length ? list.map(row).join('') : tierOpen(upTier) ? '<p class="hint">No upgrades here yet.</p>' : ''}</div>
     <button class="big" id="okBtn">Done</button>`, 'info');
   $('okBtn').onclick = closeModal;
   for (const b of document.querySelectorAll('#modal [data-tier]')) b.onclick = () => { upTier = +b.dataset.tier; openUpgrades(); };
@@ -915,7 +917,8 @@ function buyUpgrade(id) {
 
 // ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
-const techOpen = t => !t.needs || !!S.tech[t.needs];
+const techNeeds = t => [].concat(t.needs || []);   // a node can need one research, or several
+const techOpen = t => techNeeds(t).every(id => !!S.tech[id]);
 // the library gives 1 Lore Fragment every 24 hours, 22 with Well-studied (it does not pile up)
 const LIB_EVERY = 24 * 3600 * 1000;
 const libEvery = () => LIB_EVERY - (has('studied') ? 2 * 3600 * 1000 : 0);
@@ -940,39 +943,38 @@ function libraryHTML() {
     <p class="hint">Utilize the library's knowledge by researching pieces of lore picked up during expeditions. Select a node and spend Lore Fragments to unlock permanent characters, locations, upgrades, and more.</p>
     ${storageHTML()}`;
 }
-// a node: a lock until it can be researched, then its name; a check once done
+// a node: its name always, with a lock until it can be researched and a check once done
 function techNodeHTML(t) {
   const done = !!S.tech[t.id], open = techOpen(t), r = 15;
   const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<span class="lockico"></span>';
-  const label = open ? `<span class="nlabel">${esc(t.name)}</span>` : '';
-  return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${open ? esc(t.name) : 'Locked'}">${face}${label}</button>`;
+  return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(t.name)}${open ? '' : ' (locked)'}">${face}<span class="nlabel">${esc(t.name)}</span></button>`;
 }
 // tapping a node opens its card
 function openTech(id) {
   const t = TECH.find(x => x.id === id); if (!t) return;
-  if (!techOpen(t)) { openModal(`<h2>Locked</h2><p class="story">This cannot be researched yet.</p><button class="big" id="okBtn">Close</button>`, 'info'); $('okBtn').onclick = closeModal; return; }
-  const done = !!S.tech[id], enough = loreCount() >= t.cost;
+  // a locked node shows the same card, just without the Research button
+  const done = !!S.tech[id], open = techOpen(t), enough = loreCount() >= t.cost;
   openModal(`<h2>${esc(t.name)} <small class="cost">(${t.cost} Lore Fragment${t.cost === 1 ? '' : 's'})</small></h2>
     <p class="story">${esc(t.text)}</p>
     <p class="hint"><b>Unlock:</b> ${esc(t.effect)}</p>
     ${done ? '<p class="hint">Researched.</p>' : ''}
-    <div class="row"><button class="ghost" id="noBtn">Close</button>${done ? '' : `<button class="big${enough ? '' : ' dim'}" id="yesBtn">Research</button>`}</div>`, 'info');
+    <div class="row"><button class="ghost" id="noBtn">Close</button>${done || !open ? '' : `<button class="big${enough ? '' : ' dim'}" id="yesBtn">Research</button>`}</div>`, 'info');
   $('noBtn').onclick = closeModal;
   if ($('yesBtn')) $('yesBtn').onclick = () => { closeModal(); research(id); };
 }
 function research(id) {
   const t = TECH.find(x => x.id === id); if (!t || S.tech[id]) return;
-  if (t.needs && !S.tech[t.needs]) { toast('Research ' + TECH.find(x => x.id === t.needs).name + ' first.'); return; }
+  if (!techOpen(t)) { toast('Research ' + techNeeds(t).filter(n => !S.tech[n]).map(n => TECH.find(x => x.id === n).name).join(' and ') + ' first.'); return; }
   if (loreCount() < t.cost) { toast('That needs ' + t.cost + ' Lore Fragments in storage. You have ' + loreCount() + '.'); return; }
   const gives = t.gives || [];
   if (S.store.length - t.cost + gives.length > storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
   for (let i = 0; i < t.cost; i++) S.store.splice(S.store.indexOf('Lore Fragment'), 1);
   S.store.push(...gives);
   S.tech[id] = true;
-  if (id === 'yann' && !CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
+  if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -1136,22 +1138,28 @@ function bathHTML() {
 // make sure the satchel and slot choices still point at real, different items
 function cleanBag() {
   const seen = new Set(), nb = {};
-  for (const k of ['satchel'].concat(plan.team)) {
+  for (const k of ['satchel'].concat(...plan.team.map(slotsOf))) {
     const i = plan.bag[k], n = S.store[i];
-    if (i != null && n && !seen.has(i) && (k === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === k)) { nb[k] = i; seen.add(i); }
+    if (i != null && n && !seen.has(i) && (k === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(k))) { nb[k] = i; seen.add(i); }
   }
   plan.bag = nb;
 }
 function bagHTML() {
-  const rows = [['satchel', null]].concat(plan.team.map(id => [id, id]));
-  return `<div class="bag">${rows.map(([k, id]) => {
-    const i = plan.bag[k], n = i != null ? S.store[i] : null;
+  // one row per carrier: the satchel, then each character (Pack Man gives Lukas two boxes side by side)
+  const rows = [['satchel']].concat(plan.team.map(slotsOf));
+  return `<div class="bag">${rows.map(keys => {
+    const id = keys[0] === 'satchel' ? null : slotOwner(keys[0]), two = keys.length > 1;
     const who = id ? `<span class="pf" data-id="${id}" data-s="3"></span><span class="bn">${esc(CHARACTERS[id].short)}</span>` : `<span class="satico">${icon('satchel')}</span><span class="bn">Satchel</span>`;
-    return `<button class="bagrow" data-bag="${k}"><span class="bw">${who}</span><span class="bbox${n ? ' full' : ''}">${n ? icon(n) + '<span>' + esc(n) + '</span>' : ''}</span></button>`;
+    const boxes = keys.map(k => {
+      const i = plan.bag[k], n = i != null ? S.store[i] : null, inner = n ? icon(n) + '<span>' + esc(n) + '</span>' : '';
+      const cls = 'bbox' + (n ? ' full' : '');
+      return two ? `<button class="${cls}" data-bag="${k}" aria-label="${esc(CHARACTERS[id].short)}: ${n ? esc(n) : 'empty slot'}">${inner}</button>` : `<span class="${cls}">${inner}</span>`;
+    }).join('');
+    return two ? `<div class="bagrow two"><span class="bw">${who}</span>${boxes}</div>` : `<button class="bagrow" data-bag="${keys[0]}"><span class="bw">${who}</span>${boxes}</button>`;
   }).join('')}</div>`;
 }
 function planHTML() {
-  const L = LOCATIONS[LOC_ID], diffs = unlockedDiffs(LOC_ID);
+  const L = LOCATIONS[plan.loc], diffs = unlockedDiffs(plan.loc);
   plan.team = plan.team.filter(id => status(id) === 'ready').slice(0, MAX_TEAM);
   cleanBag();
   if (!diffs.some(d => d.level === plan.diff)) plan.diff = diffs[0].level;
@@ -1161,17 +1169,16 @@ function planHTML() {
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
     <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, true)).join('')}</div>
     <h3>2 · Where</h3>
-    <div class="card loc on"><p class="kicker">${esc(L.region)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
-    <div class="card loc locked"><p class="hint">More places will open up as you play.</p></div>
-    <h3>3 · Difficulty</h3>
-    <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level} · ${esc(d.name)}</button>`).join('')}</div>
-    <p class="hint">${esc(dif.blurb)} Higher difficulties unlock through play.</p>
+    <select id="locSel" class="locsel" aria-label="Location">${Object.values(LOCATIONS).map(l => `<option value="${l.id}"${l.id === plan.loc ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
+    <div class="card loc on"><p class="kicker">${esc(L.continent)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
+    <h3>3 · Region</h3>
+    <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">${esc(d.name)}</button>`).join('')}</div>
+    <p class="hint">${esc(dif.blurb)}</p>
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this expedition.</p>' : ''}
     <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${basePay(l, dif)} base ${basePay(l, dif) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
-    <p class="hint">Longer expeditions end with more events. Pay is the base Reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
     <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
@@ -1180,9 +1187,9 @@ function planHTML() {
 // choose what goes in the satchel or a character's slot
 function pickItem(key) {
   const taken = new Set(Object.entries(plan.bag).filter(([k]) => k !== key).map(([, i]) => i));
-  const opts = S.store.map((n, i) => ({ n, i })).filter(({ n, i }) => !taken.has(i) && (key === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === key));
-  const label = key === 'satchel' ? 'the satchel' : CHARACTERS[key].short + '\'s slot';
-  openModal(`<p class="kicker">Bring along</p><h2>${key === 'satchel' ? 'The satchel' : esc(CHARACTERS[key].short) + '\'s slot'}</h2>
+  const opts = S.store.map((n, i) => ({ n, i })).filter(({ n, i }) => !taken.has(i) && (key === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(key)));
+  const label = key === 'satchel' ? 'the satchel' : CHARACTERS[slotOwner(key)].short + '\'s slot';
+  openModal(`<p class="kicker">Bring along</p><h2>${key === 'satchel' ? 'The satchel' : esc(label)}</h2>
     <p class="story">${opts.length ? 'Pick one item from storage for ' + label + '.' : 'Nothing in storage to bring.'}</p>
     <div class="choices">${opts.map(({ n, i }) => `<button class="choice" data-i="${i}">${icon(n)}<span>${esc(n)}<small class="note">${esc((ITEMS[n] || {}).text || '')}</small></span></button>`).join('')}
     ${plan.bag[key] != null ? '<button class="choice" data-i="none"><span>Leave it empty</span></button>' : ''}</div>
@@ -1201,7 +1208,7 @@ function wire() {
     cleanBag();
     const carry = {}; for (const k in plan.bag) carry[k] = S.store[plan.bag[k]];
     Object.values(plan.bag).sort((a, b) => b - a).forEach(i => S.store.splice(i, 1));   // the carried items leave storage until the team is home
-    S.exp = makeExp(plan.team, plan.len, plan.diff, carry); S.firstTrip = todayKey(); plan.bag = {}; save();
+    S.exp = makeExp(plan.team, plan.len, plan.diff, carry, plan.loc); S.firstTrip = todayKey(); plan.bag = {}; save();
     screen = 'hall'; render();
   });
   for (const b of document.querySelectorAll('.char')) b.onclick = () => {
@@ -1216,7 +1223,8 @@ function wire() {
   };
   for (const b of document.querySelectorAll('.len')) b.onclick = () => { plan.len = b.dataset.len; render(); };
   for (const b of document.querySelectorAll('.diff')) b.onclick = () => { plan.diff = +b.dataset.diff; render(); };
-  for (const b of document.querySelectorAll('.bagrow')) b.onclick = () => pickItem(b.dataset.bag);
+  if ($('locSel')) $('locSel').onchange = () => { plan.loc = $('locSel').value; plan.diff = 1; render(); };
+  for (const b of document.querySelectorAll('[data-bag]')) b.onclick = () => pickItem(b.dataset.bag);
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   on('mineGo', collectMine);
@@ -1307,7 +1315,7 @@ function updateHall(dt, t) {
     } else { h.face = Math.sign(d); h.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.025); h.walkT += dt; }
   }
 }
-const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900, ronan: 2600 }[id] || 0)) % 3600) < 140;
+const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900, ronan: 2600, lukas: 1300 }[id] || 0)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
 // Only one bed: the first injured character in the roster lies in it, the others are not shown
 function bedder() { return CHAR_ORDER.find(i => status(i) === 'resting'); }
@@ -1368,7 +1376,7 @@ function drawExpView(t) {
 }
 // A preview of the desert while planning: the chosen team walking
 function drawPlanPreview(t) {
-  const pd = LOCATIONS[LOC_ID].difficulties.find(d => d.level === plan.diff);
+  const pd = LOCATIONS[plan.loc].difficulties.find(d => d.level === plan.diff);
   const xs = teamXs(plan.team.length);
   const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: 1 + (Math.floor(t / 220) % 4), face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) }, chars);
   drawDust(cx, t);

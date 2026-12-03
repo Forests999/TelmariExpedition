@@ -26,7 +26,7 @@ if (DEV) (function () {
     if (S.exp) { toast('Finish the current trip first.'); return; }
     const team = allChars().filter(id => dv.team.includes(id));
     if (!team.length) { toast('Pick at least one character.'); return; }
-    const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (k === 'satchel' || team.includes(k))) carry[k] = dv.carry[k];
+    const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (k === 'satchel' || team.includes(slotOwner(k)))) carry[k] = dv.carry[k];
     const e = makeExp(team, 'short', 1, carry);
     const roll = dv.force === 'win' ? 0 : dv.force === 'lose' ? 0.9999 : Math.random();
     const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null };
@@ -41,14 +41,15 @@ if (DEV) (function () {
   function unlockAll() {
     for (const t of TECH) S.tech[t.id] = true;
     for (const t in TIER_TECH) S.tech[TIER_TECH[t]] = true;   // also opens the upgrade tiers nothing else can open yet
-    if (!CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
+    for (const t of TECH) if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
     S.mine = S.mine || { last: 0 };
     for (const loc in LOCATIONS) S.diff[loc] = Math.max(...LOCATIONS[loc].difficulties.map(d => d.level));
     done('Everything is researched and unlocked.');
   }
   function lockAll() {
-    if (S.exp && S.exp.team.includes('yann')) { toast('Yann is on a trip. Finish it first.'); return; }
-    S.tech = {}; const i = CHAR_ORDER.indexOf('yann'); if (i >= 0) CHAR_ORDER.splice(i, 1);
+    const joined = TECH.filter(t => t.joins).map(t => t.joins);
+    if (S.exp && S.exp.team.some(id => joined.includes(id))) { toast('A researched character is on a trip. Finish it first.'); return; }
+    S.tech = {}; for (const id of joined) { const i = CHAR_ORDER.indexOf(id); if (i >= 0) CHAR_ORDER.splice(i, 1); }
     if (screen === 'mine') screen = 'hall';
     done('All research is locked again.');
   }
@@ -75,7 +76,7 @@ if (DEV) (function () {
     const evOpts = Object.keys(EVENTS).sort((a, b) => EVENTS[a].title.localeCompare(EVENTS[b].title)).map(id => opt(id, EVENTS[id].title + ' (' + (EVENTS[id].rarity || 'common') + ')', dv.ev)).join('');
     const itemOpts = cur => opt('', '(nothing)', cur) + Object.keys(ITEMS).map(n => opt(n, n, cur)).join('');
     const team = allChars().map(id => `<label class="devchk"><input type="checkbox" data-dvteam="${id}"${dv.team.includes(id) ? ' checked' : ''}> ${esc(CHARACTERS[id].short)}</label>`).join('');
-    const carry = ['satchel'].concat(allChars()).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : esc(CHARACTERS[k].short) + "'s slot"} <select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
+    const carry = ['satchel'].concat(...allChars().map(slotsOf)).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : esc(CHARACTERS[slotOwner(k)].short) + (k.includes(':') ? "'s second slot" : "'s slot")}<select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
     openModal(`<p class="kicker">Dev mode · separate save</p><h2>Dev tools</h2>
       <h3>Current trip</h3>
       ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button></div>`
