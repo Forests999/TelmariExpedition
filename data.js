@@ -135,7 +135,7 @@ const LOCATIONS = {
 // A requirement (`need`) is written in the same notation as the planner sheet. Parts are joined with " + " and all must be met:
 //   a tag ("Herbalist"), "Highest Stamina 5+", "Average Charisma 4+", "Cartographer Intelligence 5+" (the stat of the character with that tag),
 //   a character's name ("Johr"), or an item the team carries ("Crude Map", or "Crude Map (used up)" to use it up).
-// A result can give: reefs (a whole number, can be negative), item (an item name, +1), cond (a condition, given to the {a} character
+// A result can give: reefs (a whole number, can be negative), ing (Alchemical Ingredients), item (an item name, +1), cond (a condition, given to the {a} character
 // or to the {t} character if `who: 't'`, or to everyone on the team if `who: 'all'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip),
 // soloText (used instead of text when a character travels alone: they cannot go missing),
 // perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead).
@@ -159,10 +159,10 @@ const EVENTS = {
     choices: [
       { label: 'Rest in the shade for a while', out: { text: 'A few minutes out of the sun, and everyone walks a little easier afterward.' } },
       { label: 'Cut one open for water',
-        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'knows which ones are safe' }],
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'knows which ones are safe' }],
           ok:  { text: 'Cool, clean water. The flasks are full again, and the team is refreshed for the rest of the trip.', noTired: true },
           bad: { text: 'Bitter sap. {a} becomes ill, and the poison clouds their judgment.', cond: 'poisoned' } } },
-      { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along.', cond: 'inspired', who: 't' } }
+      { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along.', cond: 'energetic', who: 't' } }
     ]
   },
   waystone: {
@@ -183,8 +183,8 @@ const EVENTS = {
     choices: [
       { label: 'Wait it out', out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
       { label: 'Push on through it',
-        risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.15, note: 'is used to dealing with fog' }],
-          ok:  { text: 'Heading down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'inspired' },
+        risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.2, note: 'is used to dealing with fog' }],
+          ok:  { text: 'Heading down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'energetic' },
           bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing',
                  soloText: '{a} becomes disoriented and unknowingly leaves the path, and only finds the way again once the fog clears.' } } },   // PLACEHOLDER
       { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
@@ -211,7 +211,7 @@ const EVENTS = {
       { label: 'Attempt to flee', out: { text: 'The group attempts to flee, but not before the bug swipes at them with serrated limbs.', cond: 'injured', who: 'all' } },
       { label: 'Strike at the oversized bug',
         risk: { tier: 'difficult', mods: [{ need: 'Combat 3+', add: 0.25, note: 'strike at the bug\'s soft tissue' }, { need: 'Combat 5+', add: 0.3, note: 'pierce through the foe\'s fortified exoskeleton' }],
-          ok:  { text: 'The arthropod is defeated, leaving behind a foul smelling corpse.', item: 'Arthropod Carapace', cond: 'inspired', who: 'tu' },
+          ok:  { text: 'The arthropod is defeated, leaving behind a foul smelling corpse.', item: 'Arthropod Carapace', cond: 'energetic', who: 'tu' },
           bad: { text: 'The nasty bug attacks the group, leaving great gashes upon the limbs of their brave defender.', cond: 'injured', who: 't' } } },
       { label: 'Burn through its shell with magick', need: 'Alchemist holding Acidic Concoction (used up)', out: { text: '{t} finalizes their casting as the Chaos causes the solution to bubble. {t} throws the solution at the horrid creature, watching as the magick burns through it, leaving nothing but a pile of mush.', item: 'Trophy' } }
     ]
@@ -248,7 +248,7 @@ const EVENTS = {
       { label: 'Enjoy the moment', out: { text: 'The adventurers take in the moment of peace and beauty before continuing onward.' } },
       { label: 'Investigate the animal',
         risk: { tier: 'hard', mods: [],
-          ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'inspired', who: 'all' },
+          ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'energetic', who: 'all' },
           bad: { text: 'Something slipped out of {a}\'s pack while they crept into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
       { label: 'Slay the animal', need: 'Highest Combat 4+', out: { text: 'The creature is a jackalope, and its paws are rumored to hold good luck. With a carefully planned ambush, {t} quickly captures and slays the beast.', item: 'Rabbit\'s Foot' } }
     ]
@@ -260,7 +260,7 @@ const EVENTS = {
       { label: 'Acknowledge and move on', out: { text: 'While a cool sight, the plant is not the purpose of this adventure, and the team moves on.' } },
       { label: 'Harvest the plant',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.3, note: 'can separate the crystals from the plant' }],
-          ok:  { text: 'The harvested crystalline mineral may be valuable to someone.', reefs: 2 },
+          ok:  { text: 'The harvested crystalline mineral may be valuable as alchemical material.', ing: 5 },
           bad: { text: 'There is debate on whether to harvest the mineral or the plant material. Attempting to do both yields nothing of value.' } } },
       { label: 'Identify the plant', need: 'Johr', out: { text: 'An expert on local plants, {t} identifies the plant as a rare mutation. Perhaps a wealthy family in Seneo will pay well for it, wanting to claim exclusive growing rights.', item: 'Mutated Desert Rose' } }
     ]

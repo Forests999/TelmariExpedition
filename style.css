@@ -250,7 +250,8 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .cond.c-missing { color: #9fb8d8; }
 .cond[data-tip]:hover::after, .cond[data-tip]:focus::after, .tag[data-tip]:hover::after, .tag[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: 230px; padding: 8px 10px; background: var(--deep); border: 2px solid var(--amber); color: var(--cream); font-family: var(--serif); font-size: 13px; line-height: 1.35; white-space: normal; text-align: left; box-shadow: 0 4px 0 #0008; pointer-events: none; }
 .s-missing { color: #9fb8d8 !important; }
-.cond.c-inspired { color: #8fe0c4; }
+.cond.c-energetic { color: #8fe0c4; }
+.cond.c-inspired { color: #ffd86b; }
 .cond.c-ashamed { color: #f0a8c8; }
 .hint.good { color: #8fe0c4; }
 .stat b.low { color: #f0a8c8; }
