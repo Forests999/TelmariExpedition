@@ -248,6 +248,41 @@ const PIX = {
     },
   },
 };
+// Dwarf miners for the Cinnabar Mine (PLACEHOLDER look), in the same chunky style as Yann: an iron helmet, a beard over the
+// chest, a work tunic with a belt, boots. Frame 0 = pick raised over the head, frame 1 = pick striking the ground beside
+// the feet. Each miner has its own beard color (miner0 to miner2).
+function minerPix(B, b) {
+  return {
+    pal: {
+      S: '#e0b088', s: '#c09068', k: '#9a6a4c', E: '#1e1418', m: '#5a5a66', M: '#a8aab4',
+      B, b, T: '#8a6a4a', t: '#6a4e36', u: '#4e3828', a: '#2e2018', G: '#f2d27a',
+      n: '#4a4040', N: '#5e5454', x: '#3a2a1e', X: '#5a3a24', w: '#9a6a40', p: '#6a6c78', P: '#d0d4e0',
+    },
+    layers(f, bl) {
+      const eye = bl ? 'k' : 'E', up = !f;
+      return [
+        { x: -3, y: -3, rows: ['nn.NN', 'xx.XX', 'xx.XX'] },                                                  // short legs and boots
+        { x: -4, y: -10, rows: ['utTTTTtu', 'utTTTTtu', 'utTTTTtu', 'aaaGGaaa', 'utTTTTtu', 'utTTTTtu', 'uttttttu'] },   // work tunic and belt
+        { x: -6, y: -10, rows: ['uu', 'uu', 'uu', 'sS'] },                                                     // the free arm
+        up ? { x: 4, y: -14, rows: ['sS', 'tT', 'tT', 'tT', 'tT'] } : { x: 4, y: -10, rows: ['tT', 'tT', 'tT', 'sS'] },   // the pick arm
+        up ? { x: 2, y: -21, rows: ['pPPPPp.', 'p....Pp', '...w...', '...w...', '...w...', '...w...', '...w...'] }   // pick raised: head on top, handle down to the hand
+           : { x: 6, y: -7, rows: ['w....', '.w...', '..w..', 'pPPPP', 'p...p'] },                          // pick down: handle from the hand to the head at the ground
+        { x: -4, y: -18, rows: [                                                                              // helmet, two dark eyes
+          '..mMMm..',
+          '.mMMMMm.',
+          'mmmmmmmm',
+          'ksSSSSSs',
+          'ksESSESs',
+          'ksESSESs',
+          '.ksSkSs.'] },
+        { x: -3, y: -12, rows: ['bBBBBBb', 'bBBBBBb', '.bBBBb.', '..bBb..'] },                                // beard over the chest
+      ];
+    },
+  };
+}
+PIX.miner0 = minerPix('#a8603a', '#864628');   // chestnut
+PIX.miner1 = minerPix('#4e3426', '#34221a');   // dark brown
+PIX.miner2 = minerPix('#d8d2ca', '#a8a29a');   // grey
 function pixSprite(id, f, bl) {
   return sprite('pix' + id + (f || 0) + (bl ? 'b' : ''), () => {
     const def = PIX[id], Wd = 28, Hd = 38, ox = 14, oy = 35, grid = new Array(Wd * Hd).fill(null);
@@ -988,7 +1023,7 @@ function paintStars() {
   }
 }
 let SHOP_BG = null;
-// Painterly version (ART_STYLE.md): a warm, shaded stall. Light from the left (the lantern and the low Seneo sun).
+// Painterly version (ART_STYLE.md): a warm, shaded stall. Light from the left (the low Seneo sun); no hanging lights.
 function paintShopBG() {
   LIGHT_X = -1;
   const [cv, c] = makeCanvas(W, H), cy = SHOP.counter;
@@ -1006,13 +1041,11 @@ function paintShopBG() {
     R(c, 0, sy, W, 1, '#c08a58'); R(c, 0, sy + 4, W, 1, '#3a2418');
     c.globalAlpha = 0.3; R(c, 0, sy + 5, W, 2, '#2a1620'); c.globalAlpha = 1;   // shadow under the shelf
   }
-  // hanging bundles of dried herbs and a lantern
+  // hanging bundles of dried herbs (no lantern: the owner asked for no hanging lights in the market)
   for (const hx of [40, 120, 200, 280]) {
     R(c, hx, 40, 1, 12, '#6a4226');
     drawParts(c, [[hx - 2, 52, 6, 12, '#7a8a4a'], [hx - 1, 62, 4, 2, '#5a6a32'], [hx, 52, 1, 10, '#a8b868', 1], [hx + 2, 54, 1, 8, '#5a6a32', 1], [hx - 1, 51, 4, 1, '#c2553f', 1]], 0, 0, 1);
   }
-  R(c, 80, 40, 1, 10, '#3b2a2a');
-  drawParts(c, [[76, 50, 9, 10, '#e8a33d'], [78, 52, 5, 6, '#fff3cf', 1], [77, 48, 7, 2, '#5a3a22']], 0, 0, 1);
   // striped awning across the top (emerald and cream, the colours of Syana), with a scalloped edge and soft folds
   for (let x = 0, i = 0; x < W; x += 16, i++) {
     const col = i % 2 ? '#efe4c8' : '#1F5A45';
@@ -1022,7 +1055,7 @@ function paintShopBG() {
     R(c, x + 5, 40, 6, 1, mix(col, '#2a1630', 0.35));
   }
   c.globalAlpha = 0.25; for (let x = 0; x < W; x += 16) { R(c, x + 1, 41, 14, 2, '#2a1620'); R(c, x + 4, 43, 8, 2, '#2a1620'); } c.globalAlpha = 1;   // the awning's shadow on the back wall
-  relight(cv, [{ x: 80, y: 56, r: 110, i: 0.5, col: WARM, sy: 1.3 }, { x: 0, y: 30, r: 160, i: 0.22, col: WARM }], { amb: 0.8, ambCol: [0.95, 0.9, 1], vig: 0.35 });
+  relight(cv, [{ x: 0, y: 30, r: 200, i: 0.35, col: WARM }], { amb: 0.82, ambCol: [0.95, 0.9, 1], vig: 0.35 });   // only the low sun from the left
   SHOP_BG = cv;
 }
 let SHOP_FRONT = null;
@@ -1044,7 +1077,6 @@ function paintShopCounter(c) {
 function drawShop(c, t) {
   LIGHT_X = -1;
   c.drawImage(SHOP_BG, 0, 0);
-  glowAt(c, 80, 56, 30, 18, '#ffcf6a', 0.1 + 0.02 * Math.sin(t / 300));
   const mer = pixSprite('merchant', 0, (t % 3400) < 140), mk = 3;   // the trader, at triple size (the shop is a close-up)
   c.drawImage(mer.cv, SHOP.x - mer.ox * mk, SHOP.counter - mer.oy * mk, mer.cv.width * mk, mer.cv.height * mk);
   paintShopCounter(c);
@@ -1493,12 +1525,11 @@ function drawMine(c, t) {
     const f = Math.floor(t / 130 + lx) % 3; R(c, lx - 1, 121 - f, 3, 4 + f, '#f08a3c'); R(c, lx, 122 - f, 1, 3 + f, '#ffe08a');
     glowAt(c, lx, 122, 22, 18, '#ffb050', 0.10 + 0.03 * Math.sin(t / 200 + lx));
   }
-  // Dwarf miners swinging picks at the wall
-  for (const [mx, ph] of [[96, 0], [146, 1.6], [200, 3.1]]) {
-    const sw = Math.sin(t / 260 + ph), arm = sw > 0 ? -1 : 1;
-    drawParts(c, [[-4, -14, 8, 8, '#6a4a3a'], [-3, -19, 6, 5, '#c0906c'], [-3, -17, 6, 4, '#4a3a3a', 1], [-4, -20, 8, 2, '#8a8a92'], [-3, -6, 3, 6, '#3a2a22'], [1, -6, 3, 6, '#3a2a22']], mx, 158, 1, 1, CHAR_INK);
-    const px = mx + 4 + arm * 3, py = 158 - 16 - sw * 4;
-    R(c, mx + 3, 158 - 12, 4, 2, '#c0906c'); R(c, px, py, 1, 14, '#7a5230'); R(c, px - 3, py, 7, 2, '#a8aab4');
+  // Dwarf miners (PIX.miner0-2) swinging picks, each on its own beat; a puff of rock dust when a pick strikes
+  for (const [i, mx, ph, face] of [[0, 96, 0, 1], [1, 146, 0.4, -1], [2, 200, 0.75, 1]]) {
+    const beat = (t / 700 + ph) % 1, down = beat > 0.55;
+    drawPix(c, 'miner' + i, mx, 158, down ? 1 : 0, (t + i * 900) % 3600 < 140, face);
+    if (down && beat < 0.75) { const dx = mx + face * 9; c.globalAlpha = 0.8 * (0.75 - beat) / 0.2; R(c, dx - 1, 155, 1, 1, '#d8c8c0'); R(c, dx + 1, 154, 1, 1, '#ffb070'); R(c, dx, 153, 1, 1, '#d8c8c0'); c.globalAlpha = 1; }
   }
   // drifting dust and sparks
   for (let i = 0; i < 18; i++) { const ph = (t / 7000 + hash(i + 600)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.7; R(c, 10 + hash(i + 610) * 300 + Math.sin(t / 900 + i) * 4, 130 - ph * 110, 1, 1, i % 3 ? '#ffb070' : '#d8c8c0'); }
