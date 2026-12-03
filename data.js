@@ -525,7 +525,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Anphian', add: 0.3, note: 'is at home in the water' }],
           ok:  { text: 'The water never rises above the waist. With the bend cut off, there is time to see more.', extra: true },
           bad: { text: '{a} slips midstream, and the current takes something from their pack.', loseItem: true, reefs: -2 } } },
-      { label: 'Fish on the way across', need: 'Fishing Net', out: { text: 'The team strings the net across the shallows as they cross, and comes out the far side with supper to spare and a few oddly shaped shells.', item: 'Fish', ing: 5 } }
+      { label: 'Fish on the way across', need: 'Fishing Net', out: { text: 'The team strings the net across the shallows as they cross, and comes out the far side with a meal to spare and a few oddly shaped shells.', item: 'Fish', ing: 5 } }
     ]
   },
   abandoned_boat: {
@@ -548,8 +548,8 @@ const EVENTS = {
       { label: 'Lend a hand with the harvest',
         risk: { tier: 'hard', mods: [{ need: 'Solian Human', add: 0.15, note: 'a burst of energy helps' }],
           ok:  { text: 'A few hours of work, and the villagers press a Reef into everyone\'s hands.', reefs: 1, perChar: true },
-          bad: { text: 'A long afternoon in the sun, and nobody has much to show for it. {a} is exhausted by the work.', cond: 'tired' } } },
-      { label: 'Spend an evening swapping stories', need: 'Average Charisma 4+', out: { text: 'The team settles in for a meal, and between them the stories keep the whole table laughing. A few of the villagers share tales that may hold some truth.', item: 'Lore Fragment' } }
+          bad: { text: 'Long hours in the sun, and nobody has much to show for it. {a} is exhausted by the work.', cond: 'tired' } } },
+      { label: 'Stay a while and swap stories', need: 'Average Charisma 4+', out: { text: 'The team settles in for a meal, and between them the stories keep the whole table laughing. A few of the villagers share tales that may hold some truth.', item: 'Lore Fragment' } }
     ]
   },
   jackalope_meadow: {
@@ -610,7 +610,7 @@ const DIALOGUE = {
     [['johr', 'I would tell you a joke about a cactus, but it is a bit prickly.'], ['ashala', 'It is a bit bad.'], ['johr', 'You are making me blush. Well, more.']],
     [['ashala', 'Every blank space on a map is a place somebody was too nervous to ask about.'], ['johr', 'Or too sensible.'], ['ashala', 'Sensible is how you end up with half a map.']],
     [['johr', 'Only a few more steps. The desert will grow on us.'], ['ashala', 'It is not growing anything.'], ['johr', 'Give it time. I am a very patient gardener.']],
-    [['ashala', 'I want to see how far the Veiled Desert goes before it stops being the Veiled Desert.'], ['johr', 'Before lunch, I hope.'], ['ashala', 'Ask me again when we find the edge.']]
+    [['ashala', 'I want to see how far the Veiled Desert goes before it stops being the Veiled Desert.'], ['johr', 'Before the food runs out, I hope.'], ['ashala', 'Ask me again when we find the edge.']]
   ],
   // conversations for the other pairs (PLACEHOLDER). A team of three uses the conversations of two of its members.
   // Ronan is gritty and awkward after many cycles alone, and now and then tells of the things he has hunted.
@@ -628,7 +628,7 @@ const DIALOGUE = {
       [['ashala', 'When your casting went wrong, what did you see?'], ['ronan', 'Too much.'], ['ashala', 'Sorry. I push.'], ['ronan', 'You do. ...Ask me about the burrowers instead. That one I can tell.']]
     ],
     'yann+ronan': [
-      [['yann', 'Ronan, my friend! You have not smiled since sunrise.'], ['ronan', 'The sun does not rise here.'], ['yann', 'Then you are further behind than I thought! Catch up.']],
+      [['yann', 'Ronan, my friend! You have not smiled since we set out.'], ['ronan', 'I was not smiling then either.'], ['yann', 'Then you are further behind than I thought! Catch up.']],
       [['yann', 'You are an alchemist! Tell me everything. What does the Chaos feel like?'], ['ronan', 'Like holding something that wants to leave.'], ['yann', 'Marvelous. That describes most of my customers.']],
       [['ronan', 'Killed a crawler once as long as a market stall. Kept coming without its head.'], ['yann', 'I have haggled with merchants like that!'], ['ronan', '...Did you kill them?'], ['yann', 'I gave them a discount. Far more shocking.']],
       [['yann', 'People stare at the two of us.'], ['ronan', 'Let them. Or I can stare back.'], ['yann', 'Oh, please do. You are much better at it than I am.']]
@@ -714,10 +714,10 @@ const DIALOGUE = {
   shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
-    lukas: ['Does anyone want a snack? I have eleven.', 'I found the nicest spoon today. Look at it!', 'So dry in here. Lovely people, though.', 'New friends! New food! What a good morning.', 'If you need anything at all, it is in one of my pouches. Probably.'],   // PLACEHOLDER lines
+    lukas: ['Does anyone want a snack? I have eleven.', 'I found the nicest spoon today. Look at it!', 'So dry in here. Lovely people, though.', 'New friends! New food! What a good start.', 'If you need anything at all, it is in one of my pouches. Probably.'],   // PLACEHOLDER lines
     ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.', 'Is this where people... chat? Fine. Nice floor.', 'Kept a beast\'s tooth once, long as my forearm. Made a good doorstop.', 'You can stop looking. I washed.'],   // PLACEHOLDER lines
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
-    yann: ['Good morning, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, the mornings and I are on first-name terms.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
+    yann: ['Hello, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, my wrinkles have wrinkles.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
 };
 
