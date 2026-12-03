@@ -11,6 +11,8 @@ function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has(
 const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 10) for the trip
+const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
+const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
 const HARVEST_ING = 3;       // Ronan's Harvester: Alchemical Ingredients gained at the end of an expedition he is part of
 const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
@@ -23,9 +25,17 @@ function now() { return Date.now(); }
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])); }
 function fmt(ms) { ms = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(ms / 3600), m = Math.floor(ms / 60) % 60, s = ms % 60; return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0'); }
-// how long a trip really takes: its length, made longer by Tired stacks and shorter by Energetic characters on the team
-function tripMs(min, team) { return Math.round(min * 60000 * timeFactor(team)); }
+// how long a trip really takes: its length, made longer by Tired stacks and shorter by Energetic characters on the team.
+// Expanded Cartography then takes time off the first one of the day, which can make it instant.
+const cartReady = () => has('cartography') && S.firstTrip !== todayKey();
+function tripMs(min, team) {
+  const ms = Math.round(min * 60000 * timeFactor(team));
+  return cartReady() ? Math.max(1, ms - CART_CUT) : ms;   // 1 ms = instant (0 would break the progress bar)
+}
+// base pay = length x difficulty, plus the travel upgrades
+function basePay(len, dif) { return Math.round(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0); }
 function durText(ms) {
+  if (ms < 1000) return 'Instant';
   const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
   return h ? h + ' hr' + (m ? ' ' + m + ' min' : '') + (sec ? ' ' + sec + ' s' : '') : m ? m + ' min' + (sec ? ' ' + sec + ' s' : '') : sec + ' s';
 }
@@ -99,6 +109,7 @@ function statusText(id) {
 //                n: { tired: stacks, injured: stacks } }
 const FOREVER = 8e15;
 const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition. Each stack adds this much recovery time
+const injuryMs = () => INJURY_MS * (has('salves') ? 0.95 : 1);   // Herbal Salves: 5% sooner
 const MAX_STACKS = 5;          // most stacks of Tired or Injured one character can have
 const TIRED_STEP = 0.10;       // each Tired stack (on anyone on the team) makes an expedition 10% longer
 const ENERGY_STEP = 0.10;      // each Energetic character on the team makes the next expedition 10% shorter
@@ -135,8 +146,8 @@ const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'ashamed', 'itch
 function condDesc(id, k) {
   return {
     tired: `Each completed expedition makes a character Tired (up to ${MAX_STACKS} stacks). Every Tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
-    injured: `Cannot go on an expedition. Each stack adds 1 hour of recovery (up to ${MAX_STACKS} stacks).`,
-    poisoned: `Tags have no effect and are ignored for events. Wears off after ${poisonMs(id) / 60000} minutes (based on Stamina).`,
+    injured: `Cannot go on an expedition. Each stack adds ${has('salves') ? '57 min' : '1 hr'} of recovery (up to ${MAX_STACKS} stacks).`,
+    poisoned: `Tags have no effect and are ignored for events. Wears off after ${poisonMs(id) / 60000} min (based on Stamina).`,
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
     energetic: `The next expedition this character goes on takes ${Math.round(ENERGY_STEP * 100)}% less time. Every Energetic character on the team adds to this. Used up when the expedition sets out.`,
     inspired: `Adds ${Math.round(INSPIRED_ODDS * 100)}% to the risky option of the next event. Every Inspired character on the team adds to this. Used up by that event, whatever is chosen.`,
@@ -168,6 +179,8 @@ function effStat(id, k) {
   if (k === 'combat' && held === 'Spear') v = Math.min(10, v + SPEAR_COMBAT);
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
   if (k === 'charisma' && held === 'Mutated Desert Rose' && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
+  // a Blasting Brew in an Alchemist's slot gives +3 Combat (up to 10)
+  if (k === 'combat' && held === 'Blasting Brew' && tagHolder([id], 'Alchemist')) v = Math.min(10, v + BREW_COMBAT);
   // a Lute in the slot gives +1 Charisma (up to 10)
   if (k === 'charisma' && held === 'Lute') v = Math.min(10, v + LUTE_CHARISMA);
   if (k !== 'charisma') return v;
@@ -186,7 +199,7 @@ function giveCond(id, kind) {
   const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
   const active = (c[kind] || 0) > now();
   if (kind === 'tired') { c.n.tired = active ? Math.min(MAX_STACKS, (c.n.tired || 1) + 1) : 1; c.tired = nextMidnight(); }
-  else if (kind === 'injured') { c.n.injured = active ? Math.min(MAX_STACKS, (c.n.injured || 1) + 1) : 1; c.injured = Math.min(now() + MAX_STACKS * INJURY_MS, (active ? c.injured : now()) + INJURY_MS); }
+  else if (kind === 'injured') { c.n.injured = active ? Math.min(MAX_STACKS, (c.n.injured || 1) + 1) : 1; c.injured = Math.min(now() + MAX_STACKS * injuryMs(), (active ? c.injured : now()) + injuryMs()); }
   else if (kind === 'poisoned') c.poisoned = now() + poisonMs(id);
   else if (kind === 'ashamed' || kind === 'cheered') c[kind] = nextMidnight();
   else c[kind] = FOREVER;   // energetic, inspired, bonded, itching, cursed, missing
@@ -230,7 +243,9 @@ function makeExp(team, lenId, diffLevel, carry) {
   // conditions the team carries out: Tired stacks make the trip longer, Energetic characters make it shorter (and are used up), Poisoned switches off tags for the trip
   const factor = timeFactor(team), poisoned = team.filter(id => conds(id).poisoned);
   for (const id of team) if (conds(id).energetic) delete S.cond[id].energetic;
-  const dur = Math.round(len.min * 60000 * factor);   // the same number the Set out button showed (Energetic is used up just after it is counted)
+  // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
+  let dur = Math.round(len.min * 60000 * factor);
+  if (cartReady()) dur = Math.max(1, dur - CART_CUT);
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -286,7 +301,7 @@ function parseReq(text) {
 function itemsLeft(e, name) {
   let n = carriedNames(e).filter(x => x === name).length;
   for (const ev of e.end || []) {
-    if (name === 'Crude Map' && ev.rerolled) n--;
+    if (name === 'Crude Map' && ev.rerolled && !ev.byJournal) n--;
     if (ev.c === null) continue;
     if (ev.res && ev.res.lost === name) n--;   // an event made the team lose one of these
     const ch = eventOf(ev).choices[ev.c];
@@ -404,8 +419,10 @@ function chooseEvent(ev, i) {
   save();
 }
 // A Crude Map swaps the event the team is facing for a different one (once per event). The map is used up.
-function rerollEvent(ev) {
-  const e = S.exp; if (!e || ev.c !== null || ev.rerolled || itemsLeft(e, 'Crude Map') < 1) return false;
+// The Expedition Journal upgrade does the same without a map, once each expedition.
+const journalReady = e => has('journal') && !e.journalUsed;
+function rerollEvent(ev, byJournal) {
+  const e = S.exp; if (!e || ev.c !== null || ev.rerolled || (byJournal ? !journalReady(e) : itemsLeft(e, 'Crude Map') < 1)) return false;
   const pool = LOCATIONS[e.loc].events.concat(diffOf(e).events || []);
   // prefer an event this trip has not used; if there is none left, one that is not already in the list
   const seen = e.end.concat(e.bonus || []).reduce((l, x) => l.concat(x.id, x.was || []), []);
@@ -414,7 +431,9 @@ function rerollEvent(ev) {
   if (!left.length) left = pool.filter(id => id !== ev.id);
   const id = pickEvents(left, 1, rng((e.seed + 7919 * (e.end.indexOf(ev) + 1)) >>> 0))[0];
   if (!id) return false;
-  ev.was = ev.id; ev.id = id; ev.rerolled = true; save();
+  ev.was = ev.id; ev.id = id; ev.rerolled = true;
+  if (byJournal) { ev.byJournal = true; e.journalUsed = true; }
+  save();
   return true;
 }
 // A trip saved by v0.23 or earlier can hold a mid-trip event, and decided events with no stored result
@@ -436,7 +455,7 @@ function lootText(o) {
   if (o.lost) bits.push(`${icon(o.lost)}-1 ${o.lost}`);
   if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
   if (o.extra) bits.push('One more event ahead');
-  if (o.noTired) bits.push('No one will be Tired after this trip');
+  if (o.noTired) bits.push('No one will be Tired after this expedition');
   if (o.recruit) bits.push(CHARACTERS[o.recruit].short + ' will join ' + GROUP);
   return bits.join(' · ');
 }
@@ -457,9 +476,11 @@ function tally(e) {
 // the conversations for a set of speakers. A pair with none written uses each one's solo lines; a character with no lines at all just stays quiet.
 function convoList(set) {
   if (set === 'pair') return DIALOGUE.pair;
-  return DIALOGUE.pairs[set] || set.split('+').reduce((l, id) => l.concat(DIALOGUE.solo[id] || []), []);
+  // the two names can come in either order, depending on who joined first
+  return DIALOGUE.pairs[set] || DIALOGUE.pairs[set.split('+').reverse().join('+')] || set.split('+').reduce((l, id) => l.concat(DIALOGUE.solo[id] || []), []);
 }
-function convo(k) { return convoList(k.set)[k.i]; }
+// (the remainder keeps a trip that set out before new lines were written from asking for one that is not there)
+function convo(k) { const l = convoList(k.set); return l[k.i % l.length] || []; }
 // The story log up to a moment in the trip. The events at the end only appear once they have been decided.
 function buildLog(e, upTo) {
   const L = LOCATIONS[e.loc], out = [];
@@ -502,8 +523,8 @@ function finishTrip() {
     S.hardy[c.id] = todayKey(); hardy.push(c.id); return false;
   });
 
-  // base pay = what the team earns if nobody ever chooses (length x difficulty); choices add or remove whole reefs
-  const base = Math.round(len.reefs * dif.reefs);
+  // base pay = what the team earns if nobody ever chooses (see basePay); choices add or remove whole reefs
+  const base = basePay(len, dif);
   // carried items come home with the team, except the ones that were used up (a Crude Map that gave a choice of two events, or was used by an event)
   const spentNames = {};
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
@@ -580,10 +601,12 @@ function openEvent(ev, idx) {
     <p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
     ${poisonedNow.length ? `<p class="hint bad">${names(poisonedNow)} ${poisonedNow.length > 1 ? 'are' : 'is'} poisoned, so their tags do not count.</p>` : ''}
-    ${ev.rerolled ? '<p class="hint">A Crude Map led the team here.</p>'
-      : maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : ''}`, 'event', true);
+    ${ev.rerolled ? `<p class="hint">${ev.byJournal ? 'The Expedition Journal' : 'A Crude Map'} led the team here.</p>`
+      : (journalReady(e) ? '<button class="ghost reroll" id="journalBtn">Use the Expedition Journal to find a different event (once each expedition)</button>' : '')
+        + (maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : '')}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
   if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
+  if ($('journalBtn')) $('journalBtn').onclick = () => { if (rerollEvent(ev, true)) openEvent(ev, idx); };
 }
 function showResult(ev) {
   const e = S.exp, o = ev.res, ch = eventOf(ev).choices[ev.c];
@@ -617,11 +640,14 @@ function showReport(rep) {
 function checkPending() { if (S.pend.length && modalKind === null) openTrash(); }
 function canSell(n) { return !!ITEMS[n] && ITEMS[n].sell != null; }
 function reefText(n) { return n + (n === 1 ? ' Reef' : ' Reefs'); }
+// what the Shop pays for an item right now: Haggler adds 1 Reef to the first sale of the day
+const sellPrice = n => ITEMS[n].sell + (has('haggler') && S.haggle !== todayKey() ? 1 : 0);
+function paySale(n) { const pay = sellPrice(n); S.reefs += pay; S.haggle = todayKey(); return pay; }
 // What happens to the item waiting for room: the player can sell or throw away something in storage, or sell or throw away the new item
 function openTrash() {
   const nw = S.pend[0];
   const row = (n, i, tag) => `<div class="trashrow">${icon(n)}<span>${esc(n)}${tag ? ' <small>(' + tag + ')</small>' : ''}</span>
-    ${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(ITEMS[n].sell)}</button>` : '<span class="chip">Cannot be sold</span>'}<button class="ghost small danger" data-trash="${i}">Throw away</button></div>`;
+    ${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(sellPrice(n))}</button>` : '<span class="chip">Cannot be sold</span>'}<button class="ghost small danger" data-trash="${i}">Throw away</button></div>`;
   const cells = S.store.map((n, i) => row(n, i)).join('') + row(nw, 'new', 'the new one');
   openModal(`<p class="kicker">Storage is full</p><h2>Make room for ${esc(nw)}</h2>
     <p class="story">Storage holds ${storeMax()} items. Sell or throw away something in storage to keep the new ${esc(nw)}, or sell or throw away the new one.</p>
@@ -629,7 +655,7 @@ function openTrash() {
     ${S.pend.length > 1 ? `<p class="hint">${S.pend.length - 1} more waiting after this one.</p>` : ''}`, 'trash', true);
   const done = (i, sell) => {
     const nwItem = S.pend[0], gone = i === 'new' ? nwItem : S.store[i];
-    if (sell) { if (!canSell(gone)) return; S.reefs += ITEMS[gone].sell; toast(`Sold ${gone} for ${reefText(ITEMS[gone].sell)}.`); }
+    if (sell) { if (!canSell(gone)) return; toast(`Sold ${gone} for ${reefText(paySale(gone))}.`); }
     S.pend.shift();
     if (i !== 'new') S.store.splice(+i, 1, nwItem);
     save(); closeModal(); render();
@@ -643,7 +669,7 @@ function showItem(i) {
   const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Trophy': 'Give it to someone…' }[name];
   openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2></div></div>
     <p class="story">${esc((ITEMS[name] || {}).text || '')}</p>
-    <p class="hint">${canSell(name) ? 'Sells for ' + reefText(ITEMS[name].sell) + ' at the Shop.' : 'Cannot be sold.'}</p>
+    <p class="hint">${canSell(name) ? 'Sells for ' + reefText(sellPrice(name)) + ' at the Shop.' : 'Cannot be sold.'}</p>
     ${use ? `<button class="big" id="useBtn">${use}</button>` : ''}
     <div class="row"><button class="ghost danger" id="trashBtn">Throw away</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -658,7 +684,7 @@ function showItem(i) {
 function useFruit(i) {
   const opts = CHAR_ORDER.filter(id => status(id) !== 'away' && conds(id).tired);
   openModal(`<p class="kicker">${icon('Cactus Fruit')}Cactus Fruit</p><h2>Who eats it?</h2>
-    <p class="story">${opts.length ? 'It takes one stack of Tired away from a character who is at the base.' : 'Nobody at the base is Tired right now.'}</p>
+    <p class="story">${opts.length ? 'It removes 1 stack of Tired from a character who is at the base.' : 'Nobody at the base is Tired right now.'}</p>
     <div class="choices">${opts.map(id => `<button class="choice" data-id="${id}"><span>${esc(CHARACTERS[id].name)}</span><span class="chip">Tired ×${stacks(id, 'tired')}</span></button>`).join('')}</div>
     <button class="ghost" id="okBtn">Cancel</button>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -673,13 +699,13 @@ function dropInjured(id) {
   const c = S.cond[id]; if (!c || !conds(id).injured) return false;
   const n = stacks(id, 'injured'); c.n = c.n || {};
   if (n <= 1) { c.injured = 0; c.n.injured = 0; }
-  else { c.n.injured = n - 1; c.injured -= INJURY_MS; }
+  else { c.n.injured = n - 1; c.injured -= injuryMs(); }
   return true;
 }
 function useRemedy(i) {
   const opts = CHAR_ORDER.filter(id => status(id) !== 'away' && conds(id).injured);
   openModal(`<p class="kicker">${icon('Herbal Remedy')}Herbal Remedy</p><h2>Who is it for?</h2>
-    <p class="story">${opts.length ? 'It takes one stack of Injured away from a character who is at the base.' : 'Nobody at the base is injured right now.'}</p>
+    <p class="story">${opts.length ? 'It removes 1 stack of Injured from a character who is at the base.' : 'Nobody at the base is Injured right now.'}</p>
     <div class="choices">${opts.map(id => `<button class="choice" data-id="${id}"><span>${esc(CHARACTERS[id].name)}</span><span class="chip">Injured ×${stacks(id, 'injured')}</span></button>`).join('')}</div>
     <button class="ghost" id="okBtn">Cancel</button>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -693,7 +719,7 @@ function useRemedy(i) {
 function useTonic(i) {
   const opts = CHAR_ORDER.filter(id => status(id) !== 'away' && !hasTonic(id));
   openModal(`<p class="kicker">${icon('Hardiness')}Hardiness</p><h2>Who drinks it?</h2>
-    <p class="story">${opts.length ? 'It gives +1 Stamina and +1 Combat (up to 10) for the rest of the day to a character who is at the base.' : 'Nobody at the base can take it right now. It does not stack.'}</p>
+    <p class="story">${opts.length ? 'It gives +1 Stamina and +1 Combat (up to 10) until the end of the day to a character who is at the base.' : 'Nobody at the base can take it right now. It does not stack.'}</p>
     <div class="choices">${opts.map(id => `<button class="choice" data-id="${id}"><span>${esc(CHARACTERS[id].name)}</span></button>`).join('')}</div>
     <button class="ghost" id="okBtn">Cancel</button>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -702,7 +728,7 @@ function useTonic(i) {
     if (S.store[i] !== 'Hardiness' || hasTonic(id)) return;
     S.tonic = S.tonic || {}; S.tonic[id] = todayKey();
     S.store.splice(i, 1); save(); closeModal(); render();
-    toast(CHARACTERS[id].short + ' feels hardier for the rest of the day.');
+    toast(CHARACTERS[id].short + ' feels hardier until the end of the day.');
   };
 }
 // Trophy: pick a character, then the stat to raise by 1 for good (up to 10)
@@ -742,8 +768,8 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.32</p>
-    <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.33</p>
+    <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -800,7 +826,7 @@ function hallHTML() {
          <div class="expwrap"><canvas id="expCv" class="expcv" width="320" height="180"></canvas><div id="expBub" class="expbub"></div></div></div>`;
   }
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
-  return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan a trip to the Veiled Desert. A Survey takes 3 minutes.</p></div>` : ''}
+  return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan an expedition to the Veiled Desert. A Survey takes 3 min.</p></div>` : ''}
     ${expCard}
     <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, false)).join('')}</div>
     ${!e ? `<button class="big" id="planBtn" ${anyReady ? '' : 'disabled'}>Plan an expedition</button>` : ''}
@@ -818,7 +844,8 @@ function shopHTML() {
 function sceneUI() {
   const box = $('sceneui'); if (!box) return;
   if (screen === 'library') { box.innerHTML = TECH.map(techNodeHTML).join(''); for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
-  if (screen === 'hall') { box.innerHTML = '<button class="scenebtn left" id="upOpen">Upgrades</button>'; $('upOpen').onclick = openUpgrades; return; }
+  if (screen === 'lab') { const known = CRAFTS.filter(craftOpen); box.innerHTML = known.map((c, i) => recipeHTML(c, 160 + (i - (known.length - 1) / 2) * 72)).join(''); for (const b of box.querySelectorAll('[data-recipe]')) b.onclick = () => openRecipe(b.dataset.recipe); return; }
+  if (screen === 'hall') { box.innerHTML ='<button class="scenebtn left" id="upOpen">Upgrades</button>'; $('upOpen').onclick = openUpgrades; return; }
   if (screen !== 'shop') { box.innerHTML = ''; return; }
   const sh = ensureShop(), r = SHOP.burst + 1;
   box.innerHTML = sh.stock.map((n, i) => {
@@ -837,7 +864,7 @@ function askBuy(name) {
 }
 // the Sell button: pick what to sell from storage
 function openSell() {
-  const rows = S.store.map((n, i) => `<div class="trashrow">${icon(n)}<span>${esc(n)}</span>${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(ITEMS[n].sell)}</button>` : '<span class="chip">Cannot be sold</span>'}</div>`).join('');
+  const rows = S.store.map((n, i) => `<div class="trashrow">${icon(n)}<span>${esc(n)}</span>${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(sellPrice(n))}</button>` : '<span class="chip">Cannot be sold</span>'}</div>`).join('');
   openModal(`<p class="kicker">Seneo market</p><h2>Sell</h2>
     <p class="story">${rows ? 'The trader buys whatever you bring back from the road.' : 'Your storage is empty. Items you find on expeditions can be sold here.'}</p>
     ${rows ? `<div class="trashlist">${rows}</div>` : ''}<button class="big" id="okBtn">Done</button>`, 'info');
@@ -847,11 +874,12 @@ function openSell() {
 // sell the item in a storage slot
 function sellItem(i) {
   const n = S.store[i]; if (!n || !canSell(n)) return;
-  const pay = ITEMS[n].sell; S.store.splice(i, 1); S.reefs += pay; save(); render();
+  S.store.splice(i, 1); const pay = paySale(n); save(); render();
   toast(`Sold ${n} for ${reefText(pay)}.`);
 }
 // ---- Upgrades: bought with Reefs, from the button at the bottom left of the Home Base picture ----
-const upgradeOpen = u => !u.needs || !!S.tech[u.needs];
+const tierOpen = t => !!S.tech[TIER_TECH[t]];
+const upgradeOpen = u => tierOpen(u.tier) && (!u.needs || !!S.tech[u.needs]) && (!u.needsUp || has(u.needsUp));
 let upTier = 1;   // the tier tab that is showing
 function openUpgrades() {
   const list = UPGRADES.filter(u => u.tier === upTier).sort((a, b) => a.name.localeCompare(b.name));
@@ -859,11 +887,12 @@ function openUpgrades() {
     const open = upgradeOpen(u);
     const side = has(u.id) ? '<span class="chip">Owned</span>'
       : open ? `<button class="small" data-up="${u.id}">${reefText(u.cost)}</button>` : '<span class="chip">Locked</span>';
-    const note = open || has(u.id) ? u.text : u.text + ' Needs ' + TECH.find(t => t.id === u.needs).name + ' from the Library.';
+    const note = open || has(u.id) || !tierOpen(u.tier) ? u.text : u.text + (u.needsUp ? ' Needs the ' + UPGRADES.find(x => x.id === u.needsUp).name + ' upgrade.' : ' Needs ' + TECH.find(t => t.id === u.needs).name + ' from the Library.');
     return `<div class="trashrow uprow"><span><b>${esc(u.name)}</b><small>${esc(note)}</small></span>${side}</div>`;
   };
   openModal(`<p class="kicker">Home Base · you have ${reefText(S.reefs)}</p><h2>Upgrades</h2>
     <div class="uptabs">${UPGRADE_TIERS.map((n, i) => `<button class="tab${i + 1 === upTier ? ' on' : ''}" data-tier="${i + 1}">Tier ${n}</button>`).join('')}</div>
+    ${tierOpen(upTier) || !list.length ? '' : `<p class="hint">${upTier === 1 ? 'Research Advance in the Library to buy Tier I upgrades.' : 'This tier cannot be opened yet.'}</p>`}
     <div class="trashlist">${list.length ? list.map(row).join('') : '<p class="hint">No upgrades here yet.</p>'}</div>
     <button class="big" id="okBtn">Done</button>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -886,9 +915,10 @@ function buyUpgrade(id) {
 // ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
 const techOpen = t => !t.needs || !!S.tech[t.needs];
-// the library gives 1 Lore Fragment every 24 hours (it does not pile up)
+// the library gives 1 Lore Fragment every 24 hours, 22 with Well-studied (it does not pile up)
 const LIB_EVERY = 24 * 3600 * 1000;
-const libWait = () => Math.max(0, ((S.lib && S.lib.last) || 0) + LIB_EVERY - Date.now());
+const libEvery = () => LIB_EVERY - (has('studied') ? 2 * 3600 * 1000 : 0);
+const libWait = () => Math.max(0, ((S.lib && S.lib.last) || 0) + libEvery() - Date.now());
 function collectLore() {
   if (libWait() > 0) return;
   if (S.store.length >= storeMax()) { toast('Storage is full. Make room first.'); return; }
@@ -921,7 +951,7 @@ function openTech(id) {
   const t = TECH.find(x => x.id === id); if (!t) return;
   if (!techOpen(t)) { openModal(`<h2>Locked</h2><p class="story">This cannot be researched yet.</p><button class="big" id="okBtn">Close</button>`, 'info'); $('okBtn').onclick = closeModal; return; }
   const done = !!S.tech[id], enough = loreCount() >= t.cost;
-  openModal(`<h2>${esc(t.name)} <small class="cost">(${t.cost} Lore Fragments)</small></h2>
+  openModal(`<h2>${esc(t.name)} <small class="cost">(${t.cost} Lore Fragment${t.cost === 1 ? '' : 's'})</small></h2>
     <p class="story">${esc(t.text)}</p>
     <p class="hint"><b>Unlock:</b> ${esc(t.effect)}</p>
     ${done ? '<p class="hint">Researched.</p>' : ''}
@@ -933,12 +963,15 @@ function research(id) {
   const t = TECH.find(x => x.id === id); if (!t || S.tech[id]) return;
   if (t.needs && !S.tech[t.needs]) { toast('Research ' + TECH.find(x => x.id === t.needs).name + ' first.'); return; }
   if (loreCount() < t.cost) { toast('That needs ' + t.cost + ' Lore Fragments in storage. You have ' + loreCount() + '.'); return; }
+  const gives = t.gives || [];
+  if (S.store.length - t.cost + gives.length > storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
   for (let i = 0; i < t.cost; i++) S.store.splice(S.store.indexOf('Lore Fragment'), 1);
+  S.store.push(...gives);
   S.tech[id] = true;
   if (id === 'yann' && !CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : t.name + ' researched.');
+  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -951,7 +984,7 @@ function mineHTML() {
     <p class="story">Deep underground, Dwarves follow veins of red cinnabar through old lava tubes that now serve as tunnels. The ore is carried out and, in time, refined for its sulfur, which sells well. Yann arranged for the Wayfarers to receive a share of the profits.</p>
     <p class="hint" id="mineInfo">${w ? 'The next share will be ready in ' + fmt(w) + '.' : 'A share of the profits is waiting.'}</p>
     <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(minePay())}</button>
-    <p class="hint">A share can be collected every 4 hours. It does not pile up while you are away.</p>
+    <p class="hint">A share can be collected every 4 hr. It does not pile up while you are away.</p>
     ${storageHTML()}`;
 }
 function collectMine() {
@@ -971,8 +1004,27 @@ function mineTimer() {
 // every 4 hours the lab has Ingredients to collect; like the mine, they do not pile up
 const LAB_EVERY = 4 * 3600 * 1000, LAB_YIELD = 2;
 const labWait = () => Math.max(0, ((S.lab && S.lab.last) || 0) + LAB_EVERY - Date.now());
-const ingText = n => n + (n === 1 ? ' Ingredient' : ' Ingredients');
-const craftCost = c => ingText(c.ing) + (c.reefs ? ' + ' + reefText(c.reefs) : '');
+const ingText = n => n + (n === 1 ? ' Alchemical Ingredient' : ' Alchemical Ingredients');
+const craftCost = c => [ingText(c.ing), c.reefs ? reefText(c.reefs) : ''].concat((c.items || []).map(n => '1 ' + n)).filter(Boolean).join(' + ');
+const craftOpen = c => !c.tech || !!S.tech[c.tech];
+// can the player pay for it: the Ingredients, the Reefs and any items from storage
+const canPay = c => S.ing >= c.ing && S.reefs >= (c.reefs || 0) && (c.items || []).every(n => S.store.includes(n));
+// a recipe button on the lab picture: the item's icon with its name and cost (only unlocked recipes are drawn)
+function recipeHTML(c, x) {
+  const r = 17;
+  const label = `<span class="nlabel"><b>${esc(c.name)}</b><i>${icon('ingredients')}${c.ing}${c.reefs ? ' ' + icon('reefs') + c.reefs : ''}${(c.items || []).map(n => ' ' + icon(n) + '1').join('')}</i></span>`;
+  return `<button class="node recipe" data-recipe="${esc(c.name)}" style="left:${(x - r) / W * 100}%;top:${(c.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(c.name)}">${icon(c.name)}${label}</button>`;
+}
+// tapping a recipe opens its card
+function openRecipe(name) {
+  const c = CRAFTS.find(x => x.name === name); if (!c || !craftOpen(c)) return;
+  openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Alchemy Lab · recipe</p><h2>${esc(name)}</h2></div></div>
+    <p class="story">${esc(ITEMS[name].text)}</p>
+    <p class="hint"><b>Cost:</b> ${esc(craftCost(c))}</p>
+    <div class="row"><button class="ghost" id="noBtn">Close</button><button class="big${canPay(c) ? '' : ' dim'}" id="yesBtn">Craft</button></div>`, 'info');
+  $('noBtn').onclick = closeModal;
+  $('yesBtn').onclick = () => { closeModal(); craft(name); };
+}
 function collectLab() {
   if (labWait() > 0) return;
   S.lab = { last: Date.now() }; S.ing += LAB_YIELD; save(); render();
@@ -986,21 +1038,21 @@ function labTimer() {
 }
 function labHTML() {
   const w = labWait();
-  const rows = CRAFTS.map(c => `<button class="sellrow buyrow" data-craft="${esc(c.name)}">${icon(c.name)}<span><b>${esc(c.name)}</b><small>${esc(ITEMS[c.name].text)}</small></span><span class="chip">Make<br>${icon('ingredients')}${c.ing}${c.reefs ? ' ' + icon('reefs') + c.reefs : ''}</span></button>`).join('');
   return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory</p><h2>The Alchemy Lab</h2></div></div>
     <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
     <p class="hint" id="labInfo">${w ? 'More Alchemical Ingredients will be ready in ' + fmt(w) + '.' : 'Alchemical Ingredients are ready.'}</p>
     <button class="big" id="labGo"${w ? ' disabled' : ''}>Collect · ${ingText(LAB_YIELD)}</button>
-    <p class="hint">Ingredients can be collected every 4 hours. They do not pile up while you are away.</p>
-    <h3>Craft</h3><div class="sell">${rows}</div>
-    <p class="hint">Recipes use Alchemical Ingredients, and some also cost Reefs. Crafted items go into your storage.</p>
+    <p class="hint">Alchemical Ingredients can be collected every 4 hr. They do not pile up while you are away.</p>
+    <p class="hint">Tap a recipe on the picture to craft it. Recipes use Alchemical Ingredients, and some also cost Reefs or items. Crafted items go into your storage.</p>
     ${storageHTML()}`;
 }
 function craft(name) {
-  const c = CRAFTS.find(x => x.name === name); if (!c) return;
-  if (S.ing < c.ing || S.reefs < (c.reefs || 0)) { toast('That costs ' + craftCost(c) + '. You do not have enough.'); return; }
-  if (S.store.length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
-  S.ing -= c.ing; S.reefs -= c.reefs || 0; S.store.push(name); save(); render();
+  const c = CRAFTS.find(x => x.name === name); if (!c || !craftOpen(c)) return;
+  if (!canPay(c)) { toast('That costs ' + craftCost(c) + '. You do not have enough.'); return; }
+  if (S.store.length - (c.items || []).length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  S.ing -= c.ing; S.reefs -= c.reefs || 0;
+  for (const n of c.items || []) S.store.splice(S.store.indexOf(n), 1);
+  S.store.push(name); save(); render();
   toast('Crafted ' + name + '.');
 }
 // ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
@@ -1048,7 +1100,8 @@ function useNet() {
 // ---- the Bath House: once a day a soak removes every Tired stack from a character; more soaks cost Reefs ----
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function bathUses() { return S.bath && S.bath.day === todayKey() ? S.bath.n : 0; }
-function bathCost() { const paid = bathUses() - DAY_FREE_BATH; return paid < 0 ? 0 : BATH_PRICE + paid; }   // the 2nd soak of the day costs 5 Reefs, the 3rd 6, ...
+const freeBaths = () => DAY_FREE_BATH + (has('pass') ? 1 : 0);   // Membership Pass: 1 more free soak
+function bathCost() { const paid = bathUses() - freeBaths(); return paid < 0 ? 0 : BATH_PRICE + paid; }   // the first paid soak of the day costs 5 Reefs, the next 6, ...
 function costText(c) { return c === 0 ? 'Free' : c + ' ' + (c === 1 ? 'Reef' : 'Reefs'); }
 // remove Tired stacks from a character (n = how many, or 'all')
 function dropTired(id, n) {
@@ -1076,7 +1129,7 @@ function bathHTML() {
   }).join('');
   return `<div class="row head"><div><p class="kicker">Seneo</p><h2>The Bath House</h2></div></div>
     <p class="story">Warm, still water under hanging vines and ferns, with flowers floating at the edges. Nobody here is in a hurry. A soak washes off every stack of Tired, and any Itching.</p>
-    <p class="hint">${bathUses() < DAY_FREE_BATH ? 'Your first soak today is free.' : 'The free soak is used for today. More soaks cost Reefs, and each one costs 1 more than the last. It resets tomorrow.'}</p>
+    <p class="hint">${bathUses() < freeBaths() ? (freeBaths() - bathUses() === 1 ? 'You have 1 free soak left today.' : 'You have ' + (freeBaths() - bathUses()) + ' free soaks today.') : 'No free soaks are left today. More soaks cost Reefs, and each one costs 1 more than the last. It resets at the start of a new day.'}</p>
     <h3>Who soaks</h3><div class="roster">${rows}</div>`;
 }
 // make sure the satchel and slot choices still point at real, different items
@@ -1113,10 +1166,11 @@ function planHTML() {
     <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">Difficulty ${d.level} · ${esc(d.name)}</button>`).join('')}</div>
     <p class="hint">${esc(dif.blurb)} Higher difficulties unlock through play.</p>
     <h3>4 · How long</h3>
-    ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this trip ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this trip ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
-    ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this trip.</p>' : ''}
-    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${Math.round(l.reefs * dif.reefs)} base ${Math.round(l.reefs * dif.reefs) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
-    <p class="hint">Longer trips end with more events. Pay is the base Reefs plus what your choices earn.</p>
+    ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
+    ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this expedition.</p>' : ''}
+    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${basePay(l, dif)} base ${basePay(l, dif) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
+    ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
+    <p class="hint">Longer expeditions end with more events. Pay is the base Reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
     <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
@@ -1146,7 +1200,7 @@ function wire() {
     cleanBag();
     const carry = {}; for (const k in plan.bag) carry[k] = S.store[plan.bag[k]];
     Object.values(plan.bag).sort((a, b) => b - a).forEach(i => S.store.splice(i, 1));   // the carried items leave storage until the team is home
-    S.exp = makeExp(plan.team, plan.len, plan.diff, carry); plan.bag = {}; save();
+    S.exp = makeExp(plan.team, plan.len, plan.diff, carry); S.firstTrip = todayKey(); plan.bag = {}; save();
     screen = 'hall'; render();
   });
   for (const b of document.querySelectorAll('.char')) b.onclick = () => {
@@ -1164,7 +1218,6 @@ function wire() {
   for (const b of document.querySelectorAll('.bagrow')) b.onclick = () => pickItem(b.dataset.bag);
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
-  for (const b of document.querySelectorAll('[data-craft]')) b.onclick = () => craft(b.dataset.craft);
   on('mineGo', collectMine);
   on('labGo', collectLab);
   on('libGo', collectLore);

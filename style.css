@@ -317,7 +317,15 @@ b.who-ronan { color: #c8a478; font-family: var(--pixel); }
 .node .tick { width: 38%; height: 20%; border-left: 3px solid #8fe0c4; border-bottom: 3px solid #8fe0c4; transform: rotate(-45deg) translate(1px, -2px); }
 .node .lockico { position: relative; width: 34%; height: 26%; margin-top: 16%; background: #8a7a64; }
 .node .lockico::before { content: ''; position: absolute; left: 18%; bottom: 100%; width: 64%; height: 90%; border: 3px solid #8a7a64; border-bottom: 0; border-radius: 40% 40% 0 0; box-sizing: border-box; }
+/* on a small picture the node names get smaller and wrap, so neighbors do not overlap */
+.nlabel { white-space: normal; width: max-content; max-width: calc(var(--s, 2) * 90px); text-align: center; line-height: 1.15; font-size: clamp(11px, calc(var(--s, 2) * 7px), 14px); }
 .cost { font-family: var(--pixel); font-size: 13px; color: var(--muted); }
+/* Alchemy Lab recipes: the same round buttons, with the item's icon inside and the cost under the name */
+.node.recipe > .ico { width: 70%; height: 70%; margin: 0; image-rendering: pixelated; }
+.node.recipe .nlabel { display: flex; flex-direction: column; align-items: center; font-size: clamp(10px, calc(var(--s, 2) * 4.5px), 14px); white-space: normal; width: max-content; max-width: calc(var(--s, 2) * 68px); line-height: 1.15; text-align: center; }
+.nlabel b { font-weight: normal; }
+.nlabel i { font-style: normal; color: var(--amber); white-space: nowrap; }
+.nlabel .ico { width: 1.2em; height: 1.2em; vertical-align: -0.2em; margin: 0 2px 0 0; }
 .status:empty { display: none; }
 
 /* ---- dev mode (dev.js, only with ?dev in the address) ---- */

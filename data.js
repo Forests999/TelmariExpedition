@@ -78,36 +78,53 @@ const ITEMS = {
   'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
   'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
-  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove one stack of Tired from a character who is not on an expedition.' },
+  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove 1 stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
-  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 3 times a day. It is not used up.' },
+  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 3 times each day. It is not used up.' },
   'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
-  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
+  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove 1 stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
-  'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +1 Stamina and +1 Combat (up to 10) for the rest of the day. It does not stack.' },
+  'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +1 Stamina and +1 Combat (up to 10) until the end of the day. It does not stack.' },
   'Pillow': { sell: 1, text:'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
   'Lute': { sell: 3, text: 'A small, well-worn stringed instrument. Carry it in a character\'s slot to give that character +1 Charisma (up to 10) for the whole expedition.' },   // sell price PLACEHOLDER
+  'Blasting Brew': { sell: 7, text: 'A mixture of sulfur and other rare minerals. An alchemist can use it to send streams of explosive magick outward. Carry it in an Alchemist\'s slot to give that Alchemist +3 Combat (up to 10) for the whole expedition.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
 // ---- The Alchemy Lab: what the player can craft (more will come later). ing = Alchemical Ingredients, reefs = Reefs ----
-const CRAFTS = [{ name: 'Acidic Concoction', ing: 10 }, { name: 'Herbal Remedy', ing: 20, reefs: 5 }, { name: 'Hardiness', ing: 20, reefs: 5 }];
+// items = storage items a recipe also uses up, tech = a Library research needed first, y = how high its button sits on the lab picture (320x180). A recipe is not shown until unlocked; the shown ones are centered.
+const CRAFTS = [
+  { name: 'Acidic Concoction', ing: 10, y: 62 },
+  { name: 'Herbal Remedy', ing: 20, reefs: 5, y: 62 },
+  { name: 'Hardiness', ing: 20, reefs: 5, y: 62 },
+  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew', y: 62 }
+];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
 const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }];   // Lute price PLACEHOLDER
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
-// needs = a Library research (a TECH id) that must be done first.
-// Each tier has its own tab in the menu, and each tab lists its upgrades in alphabetical order. Tiers II and III are empty for now.
+// needs = a Library research (a TECH id) that must be done first. needsUp = another upgrade that must be bought first.
+// Each tier has its own tab in the menu, and each tab lists its upgrades in alphabetical order. Tier III is empty for now.
 const UPGRADE_TIERS = ['I', 'II', 'III'];   // tier: 1, 2, 3
+// the Library research that opens each tier. Nothing opens Tiers II and III yet (only dev mode can).
+const TIER_TECH = { 1: 'advance', 2: 'tier2', 3: 'tier3' };
 const UPGRADES = [
   { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
-  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s plant sales bring 3 Reefs a day instead of 1.' },
-  { id: 'packs', tier: 1, name: 'Bigger Packs', cost: 30, text: 'Adds a 6 hour expedition, the Full Account.' },
+  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 3 Reefs each day instead of 1.' },
+  { id: 'packs', tier: 1, name: 'Bigger Packs', cost: 30, text: 'Adds a 6 hr expedition, the Full Account.' },
   { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
-  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' }   // PLACEHOLDER cost
+  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' },   // PLACEHOLDER cost
+  { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 20, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
+  { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The first 2 soaks at the Bath House each day are free.' },
+  { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
+  { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 1 more Reef.' },
+  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 50, text: 'Injured wears off 5% sooner.' },
+  { id: 'studied', tier: 1, name: 'Well-studied', cost: 50, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
+  { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 50, text: 'Once each expedition, you can swap an event without a Crude Map.' },
+  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 50, needsUp: 'packs', text: 'The Full Account pays 15 more base Reefs.' }
 ];
 
 // ---- Locations ----
@@ -128,9 +145,9 @@ const LOCATIONS = {
         events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist'] }
     ],
     lengths: [
-      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
+      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 3] },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
-      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [4, 8], rescues: true },
+      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [6, 8], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, upgrade: 'packs' }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree']
@@ -520,7 +537,26 @@ const DIALOGUE = {
     [['ashala', 'I want to see how far the Veiled Desert goes before it stops being the Veiled Desert.'], ['johr', 'Before lunch, I hope.'], ['ashala', 'Ask me again when we find the edge.']]
   ],
   // conversations for the other pairs (PLACEHOLDER). A team of three uses the conversations of two of its members.
+  // Ronan is gritty and awkward after many cycles alone, and now and then tells of the things he has hunted.
   pairs: {
+    'johr+ronan': [
+      [['johr', 'So, what did you farm all those cycles?'], ['ronan', 'Whatever paid.'], ['johr', 'And what did you enjoy farming?'], ['ronan', '...Nobody has asked me that. Onions. They keep quiet.']],
+      [['ronan', 'Once dug a thing out of a chasm wall. Thought it was a root.'], ['johr', 'Was it a root?'], ['ronan', 'Roots do not bite.'], ['johr', 'You have not met some of my cuttings.']],
+      [['johr', 'You look like you could use a joke.'], ['ronan', 'Do I.'], ['johr', 'Why did the gardener plant a lantern? To grow a light bulb.'], ['ronan', '...I will think about it.'], ['johr', 'Take all the thyme you need.']],
+      [['ronan', 'Your herbs. Any of them hide a scent?'], ['johr', 'A few. Why?'], ['ronan', 'Some things hunt by smell. I used to rub myself in crushed leaves and lie still for a day.'], ['johr', 'Mostly I make tea with them.']]
+    ],
+    'ashala+ronan': [
+      [['ashala', 'What is the strangest thing you ever hunted?'], ['ronan', 'Something with no eyes. It followed the sound of my breathing.'], ['ashala', 'How big? How many legs? Did you draw it?'], ['ronan', '...I was busy.']],
+      [['ashala', 'I would love to map the chasms of Rasmali.'], ['ronan', 'No. You would not.'], ['ashala', 'That sounds exactly like a place I would.'], ['ronan', 'Then bring more lanterns than you think. And do not sing.']],
+      [['ronan', 'You talk a lot.'], ['ashala', 'You do not talk at all.'], ['ronan', 'Had nobody to. A goat, one cycle. It left.']],
+      [['ashala', 'When your casting went wrong, what did you see?'], ['ronan', 'Too much.'], ['ashala', 'Sorry. I push.'], ['ronan', 'You do. ...Ask me about the burrowers instead. That one I can tell.']]
+    ],
+    'yann+ronan': [
+      [['yann', 'Ronan, my friend! You have not smiled since sunrise.'], ['ronan', 'The sun does not rise here.'], ['yann', 'Then you are further behind than I thought! Catch up.']],
+      [['yann', 'You are an alchemist! Tell me everything. What does the Chaos feel like?'], ['ronan', 'Like holding something that wants to leave.'], ['yann', 'Marvelous. That describes most of my customers.']],
+      [['ronan', 'Killed a crawler once as long as a market stall. Kept coming without its head.'], ['yann', 'I have haggled with merchants like that!'], ['ronan', '...Did you kill them?'], ['yann', 'I gave them a discount. Far more shocking.']],
+      [['yann', 'People stare at the two of us.'], ['ronan', 'Let them. Or I can stare back.'], ['yann', 'Oh, please do. You are much better at it than I am.']]
+    ],
     'johr+yann': [
       [['johr', 'Do your arms hurt, with all that obsidian in them?'], ['yann', 'Only when people stare at them. Then I wave, and they stop hurting.'], ['johr', 'Does the waving work?'], ['yann', 'Never. But it makes the staring more fun.']],
       [['yann', 'Johr, my boy, is it true you make medicine from weeds?'], ['johr', 'Herbs. But yes, mostly weeds.'], ['yann', 'Wonderful! At my age, I am medicine from weeds. Mostly weeds, and a little spite.']],
@@ -538,7 +574,10 @@ const DIALOGUE = {
       [['ronan', 'Something with too many legs passed through here. Not long ago, either.']],
       [['ronan', 'Open sky. Still not used to it.']],
       [['ronan', 'That shell would grind into a fine powder. Pity there is no one still wearing it.']],
-      [['ronan', 'Farming taught me patience. Hunting taught me when to stop being patient.']]
+      [['ronan', 'Farming taught me patience. Hunting taught me when to stop being patient.']],
+      [['ronan', 'Hunted something in Rasmali that copied voices. Used mine, once. Did not care for it.']],
+      [['ronan', 'Tracked a nest for six days. Found it under where I had been sleeping.']],
+      [['ronan', 'Talking to myself again. Cycles of that. Hard habit to bury.']]
     ],
     yann: [
       [['yann', 'Chin up, everyone! The desert is only looking at us because we are so charming.']],
@@ -564,7 +603,7 @@ const DIALOGUE = {
   shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
-    ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.'],   // PLACEHOLDER lines
+    ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.', 'Is this where people... chat? Fine. Nice floor.', 'Kept a beast\'s tooth once, long as my forearm. Made a good doorstop.', 'You can stop looking. I washed.'],   // PLACEHOLDER lines
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
     yann: ['Good morning, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, the mornings and I are on first-name terms.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
@@ -577,11 +616,18 @@ const LIBRARY_TEXT = [
   'The library is a popular place for scholars to gather information. Texts are rarely allowed to leave the building, so study occurs inside, with dedicated rooms for those who wish to transcribe texts for their personal use. The library even attracts non-imperial interest, with settlements and kingdoms elsewhere sending scholars to study the great works.'
 ];
 // Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
+// gives = items put into storage when it is researched.
 const TECH = [
-  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 160, y: 46, effect: 'Yann joins the Wayfarers.',
+  { id: 'study', name: 'Study', cost: 0, needs: null, x: 54, y: 32, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
+    text: 'The library is a place to gather knowledge and piece together rumors and facts.' },
+  { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 54, y: 88, effect: 'Tier I upgrades.',
+    text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
+  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 32, effect: 'Yann joins the Wayfarers.',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity by 1.',
+  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 150, y: 88, effect: 'Storage holds 1 more item.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
-  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 220, y: 112, effect: 'Unlocks the Cinnabar Mine (new tab).',
-    text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." }
+  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 262, y: 88, effect: 'The Cinnabar Mine (new tab).',
+    text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
+  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 262, y: 144, effect: 'The Blasting Brew recipe.',
+    text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' }
 ];

@@ -419,6 +419,8 @@ const ICON_PIX = {
     rows: ['..KKk..', '..gGG..', 'gLLLLlG', 'gCClCcG', 'gCllCcG', 'gLLLllG', '.GGGGG.'] },
   'Acidic Concoction': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', W: '#ffffff', A: '#e4ff8a', a: '#b8f040', b: '#7ab020' },   // a round flask of glowing lime acid
     rows: ['..KKk..', '..gGG..', '.gAaaG.', 'gWAaabG', 'gAaWabG', 'gaaabbG', '.GGGGG.'] },
+  'Blasting Brew': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', Y: '#ffe27a', A: '#ff9a3c', a: '#e0542c', b: '#9a2a24', s: '#4a3038' },   // a squat flask of fiery liquid over dark sediment
+    rows: ['..KKk..', '..gGG..', '.gYAaG.', 'gYAAaaG', 'gAaYaaG', 'gsbsbsG', '.GGGGG.'] },
   'Trophy': { pal: { W: '#fff6c0', Y: '#f2d060', y: '#d9a830', o: '#a87a20', d: '#7a5418' },   // a golden cup with handles
     rows: ['yWWYYyo', 'yYWYYyo', '.yYYyo.', '..yYo..', '...y...', '..yYo..', '.ooood.'] },
   'Pillow': { pal: { W: '#fffaf0', P: '#e8dcc0', p: '#c4ae8c', q: '#9a8468' },   // a plump square pillow with pointed corners
@@ -1406,6 +1408,8 @@ function drawLab(c, t) {
   for (const [cx2, cy2] of LAB.candles) { const f = Math.floor(t / 150 + cx2) % 2; R(c, cx2, cy2 - 2 - f, 1, 2 + f, '#ffd45a'); R(c, cx2, cy2 - 1, 1, 1, '#fff3c0'); glowAt(c, cx2, cy2 - 2, 6, 5, '#ffcf6a', 0.07); }
   // drifting motes of glowing dust
   for (let i = 0; i < 16; i++) { const ph = (t / 7000 + hash(i + 70)) % 1; c.globalAlpha = Math.sin(ph * Math.PI) * 0.9; R(c, 20 + hash(i + 80) * 280 + Math.sin(t / 900 + i) * 4, 130 - ph * 90, 1, 1, i % 3 ? '#f8e8a0' : '#b8a0ff'); }
+  // fade the room back so the recipe buttons laid over it stand out
+  c.globalAlpha = 0.48; R(c, 0, 0, W, H, '#1a1224');
   c.globalAlpha = 1;
 }
 // The Bunsen burner set, hand-pixeled (built once): a glass beaker of red liquid on wire gauze over an iron tripod, and a

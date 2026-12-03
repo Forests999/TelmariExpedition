@@ -40,6 +40,7 @@ if (DEV) (function () {
   // ---- unlocks ----
   function unlockAll() {
     for (const t of TECH) S.tech[t.id] = true;
+    for (const t in TIER_TECH) S.tech[TIER_TECH[t]] = true;   // also opens the upgrade tiers nothing else can open yet
     if (!CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
     S.mine = S.mine || { last: 0 };
     for (const loc in LOCATIONS) S.diff[loc] = Math.max(...LOCATIONS[loc].difficulties.map(d => d.level));
@@ -63,7 +64,7 @@ if (DEV) (function () {
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
-    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.hardy = {}; S.tonic = {};
+    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.hardy = {}; S.tonic = {}; S.haggle = ''; S.firstTrip = '';
     for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; if (S.cond[id].n) delete S.cond[id].n.tired; }
     dailyBonus(); ensureShop();
     done('A new day: shop restocked, bath, net and Hardy reset, Tired and Ashamed gone.');
