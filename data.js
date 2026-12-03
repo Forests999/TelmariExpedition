@@ -86,7 +86,9 @@ const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', pri
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
-// needs = a Library research (a TECH id) that must be done first. Only Tier 1 exists so far.
+// needs = a Library research (a TECH id) that must be done first.
+// Each tier has its own tab in the menu, and each tab lists its upgrades in alphabetical order. Tiers II and III are empty for now.
+const UPGRADE_TIERS = ['I', 'II', 'III'];   // tier: 1, 2, 3
 const UPGRADES = [
   { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
   { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s plant sales bring 3 Reefs a day instead of 1.' },

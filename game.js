@@ -664,7 +664,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.27</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.28</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -774,8 +774,9 @@ function sellItem(i) {
 }
 // ---- Upgrades: bought with Reefs, from the button at the bottom left of the Home Base picture ----
 const upgradeOpen = u => !u.needs || !!S.tech[u.needs];
+let upTier = 1;   // the tier tab that is showing
 function openUpgrades() {
-  const tiers = [...new Set(UPGRADES.map(u => u.tier))];
+  const list = UPGRADES.filter(u => u.tier === upTier).sort((a, b) => a.name.localeCompare(b.name));
   const row = u => {
     const open = upgradeOpen(u);
     const side = has(u.id) ? '<span class="chip">Owned</span>'
@@ -784,9 +785,11 @@ function openUpgrades() {
     return `<div class="trashrow uprow"><span><b>${esc(u.name)}</b><small>${esc(note)}</small></span>${side}</div>`;
   };
   openModal(`<p class="kicker">Home Base · you have ${reefText(S.reefs)}</p><h2>Upgrades</h2>
-    ${tiers.map(t => `<h3>Tier ${t}</h3><div class="trashlist">${UPGRADES.filter(u => u.tier === t).map(row).join('')}</div>`).join('')}
+    <div class="uptabs">${UPGRADE_TIERS.map((n, i) => `<button class="tab${i + 1 === upTier ? ' on' : ''}" data-tier="${i + 1}">Tier ${n}</button>`).join('')}</div>
+    <div class="trashlist">${list.length ? list.map(row).join('') : '<p class="hint">No upgrades here yet.</p>'}</div>
     <button class="big" id="okBtn">Done</button>`, 'info');
   $('okBtn').onclick = closeModal;
+  for (const b of document.querySelectorAll('#modal [data-tier]')) b.onclick = () => { upTier = +b.dataset.tier; openUpgrades(); };
   for (const b of document.querySelectorAll('#modal [data-up]')) b.onclick = () => buyUpgrade(b.dataset.up);
 }
 function buyUpgrade(id) {
