@@ -55,6 +55,7 @@ function load() {
         s.store = store.concat(START_ITEMS).slice(0, STORE_BASE); s.pend = []; delete s.items; s.exp = null; s.v = 3;
       }
       if (!s.cnames) renameEnergetic(s);
+      if ((s.up || {}).packs) { s.tech = Object.assign({}, s.tech, { packs: true }); delete s.up.packs; }   // Bigger Packs was an upgrade before it moved to the Library
       const out = Object.assign(fresh(), s, { cnames: 1 }), ren = n => n === 'Map Fragment' ? 'Crude Map' : n;   // Map Fragment was renamed Crude Map
       out.store = out.store.map(ren); out.pend = out.pend.map(ren);
       if (out.exp) {   // a trip in progress that uses events which no longer exist is dropped
@@ -155,7 +156,7 @@ function condDesc(id, k) {
     cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
     cursed: 'Has certain effects and interactions with some events, items and character interactions.',
-    missing: `Lost somewhere out there. Rescued after the next Chronicle${has('packs') ? ' or Full Account' : ''} expedition.`,
+    missing: `Lost somewhere out there. Rescued after the next Chronicle${(S.tech || {}).packs ? ' or Full Account' : ''} expedition.`,
   }[k];
 }
 // the conditions a character has right now, as { name: ms left (or FOREVER) }
@@ -640,8 +641,8 @@ function showReport(rep) {
 function checkPending() { if (S.pend.length && modalKind === null) openTrash(); }
 function canSell(n) { return !!ITEMS[n] && ITEMS[n].sell != null; }
 function reefText(n) { return n + (n === 1 ? ' Reef' : ' Reefs'); }
-// what the Shop pays for an item right now: Haggler adds 1 Reef to the first sale of the day
-const sellPrice = n => ITEMS[n].sell + (has('haggler') && S.haggle !== todayKey() ? 1 : 0);
+// what the Shop pays for an item right now: Haggler adds 2 Reefs to the first sale of the day
+const sellPrice = n => ITEMS[n].sell + (has('haggler') && S.haggle !== todayKey() ? 2 : 0);
 function paySale(n) { const pay = sellPrice(n); S.reefs += pay; S.haggle = todayKey(); return pay; }
 // What happens to the item waiting for room: the player can sell or throw away something in storage, or sell or throw away the new item
 function openTrash() {
@@ -768,7 +769,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.33</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.34</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -971,7 +972,7 @@ function research(id) {
   if (id === 'yann' && !CHAR_ORDER.includes('yann')) { CHAR_ORDER.push('yann'); initHW('yann'); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : t.name + ' researched.');
+  toast(id === 'yann' ? 'Yann has joined the Wayfarers!' : id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -1155,7 +1156,7 @@ function planHTML() {
   cleanBag();
   if (!diffs.some(d => d.level === plan.diff)) plan.diff = diffs[0].level;
   const dif = diffs.find(d => d.level === plan.diff) || diffs[0];
-  const lens = L.lengths.filter(l => !l.upgrade || has(l.upgrade));
+  const lens = L.lengths.filter(l => !l.tech || S.tech[l.tech]);
   if (!lens.some(l => l.id === plan.len)) plan.len = lens[0].id;
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
     <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, true)).join('')}</div>

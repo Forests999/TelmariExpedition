@@ -114,24 +114,23 @@ const TIER_TECH = { 1: 'advance', 2: 'tier2', 3: 'tier3' };
 const UPGRADES = [
   { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
   { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 3 Reefs each day instead of 1.' },
-  { id: 'packs', tier: 1, name: 'Bigger Packs', cost: 30, text: 'Adds a 6 hr expedition, the Full Account.' },
   { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
   { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' },   // PLACEHOLDER cost
   { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 20, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
   { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The first 2 soaks at the Bath House each day are free.' },
   { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
-  { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 1 more Reef.' },
-  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 50, text: 'Injured wears off 5% sooner.' },
-  { id: 'studied', tier: 1, name: 'Well-studied', cost: 50, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
-  { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 50, text: 'Once each expedition, you can swap an event without a Crude Map.' },
-  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 50, needsUp: 'packs', text: 'The Full Account pays 15 more base Reefs.' }
+  { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
+  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 30, text: 'Injured wears off 5% sooner.' },
+  { id: 'studied', tier: 1, name: 'Well-studied', cost: 40, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
+  { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
+  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' }
 ];
 
 // ---- Locations ----
 // A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
 // lengths: min = minutes. (Events only happen at the end of a trip.)
 //   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
-//   rescues = finishing it finds anyone who is Missing, upgrade = only offered once that upgrade (an UPGRADES id) is bought.
+//   rescues = finishing it finds anyone who is Missing, tech = only offered once that Library research (a TECH id) is done.
 // events (on the location) = general events, used at every difficulty.
 // difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
 //   river = draw the Haven River in the scene. Only level 1 exists so far.
@@ -148,7 +147,7 @@ const LOCATIONS = {
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 3] },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [6, 8], rescues: true },
-      { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, upgrade: 'packs' }
+      { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, tech: 'packs' }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree']
   }
@@ -620,8 +619,10 @@ const LIBRARY_TEXT = [
 const TECH = [
   { id: 'study', name: 'Study', cost: 0, needs: null, x: 54, y: 32, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
     text: 'The library is a place to gather knowledge and piece together rumors and facts.' },
-  { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 54, y: 88, effect: 'Tier I upgrades.',
+  { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 28, y: 88, effect: 'Tier I upgrades.',
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
+  { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 88, y: 88, effect: 'Full Account expedition length.',
+    text: 'Larger bags means further distance. Simple math.' },
   { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 32, effect: 'Yann joins the Wayfarers.',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
   { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 150, y: 88, effect: 'Storage holds 1 more item.',
