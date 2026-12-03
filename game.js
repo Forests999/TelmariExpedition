@@ -7,6 +7,15 @@ const LOC_ID = 'veiled_edge';
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_BASE = 5;         // items the storage holds; the research "Learned Storage" and the upgrade "Extra Shelf" add 1 each
 const has = id => !!(S.up || {})[id];   // has this upgrade been bought
+// ---- storage room. The Bookshelf upgrade holds up to 2 Lore Fragments outside storage: they stay in S.store but take no room ----
+const TRANS = 'Transmuted Lore Fragment', SHELF_SIZE = 2, FADE_MS = 36 * 3600 * 1000;
+const isLore = n => n === 'Lore Fragment' || n === TRANS;
+const shelved = list => has('bookshelf') ? Math.min(SHELF_SIZE, list.filter(isLore).length) : 0;
+const used = (list = S.store) => list.length - shelved(list);
+const fits = (name, list = S.store) => used(list.concat(name)) <= storeMax();
+// which places in S.store sit on the Bookshelf (the ones that vanish go there last, so they are easy to see)
+function shelfSpots() { return S.store.map((n, i) => i).filter(i => isLore(S.store[i])).sort((a, b) => (S.store[a] === TRANS) - (S.store[b] === TRANS)).slice(0, shelved(S.store)); }
+function mainSpots() { const on = shelfSpots(); return S.store.map((n, i) => i).filter(i => !on.includes(i)); }
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has('shelf') ? 1 : 0); }
 const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
@@ -14,6 +23,9 @@ const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 
 const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
 const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
+const WINE_ODDS = 0.10;       // Bottle of Red Wine opened during an event: added to the risky option
+const PEAR_PAY = 3;           // Blue Pear: Reefs for trading it away when the third option is chosen
+const RESTOCK_COST = 5;       // Restock upgrade: what a restock of the Shop costs
 const HARVEST_ING = 3;       // Ronan's Harvester: Alchemical Ingredients gained at the end of an expedition he is part of
 const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
 const DAY_FREE_BATH = 1;      // Bath House: free soaks per day
@@ -28,10 +40,12 @@ function fmt(ms) { ms = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(
 // how long a trip really takes: its length, made longer by Tired stacks and shorter by Energetic characters on the team.
 // Expanded Cartography then takes time off the first one of the day, which can make it instant.
 const cartReady = () => has('cartography') && S.firstTrip !== todayKey();
-function tripMs(min, team) {
-  const ms = Math.round(min * 60000 * timeFactor(team));
-  return cartReady() ? Math.max(1, ms - CART_CUT) : ms;   // 1 ms = instant (0 would break the progress bar)
+// Expanded Cartography and All-terrain Boots take fixed time off after that
+function cutTrip(len, ms) {
+  const cut = (cartReady() ? CART_CUT : 0) + (has('boots') && len.id === 'short' ? 20000 : 0);
+  return cut ? Math.max(1, ms - cut) : ms;   // 1 ms = instant (0 would break the progress bar)
 }
+function tripMs(len, team) { return cutTrip(len, Math.round(len.min * 60000 * timeFactor(team))); }
 // base pay = length x difficulty, plus the travel upgrades
 function basePay(len, dif) { return Math.round(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0); }
 function durText(ms) {
@@ -45,7 +59,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 }, ing: 0, lab: { last: 0 }, tonic: {}, cnames: 1 }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 }, ing: 0, lab: { last: 0 }, tonic: {}, fade: [], contract: { day: '', item: '', done: false }, restock: '', cnames: 1 }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -88,7 +102,7 @@ function eventOf(ev) {
 }
 function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.level <= top); }
 // put items into storage; whatever does not fit waits in S.pend until the player chooses what to throw away
-function addItems(list) { for (const n of list) { if (S.store.length < storeMax()) S.store.push(n); else S.pend.push(n); } }
+function addItems(list) { for (const n of list) { if (fits(n)) S.store.push(n); else S.pend.push(n); } }
 
 // ---- characters ----
 function status(id) {
@@ -124,7 +138,7 @@ const ASHAMED_LOSS = 2;       // Ashamed: lose this much Charisma (never below 1
 const ROSE_CHARISMA = 3;       // Mutated Desert Rose held by a Herbalist: +3 Charisma (up to 10)
 const FOOT_BONUS = 0.05;       // Rabbit's Foot: a tag bonus for the holder is this much bigger
 // a stat before anything temporary: the character's own number plus any permanent Trophy boosts (S.boost[id][stat]), up to 10
-function baseStat(id, k) { return Math.min(10, CHARACTERS[id].stats[k] + (((S.boost || {})[id] || {})[k] || 0)); }
+function baseStat(id, k) { return Math.min(10, CHARACTERS[id].stats[k] + (((S.boost || {})[id] || {})[k] || 0) + (id === 'lukas' && k === 'stamina' && has('snack') ? 1 : 0)); }
 // the Hardiness potion: +1 Stamina and +1 Combat until the day ends. S.tonic[id] = the day it was taken, so it cannot stack.
 const hasTonic = id => (S.tonic || {})[id] === todayKey();
 const tonicBonus = (id, k) => (k === 'stamina' || k === 'combat') && hasTonic(id) ? TONIC_STAT : 0;
@@ -249,8 +263,7 @@ function makeExp(team, lenId, diffLevel, carry, locId) {
   const factor = timeFactor(team), poisoned = team.filter(id => conds(id).poisoned);
   for (const id of team) if (conds(id).energetic) delete S.cond[id].energetic;
   // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
-  let dur = Math.round(len.min * 60000 * factor);
-  if (cartReady()) dur = Math.max(1, dur - CART_CUT);
+  const dur = cutTrip(len, Math.round(len.min * 60000 * factor));
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -307,8 +320,10 @@ function itemsLeft(e, name) {
   let n = carriedNames(e).filter(x => x === name).length;
   for (const ev of e.end || []) {
     if (name === 'Crude Map' && ev.rerolled && !ev.byJournal) n--;
+    if (name === 'Bottle of Red Wine' && ev.wine) n--;
     if (ev.c === null) continue;
     if (ev.res && ev.res.lost === name) n--;   // an event made the team lose one of these
+    if (name === 'Blue Pear' && ev.res && ev.res.pear) n--;
     const ch = eventOf(ev).choices[ev.c];
     if (ch.need) for (const p of parseReq(ch.need)) if ((p.kind === 'item' || p.kind === 'holding') && p.used && p.item === name) n--;
   }
@@ -355,7 +370,7 @@ function tagTeam(e, ev) {
 }
 function choicesFor(ev, team) { return eventOf(ev).choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
-function riskInfo(ch, team, e) {
+function riskInfo(ch, team, e, ev) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
   // bonuses like "Combat 3+" and "Combat 5+" each need a different fighter: the strictest is given its character first
   const claim = new Map(), taken = [];
@@ -378,10 +393,14 @@ function riskInfo(ch, team, e) {
   for (const id of (e || S.exp).team) if (conds(id).inspired) { chance += INSPIRED_ODDS; active.push({ add: INSPIRED_ODDS, need: 'Inspired', note: CHARACTERS[id].short + ' is fired up' }); }
   // Bonded is shared: it counts once, however many of the team have it
   if ((e || S.exp).team.some(id => conds(id).bonded)) { chance += BONDED_ODDS; active.push({ add: BONDED_ODDS, need: 'Bonded', note: 'the team is in step' }); }
+  // Lucky Charm: Lukas helps with the first event of the expedition
+  const E = e || S.exp;
+  if (has('charm') && E.team.includes('lukas') && E.end && E.end.every(x => x.c === null)) { chance += 0.05; active.push({ add: 0.05, need: 'Lucky Charm', note: 'Lukas brought his charm' }); }
+  if (ev && ev.wine) { chance += WINE_ODDS; active.push({ add: WINE_ODDS, need: 'Bottle of Red Wine', note: 'a moment of triumph' }); }
   return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
 // what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing left to lose)
-function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel).find(n => n && itemsLeft(e, n) > 0) || null; }
+function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel, (e.carry || {}).rations).find(n => n && itemsLeft(e, n) > 0) || null; }
 // Work out what choice i leads to. Called once, before the choice is recorded (so an item it uses up still counts),
 // and the answer is stored on the event: nothing that changes later can alter it.
 //   {t} and {u} = the characters that met the requirement, or (risky) the ones who earned its active bonuses; the rest fall back to {a}, then the others
@@ -390,7 +409,7 @@ function resolve(e, ev, i) {
   const team = tagTeam(e, ev), ch = eventOf(ev).choices[i];
   let o, hs = [];
   if (ch.risk) {
-    const ri = riskInfo(ch, team, e), ok = ev.roll < ri.chance;
+    const ri = riskInfo(ch, team, e, ev), ok = ev.roll < ri.chance;
     o = Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); hs = ri.tags;
   } else {
     o = Object.assign({ ok: true }, ch.out);
@@ -407,7 +426,10 @@ function resolve(e, ev, i) {
 
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const targets = !o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a];
-  return { ok: o.ok, text, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
+  // a Blue Pear is traded away when the third option is chosen
+  const pear = i === 2 && itemsLeft(e, 'Blue Pear') > 0;
+  if (pear) o.reefs = (o.reefs || 0) + PEAR_PAY;
+  return { pear, ok: o.ok, text, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
 }
 function chooseEvent(ev, i) {
   const e = S.exp; if (!e || ev.c !== null) return;
@@ -422,6 +444,13 @@ function chooseEvent(ev, i) {
     if (k >= 0) e.end.splice(e.end.indexOf(ev) + 1, 0, e.bonus.splice(k, 1)[0]);
   }
   save();
+}
+// A Bottle of Red Wine adds to the odds of one event, and one random character gains Tired
+function openWine(ev) {
+  const e = S.exp; if (!e || ev.c !== null || ev.wine || itemsLeft(e, 'Bottle of Red Wine') < 1) return false;
+  ev.wine = true; ev.tipsy = e.team[Math.floor(Math.random() * e.team.length)];
+  giveCond(ev.tipsy, 'tired'); save(); renderLive(true);
+  return true;
 }
 // A Crude Map swaps the event the team is facing for a different one (once per event). The map is used up.
 // The Expedition Journal upgrade does the same without a map, once each expedition.
@@ -458,6 +487,7 @@ function lootText(o) {
   if (o.ing) bits.push(`${icon('ingredients')}+${o.ing} Alchemical Ingredients`);
   if (o.item) bits.push(`${icon(o.item)}+1 ${o.item}`);
   if (o.lost) bits.push(`${icon(o.lost)}-1 ${o.lost}`);
+  if (o.pear) bits.push(`${icon('Blue Pear')}-1 Blue Pear (traded)`);
   if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
   if (o.extra) bits.push('One more event ahead');
   if (o.noTired) bits.push('No one will be Tired after this expedition');
@@ -537,8 +567,12 @@ function finishTrip() {
   for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
   // who comes home Tired. A Pillow in a character's slot takes the Tired away and is used up.
   const missing = id => T.conds.some(c => c.id === id && c.cond === 'missing'), tired = [], pillowed = [];
+  // Olives: Syana Empire characters may resist Tired. One portion is eaten either way.
+  const olives = back.indexOf('Olives'), resisted = [];
+  if (olives >= 0) back.splice(olives, 1);
   if (!T.noTired) for (const id of e.team) {
     if (missing(id)) continue;
+    if (olives >= 0 && tagList(id, 'origin').includes('Syana Empire') && Math.random() < 0.5) { resisted.push(id); continue; }
     const p = heldBy(e.carry, id).includes('Pillow') && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
     if (p >= 0) { back.splice(p, 1); pillowed.push(id); } else tired.push(id);
   }
@@ -563,6 +597,12 @@ function finishTrip() {
   const rescued = len.rescues ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
   for (const id of rescued) delete S.cond[id].missing;
   rep.rescued = rescued;
+  // Sketched Map: after a Survey or Campaign, someone missing may find their own way back
+  rep.wandered = has('sketch') && (len.id === 'short' || len.id === 'mid') ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id) && Math.random() < 0.15) : [];
+  for (const id of rep.wandered) delete S.cond[id].missing;
+  rep.olives = resisted;
+  // the Tired from an opened Bottle of Red Wine was given at the time; it is listed here
+  for (const ev of e.end) if (ev.wine && ev.tipsy) rep.conds.push({ id: ev.tipsy, cond: 'tired' });
   // anyone an event recruited joins now that the team is home
   rep.joined = [];
   for (const ev of e.end) { const id = ev.res && ev.res.recruit; if (id && !CHAR_ORDER.includes(id)) { recruit(id); rep.joined.push(id); } }
@@ -585,11 +625,11 @@ function rarityChip(id) { const r = EVENTS[id].rarity || 'common'; return `<span
 function openEvent(ev, idx) {
   const e = S.exp, E = eventOf(ev);
   const tt = tagTeam(e, ev), poisonedNow = e.team.filter(id => !tt.includes(id));
-  const maps = itemsLeft(e, 'Crude Map');
+  const maps = itemsLeft(e, 'Crude Map'), wine = itemsLeft(e, 'Bottle of Red Wine');
   const btns = choicesFor(ev, tt).map(({ i, ch, locked }) => {
     let chips = '', note = '';
     if (ch.risk) {
-      const ri = riskInfo(ch, tt, e);
+      const ri = riskInfo(ch, tt, e, ev);
       chips = `<span class="chip risky">${Math.round(ri.chance * 100)}%</span>`;
       const notes = ri.active.map(m => `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.need}: ${m.note}`);
       if (notes.length) notes.unshift(Math.round(ri.base * 100) + '% base');
@@ -606,10 +646,13 @@ function openEvent(ev, idx) {
     <p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
     ${poisonedNow.length ? `<p class="hint bad">${names(poisonedNow)} ${poisonedNow.length > 1 ? 'are' : 'is'} poisoned, so their tags do not count.</p>` : ''}
+    ${ev.wine ? `<p class="hint">The Bottle of Red Wine is open. ${CHARACTERS[ev.tipsy].short} gained Tired.</p>`
+      : wine > 0 ? `<button class="ghost reroll" id="wineBtn">${icon('Bottle of Red Wine')}Open a Bottle of Red Wine: +10% on this event, and someone gains Tired</button>` : ''}
     ${ev.rerolled ? `<p class="hint">${ev.byJournal ? 'The Expedition Journal' : 'A Crude Map'} led the team here.</p>`
       : (journalReady(e) ? '<button class="ghost reroll" id="journalBtn">Use the Expedition Journal to find a different event (once each expedition)</button>' : '')
         + (maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : '')}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
+  if ($('wineBtn')) $('wineBtn').onclick = () => { if (openWine(ev)) openEvent(ev, idx); };
   if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
   if ($('journalBtn')) $('journalBtn').onclick = () => { if (rerollEvent(ev, true)) openEvent(ev, idx); };
 }
@@ -630,6 +673,8 @@ function showReport(rep) {
   for (const c of rep.conds) rows.push(`<li${CONDS[c.cond].good ? '' : ' class="bad"'}>${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
   for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
   for (const id of rep.pillowed || []) rows.push(`<li>${icon('Pillow')}<b>${CHARACTERS[id].short} slept well</b> <small>The Pillow kept ${CHARACTERS[id].short} from getting Tired.</small></li>`);
+  for (const id of rep.wandered || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} found the way back!</b> <small>Sketched Map: back at the base.</small></li>`);
+  for (const id of rep.olives || []) rows.push(`<li>${icon('Olives')}<b>${CHARACTERS[id].short} resisted Tired</b> <small>The Olives kept ${CHARACTERS[id].short} going.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
@@ -646,21 +691,42 @@ function checkPending() { if (S.pend.length && modalKind === null) openTrash(); 
 function canSell(n) { return !!ITEMS[n] && ITEMS[n].sell != null; }
 function reefText(n) { return n + (n === 1 ? ' Reef' : ' Reefs'); }
 // what the Shop pays for an item right now: Haggler adds 2 Reefs to the first sale of the day
-const sellPrice = n => ITEMS[n].sell + (has('haggler') && S.haggle !== todayKey() ? 2 : 0);
-function paySale(n) { const pay = sellPrice(n); S.reefs += pay; S.haggle = todayKey(); return pay; }
+// Trade Contract: one item a day pays triple, once
+function ensureContract() {
+  if (!(S.tech || {}).contract || (S.contract && S.contract.day === todayKey())) return;
+  const pool = Object.keys(ITEMS).filter(n => ITEMS[n].sell != null && n !== TRANS && n !== (S.contract || {}).item);
+  S.contract = { day: todayKey(), item: pool[Math.floor(Math.random() * pool.length)], done: false }; save();
+}
+const wanted = n => !!(S.tech || {}).contract && !!S.contract && S.contract.day === todayKey() && S.contract.item === n && !S.contract.done;
+const haggleBonus = () => has('haggler') && S.haggle !== todayKey() ? 2 : 0;
+const sellPrice = n => ITEMS[n].sell * (wanted(n) ? 3 : 1) + haggleBonus();
+// sell one of an item (the caller takes it out of storage); returns what to tell the player
+function paySale(n) {
+  const base = n === 'Fish' && has('luckycatch') && Math.random() < 0.5 ? 2 : ITEMS[n].sell;
+  const pay = base * (wanted(n) ? 3 : 1) + haggleBonus();
+  if (wanted(n)) S.contract.done = true;
+  S.reefs += pay; S.haggle = todayKey();
+  const ing = n === 'Fish' && has('rarecatch') && Math.random() < 0.25 ? 5 : 0;
+  S.ing += ing;
+  return `Sold ${n} for ${reefText(pay)}.` + (ing ? ` It also gave ${ingText(ing)}.` : '');
+}
 // What happens to the item waiting for room: the player can sell or throw away something in storage, or sell or throw away the new item
 function openTrash() {
+  while (S.pend.length && fits(S.pend[0])) S.store.push(S.pend.shift());   // room may have opened up
+  if (!S.pend.length) { save(); render(); return; }
   const nw = S.pend[0];
   const row = (n, i, tag) => `<div class="trashrow">${icon(n)}<span>${esc(n)}${tag ? ' <small>(' + tag + ')</small>' : ''}</span>
     ${canSell(n) ? `<button class="small" data-msell="${i}">Sell · ${reefText(sellPrice(n))}</button>` : '<span class="chip">Cannot be sold</span>'}<button class="ghost small danger" data-trash="${i}">Throw away</button></div>`;
-  const cells = S.store.map((n, i) => row(n, i)).join('') + row(nw, 'new', 'the new one');
+  // only list things whose removal would actually make room (a Lore Fragment on the Bookshelf frees none)
+  const frees = i => { const left = S.store.slice(); left.splice(i, 1); return fits(nw, left); };
+  const cells = S.store.map((n, i) => frees(i) ? row(n, i) : '').join('') + row(nw, 'new', 'the new one');
   openModal(`<p class="kicker">Storage is full</p><h2>Make room for ${esc(nw)}</h2>
     <p class="story">Storage holds ${storeMax()} items. Sell or throw away something in storage to keep the new ${esc(nw)}, or sell or throw away the new one.</p>
     <div class="trashlist">${cells}</div>
     ${S.pend.length > 1 ? `<p class="hint">${S.pend.length - 1} more waiting after this one.</p>` : ''}`, 'trash', true);
   const done = (i, sell) => {
     const nwItem = S.pend[0], gone = i === 'new' ? nwItem : S.store[i];
-    if (sell) { if (!canSell(gone)) return; toast(`Sold ${gone} for ${reefText(paySale(gone))}.`); }
+    if (sell) { if (!canSell(gone)) return; toast(paySale(gone)); }
     S.pend.shift();
     if (i !== 'new') S.store.splice(+i, 1, nwItem);
     save(); closeModal(); render();
@@ -671,14 +737,15 @@ function openTrash() {
 }
 function showItem(i) {
   const name = S.store[i]; if (!name) return;
-  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Trophy': 'Give it to someone…' }[name];
-  openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2></div></div>
+  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Fermented Fungi': 'Use them…', 'Trophy': 'Give it to someone…' }[name];
+  openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2>${(ITEMS[name] || {}).food ? '<span class="chip">Food</span>' : ''}</div></div>
     <p class="story">${esc((ITEMS[name] || {}).text || '')}</p>
     <p class="hint">${canSell(name) ? 'Sells for ' + reefText(sellPrice(name)) + ' at the Shop.' : 'Cannot be sold.'}</p>
+    ${name === TRANS && (S.fade || []).length ? `<p class="hint bad">Vanishes in ${fmt(Math.min(...S.fade) - now())}.</p>` : ''}
     ${use ? `<button class="big" id="useBtn">${use}</button>` : ''}
     <div class="row"><button class="ghost danger" id="trashBtn">Throw away</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
-  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Hardiness': () => useTonic(i), 'Trophy': () => useTrophy(i) }[name])();
+  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Hardiness': () => useTonic(i), 'Fermented Fungi': () => useFungi(i), 'Trophy': () => useTrophy(i) }[name])();
   let armed = 0;
   $('trashBtn').onclick = () => {
     if (now() - armed < 4000) { S.store.splice(i, 1); save(); closeModal(); render(); return; }
@@ -718,6 +785,22 @@ function useRemedy(i) {
     if (S.store[i] !== 'Herbal Remedy' || !dropInjured(b.dataset.id)) return;
     S.store.splice(i, 1); save(); closeModal(); render();
     toast(CHARACTERS[b.dataset.id].short + (conds(b.dataset.id).injured ? ' feels a little better.' : ' is back on their feet.'));
+  };
+}
+// Fermented Fungi: remove Poisoned and Cursed from a character who is at the base
+function useFungi(i) {
+  const opts = CHAR_ORDER.filter(id => status(id) !== 'away' && (conds(id).poisoned || conds(id).cursed));
+  openModal(`<p class="kicker">${icon('Fermented Fungi')}Fermented Fungi</p><h2>Who eats them?</h2>
+    <p class="story">${opts.length ? 'They remove Poisoned and Cursed from a character who is at the base.' : 'Nobody at the base is Poisoned or Cursed right now.'}</p>
+    <div class="choices">${opts.map(id => `<button class="choice" data-id="${id}"><span>${esc(CHARACTERS[id].name)}</span></button>`).join('')}</div>
+    <button class="ghost" id="okBtn">Cancel</button>`, 'info');
+  $('okBtn').onclick = closeModal;
+  for (const b of document.querySelectorAll('#modal .choice')) b.onclick = () => {
+    const id = b.dataset.id;
+    if (S.store[i] !== 'Fermented Fungi' || !S.cond[id]) return;
+    delete S.cond[id].poisoned; delete S.cond[id].cursed;
+    S.store.splice(i, 1); save(); closeModal(); render();
+    toast(CHARACTERS[id].short + ' grimaces, then feels much better.');
   };
 }
 // Hardiness: +1 Stamina and Combat for the rest of the day, for a character who is at the base and not already under it
@@ -766,14 +849,14 @@ function showProfile(id) {
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
     <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v, true)).join("")}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
-    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text)}</p></div>` : ''}
+    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text + (id === 'lukas' && has('charm') ? ' The first event of each expedition he is on has 5% better odds.' : ''))}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <h3>Bio</h3><p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.35</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.36</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -815,9 +898,14 @@ function render() {
   sceneUI(); fillPortraits(); wire(); renderLive(true);
 }
 function storageHTML() {
-  const cells = [];
-  for (let i = 0; i < storeMax(); i++) { const n = S.store[i]; cells.push(n ? `<button class="slot full" data-store="${i}">${icon(n)}<span>${esc(n)}</span></button>` : '<div class="slot empty"><span>Empty</span></div>'); }
-  return `<h3>Storage <span class="count">${S.store.length} / ${storeMax()}</span></h3><div class="slots" style="--n:${storeMax()}">${cells.join('')}</div>`;
+  const grid = (spots, size) => {
+    const cells = [];
+    for (let k = 0; k < size; k++) { const i = spots[k], n = i != null ? S.store[i] : null; cells.push(n ? `<button class="slot full" data-store="${i}">${icon(n)}<span>${esc(n)}</span></button>` : '<div class="slot empty"><span>Empty</span></div>'); }
+    return cells.join('');
+  };
+  const main = mainSpots(), shelf = shelfSpots();
+  return `<h3>Storage <span class="count">${main.length} / ${storeMax()}</span></h3><div class="slots" style="--n:${storeMax()}">${grid(main, storeMax())}</div>`
+    + (has('bookshelf') ? `<h3>Bookshelf <span class="count">${shelf.length} / ${SHELF_SIZE}</span></h3><div class="slots" style="--n:5">${grid(shelf, SHELF_SIZE)}</div>` : '');
 }
 function hallHTML() {
   const e = S.exp;
@@ -841,22 +929,50 @@ function hallHTML() {
 function shopHTML() {
   return `<div class="row head"><div><p class="kicker">Seneo market</p><h2>The Market Stall</h2></div></div>
     <p class="story">A little stall in the Seneo market, run by a local trader. The trader buys whatever you bring back from the road, and puts a few goods on the counter each day.</p>
+    ${contractHTML()}
     <p class="hint">Tap an item on the counter to buy it. Tap Sell, at the bottom right of the picture, to sell things from storage, or drag an item from storage onto the Sell button. The counter is restocked with a new mix every day.</p>
     ${storageHTML()}
     <p class="hint">Items carried on an expedition come home first, then they can be sold.</p>`;
+}
+function contractHTML() {
+  if (!S.tech.contract) return '';
+  ensureContract();
+  const n = S.contract.item;
+  return `<div class="card"><p class="kicker">Trade Contract</p><p>${S.contract.done ? 'Today\'s request for ' + esc(n) + ' has been filled.' : icon(n) + 'Wanted today: <b>' + esc(n) + '</b>, for ' + reefText(sellPrice(n)) + '.'}</p></div>`;
+}
+// where the goods sit: a counter with only 2 (after a restock) uses the two middle spots
+const shopSpot = (i, n) => SHOP.slots[n === 2 ? i + 1 : i];
+const restockReady = () => has('restock') && S.restock !== todayKey();
+function askRestock() {
+  if (!restockReady()) return;
+  openModal(`<p class="kicker">Seneo market</p><h2>Restock the counter?</h2>
+    <p class="story">The trader clears the counter and sets out 2 new goods. Once each day.</p>
+    <p class="hint">${reefText(RESTOCK_COST)} · you have ${reefText(S.reefs)}${S.reefs < RESTOCK_COST ? ' (not enough)' : ''}.</p>
+    <div class="row"><button class="ghost" id="noBtn">Not now</button><button class="big" id="yesBtn">Restock for ${reefText(RESTOCK_COST)}</button></div>`, 'info');
+  $('noBtn').onclick = closeModal; $('yesBtn').onclick = restock;
+}
+function restock() {
+  if (!restockReady()) return;
+  if (S.reefs < RESTOCK_COST) { toast('A restock costs ' + reefText(RESTOCK_COST) + '. You do not have enough.'); return; }
+  const sh = ensureShop(), pool = SHOP_STOCK.map(s => s.name).filter(n => !sh.stock.includes(n)), pick = [];
+  while (pick.length < 2 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+  S.reefs -= RESTOCK_COST; S.restock = todayKey(); sh.stock = pick; sh.sold = [];
+  save(); closeModal(); render();
+  toast('The trader set out 2 new goods.');
 }
 // the buttons laid over the picture: goods on the shop counter and the Sell button (shop), or nothing
 function sceneUI() {
   const box = $('sceneui'); if (!box) return;
   if (screen === 'library') { box.innerHTML = TECH.map(techNodeHTML).join(''); for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
-  if (screen === 'lab') { const known = CRAFTS.filter(craftOpen); box.innerHTML = known.map((c, i) => recipeHTML(c, 160 + (i - (known.length - 1) / 2) * 72)).join(''); for (const b of box.querySelectorAll('[data-recipe]')) b.onclick = () => openRecipe(b.dataset.recipe); return; }
+  if (screen === 'lab') { const known = CRAFTS.filter(craftOpen); box.innerHTML = known.map((c, i) => recipeHTML(c, 160 + (i - (known.length - 1) / 2) * (known.length > 4 ? 63 : 72))).join(''); for (const b of box.querySelectorAll('[data-recipe]')) b.onclick = () => openRecipe(b.dataset.recipe); return; }
   if (screen === 'hall') { box.innerHTML ='<button class="scenebtn left" id="upOpen">Upgrades</button>'; $('upOpen').onclick = openUpgrades; return; }
   if (screen !== 'shop') { box.innerHTML = ''; return; }
   const sh = ensureShop(), r = SHOP.burst + 1;
   box.innerHTML = sh.stock.map((n, i) => {
-    const g = SHOP_STOCK.find(s => s.name === n), s = SHOP.slots[i]; if (!g || !s || sh.sold.includes(n)) return '';
+    const g = SHOP_STOCK.find(s => s.name === n), s = shopSpot(i, sh.stock.length); if (!g || !s || sh.sold.includes(n)) return '';
     return `<button class="good" data-good="${esc(n)}" style="left:${(s[0] - r) / W * 100}%;top:${(s[1] - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(n)}, ${reefText(g.price)}"><span class="ptag"><b>${esc(n)}</b><i>${reefText(g.price)}</i></span></button>`;
-  }).join('') + '<button class="scenebtn" id="sellOpen">Sell</button>';
+  }).join('') + '<button class="scenebtn" id="sellOpen">Sell</button>'
+    + (restockReady() ? `<button class="scenebtn left" id="restockOpen">Restock · ${reefText(RESTOCK_COST)}</button>` : '');
 }
 // tapping a good asks whether to buy it
 function askBuy(name) {
@@ -879,8 +995,8 @@ function openSell() {
 // sell the item in a storage slot
 function sellItem(i) {
   const n = S.store[i]; if (!n || !canSell(n)) return;
-  S.store.splice(i, 1); const pay = paySale(n); save(); render();
-  toast(`Sold ${n} for ${reefText(pay)}.`);
+  S.store.splice(i, 1); const msg = paySale(n); save(); render();
+  toast(msg);
 }
 // ---- Upgrades: bought with Reefs, from the button at the bottom left of the Home Base picture ----
 const tierOpen = t => !!S.tech[TIER_TECH[t]];
@@ -895,7 +1011,7 @@ function openUpgrades() {
   };
   openModal(`<p class="kicker">Home Base · you have ${reefText(S.reefs)}</p><h2>Upgrades</h2>
     <div class="uptabs">${UPGRADE_TIERS.map((n, i) => `<button class="tab${i + 1 === upTier ? ' on' : ''}" data-tier="${i + 1}">Tier ${n}</button>`).join('')}</div>
-    ${tierOpen(upTier) ? '' : `<p class="hint">${upTier === 1 ? 'Research Advance in the Library to buy Tier I upgrades.' : 'This tier cannot be opened yet.'}</p>`}
+    ${tierOpen(upTier) ? '' : `<p class="hint">Research ${TECH.find(t => t.id === TIER_TECH[upTier]).name} in the Library to buy Tier ${UPGRADE_TIERS[upTier - 1]} upgrades.</p>`}
     <div class="trashlist">${list.length ? list.map(row).join('') : tierOpen(upTier) ? '<p class="hint">No upgrades here yet.</p>' : ''}</div>
     <button class="big" id="okBtn">Done</button>`, 'info');
   $('okBtn').onclick = closeModal;
@@ -916,7 +1032,9 @@ function buyUpgrade(id) {
 }
 
 // ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
-const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
+const loreCount = () => S.store.filter(isLore).length;
+// take n Lore Fragments out of a list, the vanishing ones first
+function spendLore(list, n) { for (let i = 0; i < n; i++) list.splice(list.includes(TRANS) ? list.indexOf(TRANS) : list.indexOf('Lore Fragment'), 1); return list; }
 const techNeeds = t => [].concat(t.needs || []);   // a node can need one research, or several
 const techOpen = t => techNeeds(t).every(id => !!S.tech[id]);
 // the library gives 1 Lore Fragment every 24 hours, 22 with Well-studied (it does not pile up)
@@ -925,7 +1043,7 @@ const libEvery = () => LIB_EVERY - (has('studied') ? 2 * 3600 * 1000 : 0);
 const libWait = () => Math.max(0, ((S.lib && S.lib.last) || 0) + libEvery() - Date.now());
 function collectLore() {
   if (libWait() > 0) return;
-  if (S.store.length >= storeMax()) { toast('Storage is full. Make room first.'); return; }
+  if (!fits('Lore Fragment')) { toast('Storage is full. Make room first.'); return; }
   S.lib = S.lib || { last: 0 }; S.lib.last = Date.now(); S.store.push('Lore Fragment'); save(); render();
   toast('The scholars handed you a Lore Fragment.');
 }
@@ -945,7 +1063,7 @@ function libraryHTML() {
 }
 // a node: its name always, with a lock until it can be researched and a check once done
 function techNodeHTML(t) {
-  const done = !!S.tech[t.id], open = techOpen(t), r = 15;
+  const done = !!S.tech[t.id], open = techOpen(t), r = 12;
   const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<span class="lockico"></span>';
   return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(t.name)}${open ? '' : ' (locked)'}">${face}<span class="nlabel">${esc(t.name)}</span></button>`;
 }
@@ -967,45 +1085,68 @@ function research(id) {
   if (!techOpen(t)) { toast('Research ' + techNeeds(t).filter(n => !S.tech[n]).map(n => TECH.find(x => x.id === n).name).join(' and ') + ' first.'); return; }
   if (loreCount() < t.cost) { toast('That needs ' + t.cost + ' Lore Fragments in storage. You have ' + loreCount() + '.'); return; }
   const gives = t.gives || [];
-  if (S.store.length - t.cost + gives.length > storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
-  for (let i = 0; i < t.cost; i++) S.store.splice(S.store.indexOf('Lore Fragment'), 1);
-  S.store.push(...gives);
+  const after = spendLore(S.store.slice(), t.cost).concat(gives);
+  if (gives.length && used(after) > storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  S.store = after;
   S.tech[id] = true;
   if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
 const MINE_EVERY = 4 * 3600 * 1000;
 const minePay = () => has('axes') ? 5 : 2;   // more with Platinum Tipped Axes
 const mineWait = () => Math.max(0, ((S.mine && S.mine.last) || 0) + MINE_EVERY - Date.now());
+// how many collections are waiting: 1, or 2 with Bigger Piles
+const mineCap = () => has('piles') ? 2 : 1;
+const mineReady = () => Math.max(0, Math.min(mineCap(), Math.floor((Date.now() - ((S.mine && S.mine.last) || 0)) / MINE_EVERY)));
+// the wait until one more collection is added (0 = as full as it gets)
+const mineNext = () => mineReady() >= mineCap() ? 0 : ((S.mine && S.mine.last) || 0) + (mineReady() + 1) * MINE_EVERY - Date.now();
+function mineText() { const n = mineReady(), w = mineNext(); return !n ? 'The next share will be ready in ' + fmt(w) + '.' : (n > 1 ? n + ' shares of the profits are waiting.' : 'A share of the profits is waiting.') + (w ? ' Another will be ready in ' + fmt(w) + '.' : ''); }
+// Rare Extraction: 1 Rare Mineral every 48 hr
+const RARE_EVERY = 48 * 3600 * 1000;
+const rareWait = () => Math.max(0, ((S.mine && S.mine.rare) || 0) + RARE_EVERY - Date.now());
+const rareText = () => rareWait() ? 'The next Rare Mineral will be ready in ' + fmt(rareWait()) + '.' : 'A Rare Mineral is ready.';
+function collectRare() {
+  if (!S.tech.rare || rareWait() > 0) return;
+  if (!fits('Rare Mineral')) { toast('Storage is full. Make room first.'); return; }
+  S.mine = S.mine || { last: 0 }; S.mine.rare = Date.now(); S.store.push('Rare Mineral'); save(); render();
+  toast('The miners handed over a Rare Mineral.');
+}
 function mineHTML() {
-  const w = mineWait();
+  const n = mineReady();
   return `<div class="row head"><div><p class="kicker">Rel'kalar</p><h2>The Cinnabar Mine</h2></div></div>
     <p class="story">Deep underground, Dwarves follow veins of red cinnabar through old lava tubes that now serve as tunnels. The ore is carried out and, in time, refined for its sulfur, which sells well. Yann arranged for the Wayfarers to receive a share of the profits.</p>
-    <p class="hint" id="mineInfo">${w ? 'The next share will be ready in ' + fmt(w) + '.' : 'A share of the profits is waiting.'}</p>
-    <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(minePay())}</button>
-    <p class="hint">A share can be collected every 4 hr. It does not pile up while you are away.</p>
+    <p class="hint" id="mineInfo">${mineText()}</p>
+    <button class="big" id="mineGo" data-n="${n}"${n ? '' : ' disabled'}>Collect · ${reefText(Math.max(1, n) * minePay())}</button>
+    <p class="hint">A share is ready every 4 hr. ${mineCap() > 1 ? 'Up to 2 shares can wait for you.' : 'It does not pile up while you are away.'}</p>
+    ${S.tech.rare ? `<h3>Rare Extraction</h3><p class="hint" id="rareInfo">${rareText()}</p>
+    <button class="big" id="rareGo"${rareWait() ? ' disabled' : ''}>Collect · 1 Rare Mineral</button>` : ''}
     ${storageHTML()}`;
 }
 function collectMine() {
-  if (mineWait() > 0) return;
-  S.mine = S.mine || { last: 0 }; S.mine.last = Date.now(); S.reefs += minePay(); save(); render();
-  toast('The mine paid out ' + reefText(minePay()) + '.');
+  const n = mineReady(); if (!n) return;
+  S.mine = S.mine || { last: 0 };
+  S.mine.last = n >= mineCap() ? Date.now() : S.mine.last + n * MINE_EVERY;   // time already spent toward the next share is kept
+  S.reefs += n * minePay(); save(); render();
+  toast('The mine paid out ' + reefText(n * minePay()) + '.');
 }
 // keep the countdown on the mine page current, and show the button once the wait is over
 function mineTimer() {
   if (screen !== 'mine') return;
-  const w = mineWait(), b = $('mineGo'), i = $('mineInfo'); if (!b || !i) return;
-  if (!w && b.disabled) { render(); return; }
-  if (w) i.textContent = 'The next share will be ready in ' + fmt(w) + '.';
+  const b = $('mineGo'), i = $('mineInfo'); if (!b || !i) return;
+  const r = $('rareGo');
+  if (+b.dataset.n !== mineReady() || (r && r.disabled && !rareWait())) { render(); return; }
+  i.textContent = mineText();
+  if ($('rareInfo')) $('rareInfo').textContent = rareText();
 }
 
 // ---- the Alchemy Lab: spend Alchemical Ingredients (and sometimes Reefs) to craft items of the magick variety (more recipes will come later) ----
 // every 4 hours the lab has Ingredients to collect; like the mine, they do not pile up
 const LAB_EVERY = 4 * 3600 * 1000, LAB_YIELD = 2;
+const labYield = () => LAB_YIELD + (has('excess') ? 2 : 0);   // more with Excess Materials
 const labWait = () => Math.max(0, ((S.lab && S.lab.last) || 0) + LAB_EVERY - Date.now());
 const ingText = n => n + (n === 1 ? ' Alchemical Ingredient' : ' Alchemical Ingredients');
 const craftCost = c => [ingText(c.ing), c.reefs ? reefText(c.reefs) : ''].concat((c.items || []).map(n => '1 ' + n)).filter(Boolean).join(' + ');
@@ -1030,8 +1171,8 @@ function openRecipe(name) {
 }
 function collectLab() {
   if (labWait() > 0) return;
-  S.lab = { last: Date.now() }; S.ing += LAB_YIELD; save(); render();
-  toast('Gathered ' + ingText(LAB_YIELD) + '.');
+  S.lab = { last: Date.now() }; S.ing += labYield(); save(); render();
+  toast('Gathered ' + ingText(labYield()) + '.');
 }
 function labTimer() {
   if (screen !== 'lab') return;
@@ -1044,7 +1185,7 @@ function labHTML() {
   return `<div class="row head"><div><p class="kicker">Somewhere in the Kimenzo Territory</p><h2>The Alchemy Lab</h2></div></div>
     <p class="story">Here the sun sits on the horizon and the sky stays golden and violet. Alchemy is the study of bringing order to the Chaos within things, and most of it is plain work: measuring, heating and mixing ingredients on a long table, among shelves of herbs, sulfur, ashes and powders.</p>
     <p class="hint" id="labInfo">${w ? 'More Alchemical Ingredients will be ready in ' + fmt(w) + '.' : 'Alchemical Ingredients are ready.'}</p>
-    <button class="big" id="labGo"${w ? ' disabled' : ''}>Collect · ${ingText(LAB_YIELD)}</button>
+    <button class="big" id="labGo"${w ? ' disabled' : ''}>Collect · ${ingText(labYield())}</button>
     <p class="hint">Alchemical Ingredients can be collected every 4 hr. They do not pile up while you are away.</p>
     <p class="hint">Tap a recipe on the picture to craft it. Recipes use Alchemical Ingredients, and some also cost Reefs or items. Crafted items go into your storage.</p>
     ${storageHTML()}`;
@@ -1052,11 +1193,33 @@ function labHTML() {
 function craft(name) {
   const c = CRAFTS.find(x => x.name === name); if (!c || !craftOpen(c)) return;
   if (!canPay(c)) { toast('That costs ' + craftCost(c) + '. You do not have enough.'); return; }
-  if (S.store.length - (c.items || []).length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  const left = S.store.slice(); for (const n of c.items || []) left.splice(left.indexOf(n), 1);
+  if (!fits(name, left)) { toast('Your storage is full. Sell or throw something away first.'); return; }
   S.ing -= c.ing; S.reefs -= c.reefs || 0;
   for (const n of c.items || []) S.store.splice(S.store.indexOf(n), 1);
-  S.store.push(name); save(); render();
+  S.store.push(name);
+  if (name === TRANS) S.fade = (S.fade || []).concat(Date.now() + FADE_MS);
+  save(); render();
   toast('Crafted ' + name + '.');
+}
+// ---- Transmuted Lore Fragments vanish. S.fade = when each one goes. If there are fewer of them than times (one was spent,
+// sold or thrown away), the soonest time is the one dropped.
+function fadeLore() {
+  const carried = S.exp ? S.exp.carry || {} : {};
+  const count = S.store.concat(S.pend, Object.values(carried)).filter(n => n === TRANS).length;
+  const times = (S.fade || []).slice().sort((a, b) => a - b), before = times.join();
+  while (times.length > count) times.shift();
+  while (times.length < count) times.push(Date.now() + FADE_MS);   // one that arrived another way (dev mode)
+  let gone = 0;
+  while (times.length && times[0] <= Date.now()) {
+    times.shift(); gone++;
+    if (S.store.includes(TRANS)) S.store.splice(S.store.indexOf(TRANS), 1);
+    else if (S.pend.includes(TRANS)) S.pend.splice(S.pend.indexOf(TRANS), 1);
+    else delete carried[Object.keys(carried).find(k => carried[k] === TRANS)];
+  }
+  if (times.join() === before && !gone) return;
+  S.fade = times; save();
+  if (gone) { plan.bag = {}; toast('A Transmuted Lore Fragment vanished.'); render(); }
 }
 // ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
 const plantPay = () => has('thumbs') ? 3 : 1;   // Plant Seller: more with Green Thumbs
@@ -1064,7 +1227,12 @@ function dailyBonus() {
   const k = todayKey(); if (S.daily === k) return;
   S.daily = k;
   const who = CHAR_ORDER.filter(id => (CHARACTERS[id].ability || {}).name === 'Plant Seller');
-  if (who.length) { const pay = who.length * plantPay(); S.reefs += pay; toast(names(who) + ' sold some plants: +' + reefText(pay) + '.'); }
+  const news = [];
+  if (who.length) { const pay = who.length * plantPay(); S.reefs += pay; news.push(names(who) + ' sold some plants: +' + reefText(pay) + '.'); }
+  // Shrine: one random Syana Empire character gains Inspired
+  const faithful = has('shrine') ? CHAR_ORDER.filter(id => tagList(id, 'origin').includes('Syana Empire') && !conds(id).missing && !conds(id).inspired) : [];
+  if (faithful.length) { const id = faithful[Math.floor(Math.random() * faithful.length)]; giveCond(id, 'inspired'); news.push(CHARACTERS[id].short + ' visited the Shrine and is Inspired.'); }
+  if (news.length) toast(news.join(' '));
   save();
 }
 // the Shop puts SHOP_SLOTS different goods on the counter each day (1 more with Larger Stall)
@@ -1089,14 +1257,14 @@ function buyItem(name) {
   const sh = ensureShop(), g = SHOP_STOCK.find(s => s.name === name);
   if (!g || !sh.stock.includes(name) || sh.sold.includes(name)) return;
   if (S.reefs < g.price) { toast('That costs ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.') + ' You do not have enough.'); return; }
-  if (S.store.length >= storeMax()) { toast('Your storage is full. Sell or throw something away first.'); return; }
+  if (!fits(name)) { toast('Your storage is full. Sell or throw something away first.'); return; }
   S.reefs -= g.price; S.store.push(name); sh.sold.push(name); save(); closeModal(); render();
   toast('Bought ' + name + ' for ' + g.price + (g.price === 1 ? ' Reef.' : ' Reefs.'));
 }
 function netUses() { return S.net && S.net.day === todayKey() ? S.net.n : 0; }
 function useNet() {
   if (netUses() >= NET_USES) { toast('The shallows are quiet now. Try again tomorrow.'); return; }
-  if (S.store.length >= storeMax()) { toast('Your storage is full, so there is no room for a fish.'); return; }
+  if (!fits('Fish')) { toast('Your storage is full, so there is no room for a fish.'); return; }
   S.net = { day: todayKey(), n: netUses() + 1 }; S.store.push('Fish'); save(); closeModal(); render();
   toast('Caught a Fish! ' + (NET_USES - netUses()) + (NET_USES - netUses() === 1 ? ' cast' : ' casts') + ' left today.');
 }
@@ -1135,21 +1303,25 @@ function bathHTML() {
     <p class="hint">${bathUses() < freeBaths() ? (freeBaths() - bathUses() === 1 ? 'You have 1 free soak left today.' : 'You have ' + (freeBaths() - bathUses()) + ' free soaks today.') : 'No free soaks are left today. More soaks cost Reefs, and each one costs 1 more than the last. It resets at the start of a new day.'}</p>
     <h3>Who soaks</h3><div class="roster">${rows}</div>`;
 }
+// the slots that belong to the whole team: the satchel, plus the food-only one from Pack Rations
+const sharedSlots = () => has('rations') ? ['satchel', 'rations'] : ['satchel'];
+const isShared = k => k === 'satchel' || k === 'rations';
+const canCarry = (k, n) => k === 'rations' ? !!(ITEMS[n] || {}).food : k === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(k);
 // make sure the satchel and slot choices still point at real, different items
 function cleanBag() {
   const seen = new Set(), nb = {};
-  for (const k of ['satchel'].concat(...plan.team.map(slotsOf))) {
+  for (const k of sharedSlots().concat(...plan.team.map(slotsOf))) {
     const i = plan.bag[k], n = S.store[i];
-    if (i != null && n && !seen.has(i) && (k === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(k))) { nb[k] = i; seen.add(i); }
+    if (i != null && n && !seen.has(i) && canCarry(k, n)) { nb[k] = i; seen.add(i); }
   }
   plan.bag = nb;
 }
 function bagHTML() {
   // one row per carrier: the satchel, then each character (Pack Man gives Lukas two boxes side by side)
-  const rows = [['satchel']].concat(plan.team.map(slotsOf));
+  const rows = sharedSlots().map(k => [k]).concat(plan.team.map(slotsOf));
   return `<div class="bag">${rows.map(keys => {
-    const id = keys[0] === 'satchel' ? null : slotOwner(keys[0]), two = keys.length > 1;
-    const who = id ? `<span class="pf" data-id="${id}" data-s="3"></span><span class="bn">${esc(CHARACTERS[id].short)}</span>` : `<span class="satico">${icon('satchel')}</span><span class="bn">Satchel</span>`;
+    const id = isShared(keys[0]) ? null : slotOwner(keys[0]), two = keys.length > 1;
+    const who = id ? `<span class="pf" data-id="${id}" data-s="3"></span><span class="bn">${esc(CHARACTERS[id].short)}</span>` : `<span class="satico">${icon('satchel')}</span><span class="bn">${keys[0] === 'rations' ? 'Food' : 'Satchel'}</span>`;
     const boxes = keys.map(k => {
       const i = plan.bag[k], n = i != null ? S.store[i] : null, inner = n ? icon(n) + '<span>' + esc(n) + '</span>' : '';
       const cls = 'bbox' + (n ? ' full' : '');
@@ -1177,19 +1349,19 @@ function planHTML() {
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this expedition.</p>' : ''}
-    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${basePay(l, dif)} base ${basePay(l, dif) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
+    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team))}</span><small>${basePay(l, dif)} base ${basePay(l, dif) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
     <h3>5 · Bring along</h3>
     ${bagHTML()}
     <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
-    <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len).min, plan.team)) : 'Pick at least one adventurer'}</button>`;
+    <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len), plan.team)) : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
 function pickItem(key) {
   const taken = new Set(Object.entries(plan.bag).filter(([k]) => k !== key).map(([, i]) => i));
-  const opts = S.store.map((n, i) => ({ n, i })).filter(({ n, i }) => !taken.has(i) && (key === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(key)));
-  const label = key === 'satchel' ? 'the satchel' : CHARACTERS[slotOwner(key)].short + '\'s slot';
-  openModal(`<p class="kicker">Bring along</p><h2>${key === 'satchel' ? 'The satchel' : esc(label)}</h2>
+  const opts = S.store.map((n, i) => ({ n, i })).filter(({ n, i }) => !taken.has(i) && canCarry(key, n));
+  const label = key === 'satchel' ? 'the satchel' : key === 'rations' ? 'the food slot' : CHARACTERS[slotOwner(key)].short + '\'s slot';
+  openModal(`<p class="kicker">Bring along</p><h2>${key === 'satchel' ? 'The satchel' : key === 'rations' ? 'The food slot' : esc(label)}</h2>
     <p class="story">${opts.length ? 'Pick one item from storage for ' + label + '.' : 'Nothing in storage to bring.'}</p>
     <div class="choices">${opts.map(({ n, i }) => `<button class="choice" data-i="${i}">${icon(n)}<span>${esc(n)}<small class="note">${esc((ITEMS[n] || {}).text || '')}</small></span></button>`).join('')}
     ${plan.bag[key] != null ? '<button class="choice" data-i="none"><span>Leave it empty</span></button>' : ''}</div>
@@ -1228,9 +1400,11 @@ function wire() {
   for (const b of document.querySelectorAll('.slot.full')) b.onclick = () => { if (!dragMoved) showItem(+b.dataset.store); };
   for (const b of document.querySelectorAll('[data-good]')) b.onclick = () => askBuy(b.dataset.good);
   on('mineGo', collectMine);
+  on('rareGo', collectRare);
   on('labGo', collectLab);
   on('libGo', collectLore);
   on('sellOpen', openSell);
+  on('restockOpen', askRestock);
   for (const b of document.querySelectorAll('[data-soak]')) b.onclick = () => soak(b.dataset.soak);
   if (screen === 'shop') setupSellDrag();
 }
@@ -1284,6 +1458,8 @@ function renderLive(force) {
 // =====================================================================
 function tick() {
   dailyBonus();
+  ensureContract();
+  fadeLore();
   mineTimer(); libTimer(); labTimer();
   const e = S.exp;
   if (e && !e.done && now() - e.start >= e.dur) {

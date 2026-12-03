@@ -81,17 +81,17 @@ function tagHolder(team, value) { return team.find(id => CHARACTERS[id].name ===
 const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Difficult', chance: 0.4 }, extreme: { name: 'Extreme', chance: 0.2 } };
 // ---- Event rarity: w = how likely it is to be drawn compared with the others ----
 const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon', w: 3 }, rare: { name: 'Rare', w: 1 } };
-// ---- Items. sell = what the Shop pays in Reefs. `only` (a character id) would limit an item to one character's slot; no such items yet. ----
+// ---- Items. sell = what the Shop pays in Reefs. food = tagged as Food (can go in the Pack Rations slot). `only` (a character id) would limit an item to one character's slot; no such items yet. ----
 const ITEMS = {
   'Crude Map': { sell: 1, text: 'A rough sketch of the lands ahead. Carry one on an expedition (in the satchel or a character\'s slot). When an event comes up, you may use it to find a different event instead. Some events can also use one up. You keep it until you use it.' },
   'Lore Fragment': { sell: 1, text: 'A scrap of old knowledge, copied down or pieced together on the road.' },
   'Rare Mineral': { sell: 5, text: 'A whole, unbroken piece of the violet and white mineral from the desert.' },
   'Rabbit\'s Foot': { sell: 3, text: 'A jackalope\'s paw, rumored to bring luck. Carry it in a character\'s slot: whenever a tag raises that character\'s odds in an event, the bonus is another 5% higher.' },
   'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
-  'Cactus Fruit': { sell: 1, text: 'A sweet, juicy cactus fruit. Use it at the base to remove 1 stack of Tired from a character who is not on an expedition.' },
+  'Cactus Fruit': { sell: 1, food: true, text: 'A sweet, juicy cactus fruit. Use it at the base to remove 1 stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
   'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 3 times each day. It is not used up.' },
-  'Fish': { sell: 1, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
+  'Fish': { sell: 1, food: true, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove 1 stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
@@ -99,6 +99,11 @@ const ITEMS = {
   'Pillow': { sell: 1, text:'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
   'Lute': { sell: 3, text: 'A small, well-worn stringed instrument. Carry it in a character\'s slot to give that character +1 Charisma (up to 10) for the whole expedition.' },   // sell price PLACEHOLDER
   'Blasting Brew': { sell: 7, text: 'A mixture of sulfur and other rare minerals. An alchemist can use it to send streams of explosive magick outward. Carry it in an Alchemist\'s slot to give that Alchemist +3 Combat (up to 10) for the whole expedition.' },
+  'Bottle of Red Wine': { sell: 1, food: true, text: 'Made from grapes grown outside Seneo, a city famous for its wine. It brings a moment of triumph, followed by a pounding headache. Carry it on an expedition and open it during an event for +10% to the risky option. One random character on the team gains Tired.' },
+  'Blue Pear': { sell: 1, food: true, text: 'A common fruit throughout the Syana Empire, though still very tradable among its merchants. Carry it on an expedition: when you choose the third option of an event, the pear is traded away for 3 Reefs.' },
+  'Olives': { sell: 1, food: true, text: 'Not common outside the Syana Empire, olives are a local favorite. Carry them on an expedition: each Syana Empire character has a 50% chance to resist Tired. They are used up at the end of the expedition.' },
+  'Fermented Fungi': { sell: 1, food: true, text: 'A staple of Rasmali but gag-inducing elsewhere, fermented fungi taste as sour and tangy as they smell. They are a good way to get toxins out of someone. Use them at the base to remove Poisoned and Cursed from a character.' },
+  'Transmuted Lore Fragment': { sell: 1, text: 'A Lore Fragment drawn out of other materials in the Alchemy Lab. It counts as a Lore Fragment, but it vanishes 36 hr after it is made.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
@@ -108,32 +113,45 @@ const CRAFTS = [
   { name: 'Acidic Concoction', ing: 10, y: 62 },
   { name: 'Herbal Remedy', ing: 20, reefs: 5, y: 62 },
   { name: 'Hardiness', ing: 20, reefs: 5, y: 62 },
-  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew', y: 62 }
+  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew', y: 62 },
+  { name: 'Transmuted Lore Fragment', ing: 30, items: ['Rare Mineral'], tech: 'transmute', y: 62 }
 ];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }];   // Lute price PLACEHOLDER
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }];   // Lute price PLACEHOLDER
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
 // needs = a Library research (a TECH id) that must be done first. needsUp = another upgrade that must be bought first.
 // Each tier has its own tab in the menu, and each tab lists its upgrades in alphabetical order. Tier III is empty for now.
 const UPGRADE_TIERS = ['I', 'II', 'III'];   // tier: 1, 2, 3
-// the Library research that opens each tier. Nothing opens Tiers II and III yet (only dev mode can).
+// the Library research that opens each tier
 const TIER_TECH = { 1: 'advance', 2: 'tier2', 3: 'tier3' };
 const UPGRADES = [
   { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
-  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 3 Reefs each day instead of 1.' },
+  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 2 more Reefs each day.' },
   { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
-  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' },   // PLACEHOLDER cost
+  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 3 more Reefs each collection.' },   // PLACEHOLDER cost
   { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 35, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
-  { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The first 2 soaks at the Bath House each day are free.' },
+  { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The Bath House gives 1 more free soak each day.' },
   { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
   { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
   { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 30, text: 'Injured wears off 5% sooner.' },
   { id: 'studied', tier: 1, name: 'Well-studied', cost: 40, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
   { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
-  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' }
+  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
+  { id: 'snack', tier: 1, name: 'Snack Pack', cost: 10, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
+  { id: 'bookshelf', tier: 1, name: 'Bookshelf', cost: 80, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
+  { id: 'shrine', tier: 1, name: 'Shrine', cost: 50, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
+  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 60, text: 'Survey expeditions take 20 s less.' },
+  { id: 'rations', tier: 1, name: 'Pack Rations', cost: 40, text: 'The team gains an extra satchel slot for food only.' },
+  { id: 'charm', tier: 1, name: 'Lucky Charm', cost: 50, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
+  { id: 'restock', tier: 1, name: 'Restock', cost: 30, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
+  { id: 'luckycatch', tier: 1, name: 'Lucky Catch', cost: 10, text: 'Each Fish has a 50% chance to sell for 2 Reefs.' },
+  { id: 'rarecatch', tier: 2, name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
+  { id: 'piles', tier: 1, name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
+  { id: 'excess', tier: 1, name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
+  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 50, text: 'After a Survey or Campaign, each Missing character has a 15% chance to return.' }
 ];
 
 // ---- Locations ----
@@ -712,20 +730,30 @@ const LIBRARY_TEXT = [
 // Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
 // gives = items put into storage when it is researched. joins = a character who joins the group. needs can be a list (all of them).
 const TECH = [
-  { id: 'study', name: 'Study', cost: 0, needs: null, x: 54, y: 32, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
+  { id: 'study', name: 'Study', cost: 0, needs: null, x: 52, y: 22, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
     text: 'The library is a place to gather knowledge and piece together rumors and facts.' },
-  { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 28, y: 88, effect: 'Tier I upgrades.',
+  { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 28, y: 67, effect: 'Tier I upgrades.',
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
-  { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 88, y: 88, effect: 'Full Account expedition length.',
+  { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 82, y: 67, effect: 'Full Account expedition length.',
     text: 'Larger bags means further distance. Simple math.' },
-  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 32, effect: 'Yann joins the Wayfarers.', joins: 'yann',
+  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 150, y: 88, effect: 'Storage holds 1 more item.',
+  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 146, y: 67, effect: 'Storage holds 1 more item.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
-  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 262, y: 88, effect: 'The Cinnabar Mine (new tab).',
+  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 276, y: 67, effect: 'The Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
-  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 262, y: 147, effect: 'The Blasting Brew recipe.',
+  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 276, y: 112, effect: 'The Blasting Brew recipe.',
     text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' },
-  { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 119, y: 147, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
-    text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' }
+  { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 114, y: 112, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
+    text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' },
+  { id: 'transmute', name: 'Transmute', cost: 3, needs: 'brew', x: 276, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
+    text: 'Advancing alchemical knowledge grants the ability to turn one material into another. While the alchemists of the lab only have a basic grasp of this capability, it can be used to some effect.' },
+  { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 208, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
+    text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },
+  { id: 'contract', name: 'Trade Contract', cost: 3, needs: 'yann', x: 206, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
+    text: 'Word of the Wayfarers has brought in requests from those seeking items from out in the world.' },
+  { id: 'tier2', name: 'Advance Further', cost: 8, needs: 'advance', x: 28, y: 112, effect: 'Tier II upgrades.',
+    text: 'The group has learned even more through their adventures, allowing even greater benefits.' },
+  { id: 'tier3', name: 'Advance Even Further', cost: 15, needs: 'tier2', x: 40, y: 156, effect: 'Tier III upgrades.',
+    text: 'The stories and legends of the world have given the Wayfarers even greater knowledge, and they intend to use it.' }
 ];

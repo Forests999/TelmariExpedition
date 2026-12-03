@@ -339,3 +339,5 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .devsel { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0; font-family: var(--pixel); }
 .devsel select { flex: 1; max-width: 70%; background: var(--surface2); color: var(--cream); border: 2px solid var(--ink); padding: 4px; font: inherit; font-family: var(--serif); }
 .devchk { font-family: var(--pixel); display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--surface2); border: 2px solid var(--ink); }
+/* phones: the Library has four rows of nodes, so their names get smaller */
+@media (max-width: 600px) { .node:not(.recipe) .nlabel { font-size: 9px; max-width: 62px; margin-top: 1px; padding: 0 2px; line-height: 1.1; } }

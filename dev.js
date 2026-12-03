@@ -26,7 +26,7 @@ if (DEV) (function () {
     if (S.exp) { toast('Finish the current trip first.'); return; }
     const team = allChars().filter(id => dv.team.includes(id));
     if (!team.length) { toast('Pick at least one character.'); return; }
-    const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (k === 'satchel' || team.includes(slotOwner(k)))) carry[k] = dv.carry[k];
+    const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (isShared(k) || team.includes(slotOwner(k)))) carry[k] = dv.carry[k];
     const e = makeExp(team, 'short', 1, carry);
     const roll = dv.force === 'win' ? 0 : dv.force === 'lose' ? 0.9999 : Math.random();
     const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null };
@@ -65,7 +65,7 @@ if (DEV) (function () {
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
-    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.hardy = {}; S.tonic = {}; S.haggle = ''; S.firstTrip = '';
+    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.haggle = ''; S.firstTrip = '';
     for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; if (S.cond[id].n) delete S.cond[id].n.tired; }
     dailyBonus(); ensureShop();
     done('A new day: shop restocked, bath, net and Hardy reset, Tired and Ashamed gone.');
@@ -76,7 +76,7 @@ if (DEV) (function () {
     const evOpts = Object.keys(EVENTS).sort((a, b) => EVENTS[a].title.localeCompare(EVENTS[b].title)).map(id => opt(id, EVENTS[id].title + ' (' + (EVENTS[id].rarity || 'common') + ')', dv.ev)).join('');
     const itemOpts = cur => opt('', '(nothing)', cur) + Object.keys(ITEMS).map(n => opt(n, n, cur)).join('');
     const team = allChars().map(id => `<label class="devchk"><input type="checkbox" data-dvteam="${id}"${dv.team.includes(id) ? ' checked' : ''}> ${esc(CHARACTERS[id].short)}</label>`).join('');
-    const carry = ['satchel'].concat(...allChars().map(slotsOf)).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : esc(CHARACTERS[slotOwner(k)].short) + (k.includes(':') ? "'s second slot" : "'s slot")}<select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
+    const carry = ['satchel', 'rations'].concat(...allChars().map(slotsOf)).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : k === 'rations' ? 'Food slot' : esc(CHARACTERS[slotOwner(k)].short) + (k.includes(':') ? "'s second slot" : "'s slot")}<select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
     openModal(`<p class="kicker">Dev mode · separate save</p><h2>Dev tools</h2>
       <h3>Current trip</h3>
       ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button></div>`

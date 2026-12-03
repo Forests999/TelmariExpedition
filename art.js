@@ -495,6 +495,16 @@ const ICON_PIX = {
     rows: ['.......', 'd..sss.', 'dssSSSs', '.sSSSeS', 'dsWWWSs', 'd..sss.', '.......'] },
   'Cactus Fruit': { pal: { G: '#7ac04a', g: '#4a8a3a', H: '#f48ab8', P: '#d6417a', p: '#a0285a', d: '#6a1a40', y: '#f2d27a' },   // a prickly magenta fruit with a green top
     rows: ['..gGg..', '.HPPPp.', 'HPyPPpp', 'PPPPyPp', 'PyPPPpd', '.PPpyp.', '..ppd..'] },
+  'Bottle of Red Wine': { pal: { K: '#c08a5a', g: '#8a3a4a', G: '#6a2438', d: '#481426', H: '#d8788a', P: '#f4e8cc', R: '#a8304a' },   // a tall dark red bottle with a cream label
+    rows: ['...K...', '...g...', '..gGd..', '.gHGGd.', '.PPPPP.', '.PPRPP.', '.gGGGd.'] },
+  'Blue Pear': { pal: { s: '#7a5030', G: '#6aa84a', W: '#e4f4ff', L: '#9ccdf4', B: '#5a98d8', b: '#3a6cb0', d: '#264880' },   // a plump blue pear with a stalk and leaf
+    rows: ['...sGG.', '...s...', '..LBb..', '..LBb..', '.LWBBb.', 'LLBBBbd', '.bbbdd.'] },
+  'Olives': { pal: { G: '#7aa452', g: '#4a7a3a', H: '#d8e078', O: '#a8b840', o: '#6e8028', V: '#a87ab0', P: '#684070', p: '#442850' },   // a green and a black olive on a leafy sprig
+    rows: ['....GGg', '...gg..', '.HHg...', 'HOOOg..', 'OOOoVV.', '.ooVPPp', '...PPp.'] },
+  'Fermented Fungi': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', M: '#e0b878', m: '#a87c48', c: '#f4ecd0', Y: '#b8b060' },   // mushrooms in a corked jar of brine
+    rows: ['.KKKKk.', '.gGGGG.', 'gMMmMMg', 'gYcYYcg', 'gMMYMmg', 'gYcYYcg', '.GGGGG.'] },
+  'Transmuted Lore Fragment': { pal: { L: '#ecdcff', M: '#c4a8e8', D: '#9478c0', d: '#6a5092', c: '#fbf4ff' },   // the same tablet, glowing violet
+    rows: ['LLLLM..', 'LcMcMcM', 'LcMcMcD', 'LMMMMMD', 'McMcMcD', 'McMcDD.', 'MDDd...'] },
 };
 const ICONS = {}, ICON_CV = {};
 function buildIcons() {
@@ -735,7 +745,7 @@ function drawHallLive(c, t) {
   // bubbles from the teal flask
   for (let k = 0; k < 3; k++) { const ph = ((t / 900) + k / 3) % 1; R(c, 108 + Math.round(Math.sin(ph * 9 + k) * 1), 83 - ph * 10, 1, 1, '#c8fff4'); }
   // stored items sit on the storage shelf
-  (S.store || []).forEach((name, i) => { const s = HALL.slots[i]; if (s && ICON_CV[name]) c.drawImage(ICON_CV[name], s[0] - 1, s[1] - 1); });
+  mainSpots().map(i => S.store[i]).forEach((name, i) => { const s = HALL.slots[i]; if (s && ICON_CV[name]) c.drawImage(ICON_CV[name], s[0] - 1, s[1] - 1); });
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
@@ -1215,7 +1225,7 @@ function drawShop(c, t) {
   // the goods: each floats in its golden burst (the burst shimmers); sold goods leave an empty spot
   const sh = ensureShop(), ph = Math.floor(t / 450) % 2;
   sh.stock.forEach((n, i) => {
-    const s = SHOP.slots[i]; if (!s || sh.sold.includes(n) || !ICON_CV[n]) return;
+    const s = shopSpot(i, sh.stock.length); if (!s || sh.sold.includes(n) || !ICON_CV[n]) return;
     const m = SHOP.burst + 1, bob = Math.round(Math.sin(t / 700 + i * 2));
     c.drawImage(STARS[ph], s[0] - m, s[1] - m);
     c.drawImage(ICON_CV[n], s[0] - 18, s[1] - 18 + bob, 36, 36);   // at 4x, outline included
