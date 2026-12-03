@@ -75,19 +75,31 @@ const ITEMS = {
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove one stack of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
+  'Pillow': { sell: 1, text: 'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
 // ---- The Alchemy Lab: what the player can craft, and what it costs in Reefs (more will come later) ----
 const CRAFTS = [{ name: 'Acidic Concoction', cost: 10 }, { name: 'Herbal Remedy', cost: 10 }];
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }];
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }];
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
+
+// ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
+// needs = a Library research (a TECH id) that must be done first. Only Tier 1 exists so far.
+const UPGRADES = [
+  { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
+  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s plant sales bring 3 Reefs a day instead of 1.' },
+  { id: 'packs', tier: 1, name: 'Bigger Packs', cost: 30, text: 'Adds a 6 hour expedition, the Full Account.' },
+  { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
+  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 5 Reefs instead of 2.' }   // PLACEHOLDER cost
+];
 
 // ---- Locations ----
 // A location has Difficulties (the player unlocks them through play), trip lengths, and a pool of events.
 // lengths: min = minutes. (Events only happen at the end of a trip.)
 //   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
+//   rescues = finishing it finds anyone who is Missing, upgrade = only offered once that upgrade (an UPGRADES id) is bought.
 // events (on the location) = general events, used at every difficulty.
 // difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
 //   river = draw the Haven River in the scene. Only level 1 exists so far.
@@ -103,7 +115,8 @@ const LOCATIONS = {
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
-      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [4, 8] }
+      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [4, 8], rescues: true },
+      { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, upgrade: 'packs' }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack']
   }
@@ -321,7 +334,7 @@ const LIBRARY_TEXT = [
 const TECH = [
   { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 160, y: 46, effect: 'Yann joins the Wayfarers.',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity to 6.',
+  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 100, y: 112, effect: 'Raises storage capacity by 1.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
   { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 220, y: 112, effect: 'Unlocks the Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." }

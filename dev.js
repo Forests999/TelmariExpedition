@@ -79,7 +79,7 @@ if (DEV) (function () {
       <button class="big" id="dvTest"${e ? ' disabled' : ''}>Play this event</button>
       ${e ? '<p class="hint">Finish the current trip first.</p>' : '<p class="hint">Rewards, conditions and Reefs from the test are real (in the dev save).</p>'}
       <h3>Unlocks</h3>
-      <div class="devrow"><button class="ghost small" id="dvUnlock">Research everything</button><button class="ghost small" id="dvLock">Lock all research</button></div>
+      <div class="devrow"><button class="ghost small" id="dvUnlock">Research everything</button><button class="ghost small" id="dvLock">Lock all research</button><button class="ghost small" id="dvUps">Remove all upgrades</button></div>
       <h3>Reefs and items</h3>
       <div class="devrow"><button class="ghost small" data-dvreefs="10">+10 Reefs</button><button class="ghost small" data-dvreefs="100">+100 Reefs</button><button class="ghost small" id="dvZero">0 Reefs</button></div>
       <label class="devsel">Item <select id="dvItem">${Object.keys(ITEMS).map(n => opt(n, n, dv.item)).join('')}</select></label>
@@ -108,6 +108,7 @@ if (DEV) (function () {
     for (const s of document.querySelectorAll('[data-dvcarry]')) s.onchange = () => { dv.carry[s.dataset.dvcarry] = s.value; };
     on('dvFinish', finishNow); on('dvTest', testEvent);
     on('dvUnlock', unlockAll); on('dvLock', lockAll);
+    on('dvUps', () => done((S.up = {}, 'All upgrades removed.')));
     for (const b of document.querySelectorAll('[data-dvreefs]')) b.onclick = () => { S.reefs += +b.dataset.dvreefs; save(); renderLive(true); };
     on('dvZero', () => { S.reefs = 0; save(); renderLive(true); });
     on('dvAdd', () => { addItems([dv.item]); done(); checkPending(); });

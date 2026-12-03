@@ -363,6 +363,8 @@ const ICON_PIX = {
     rows: ['..KKk..', '..gGG..', '.gAaaG.', 'gWAaabG', 'gAaWabG', 'gaaabbG', '.GGGGG.'] },
   'Trophy': { pal: { W: '#fff6c0', Y: '#f2d060', y: '#d9a830', o: '#a87a20', d: '#7a5418' },   // a golden cup with handles
     rows: ['yWWYYyo', 'yYWYYyo', '.yYYyo.', '..yYo..', '...y...', '..yYo..', '.ooood.'] },
+  'Pillow': { pal: { W: '#fffaf0', P: '#e8dcc0', p: '#c4ae8c', q: '#9a8468' },   // a plump square pillow with pointed corners
+    rows: ['.......', 'W.....P', 'PWWWWPp', '.WWWPp.', '.WPPPp.', 'PPpppPp', 'p.....q'] },
   'Fish': { pal: { W: '#eef2f2', S: '#c4ccd0', s: '#9aa6ae', d: '#6e7a84', e: '#1c1c1c' },   // a salted, dried seabass
     rows: ['.......', 'd..sss.', 'dssSSSs', '.sSSSeS', 'dsWWWSs', 'd..sss.', '.......'] },
   'Cactus Fruit': { pal: { G: '#7ac04a', g: '#4a8a3a', H: '#f48ab8', P: '#d6417a', p: '#a0285a', d: '#6a1a40', y: '#f2d27a' },   // a prickly magenta fruit with a green top
@@ -389,7 +391,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
 const HALL = { horizon: 150, x0: 84, x1: 236, k: 1, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], bed: 178,
-  screen: { x: 149, y: 82, w: 22, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149]] };
+  screen: { x: 149, y: 82, w: 22, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149], [199, 121]] };   // the 7th sits on top of the shelf
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -1005,7 +1007,7 @@ function drawDust(c, t) {
 // =====================================================================
 // x = where the trader stands, counter = y of the counter top. slots = where goods will sit on the counter (top-left of a 14x14 spot).
 // slots = the centre of each showcased good: a spiky golden burst with the item floating in it, above the counter.
-const SHOP = { x: 160, counter: 125, slots: [[44, 92], [104, 92], [216, 92]], burst: 26 };
+const SHOP = { x: 160, counter: 125, slots: [[44, 92], [104, 92], [216, 92], [276, 92]], burst: 26 };
 // the golden burst behind a showcased item, drawn once in two phases (turned by half a point) so it can shimmer
 const STARS = [];
 function paintStars() {

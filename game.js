@@ -5,13 +5,15 @@ const SAVE_KEY = 'telmari-expedition-v2' + (DEV ? '-dev' : '');
 const LINE_GAP = 3200;        // ms between lines of a conversation
 const LOC_ID = 'veiled_edge';
 const MAX_TEAM = 3;           // most characters on one expedition
-const STORE_BASE = 5;         // items the storage holds; the Library research "Learned Storage" adds 1
-function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0); }
+const STORE_BASE = 5;         // items the storage holds; the research "Learned Storage" and the upgrade "Extra Shelf" add 1 each
+const has = id => !!(S.up || {})[id];   // has this upgrade been bought
+function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has('shelf') ? 1 : 0); }
 const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
 const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
-const DAY_FREE_BATH = 1;      // Bath House: free soaks per day (more cost Reefs, 1 more each time)
+const DAY_FREE_BATH = 1;      // Bath House: free soaks per day
+const BATH_PRICE = 5;         // Reefs for the first paid soak of a day; each one after costs 1 more
 
 // ---- small helpers ----
 function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -31,7 +33,7 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 } }; }
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 } }; }
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
@@ -107,7 +109,7 @@ function condDesc(id, k) {
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
     inspired: `The next expedition this character goes on takes ${Math.round(INSPIRED_STEP * 100)}% less time. Every inspired character on the team adds to this. Used up when the expedition sets out.`,
     cursed: 'Has certain effects and interactions with some events, items and character interactions.',
-    missing: 'Lost somewhere out there. Is rescued after the next Chronicle expedition.',
+    missing: `Lost somewhere out there. Is rescued after the next Chronicle${has('packs') ? ' or Full Account' : ''} expedition.`,
   }[k];
 }
 // the conditions a character has right now, as { name: ms left (or FOREVER) }
@@ -454,7 +456,14 @@ function finishTrip() {
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
   const back = [];
   for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
-  const rep = { loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
+  // who comes home Tired. A Pillow in a character's slot takes the Tired away and is used up.
+  const missing = id => T.conds.some(c => c.id === id && c.cond === 'missing'), tired = [], pillowed = [];
+  if (!T.noTired) for (const id of e.team) {
+    if (missing(id)) continue;
+    const p = (e.carry || {})[id] === 'Pillow' && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
+    if (p >= 0) { back.splice(p, 1); pillowed.push(id); } else tired.push(id);
+  }
+  const rep = { pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
   // items an event made the team lose are not "used up": list them as lost
@@ -465,10 +474,10 @@ function finishTrip() {
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
   addItems(found);
   // finishing an expedition makes everyone tired until the next day (unless an event says otherwise); a character who went missing is not tired
-  if (!T.noTired) for (const id of e.team) if (!T.conds.some(c => c.id === id && c.cond === 'missing')) giveCond(id, 'tired');
+  for (const id of tired) giveCond(id, 'tired');
   for (const c of T.conds) giveCond(c.id, c.cond);
-  // a Chronicle (the longest trip) finds anyone who is missing
-  const rescued = e.len === "long" ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
+  // a Chronicle or a Full Account finds anyone who is missing
+  const rescued = len.rescues ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
   for (const id of rescued) delete S.cond[id].missing;
   rep.rescued = rescued;
   S.last = rep; S.exp = null; S.trips++;
@@ -530,6 +539,7 @@ function showReport(rep) {
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} ${rep.reefs === 1 ? 'Reef' : 'Reefs'}</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices` : ''}</small></li>`];
   for (const c of rep.conds) rows.push(`<li class="bad">${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
   for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
+  for (const id of rep.pillowed || []) rows.push(`<li>${icon('Pillow')}<b>${CHARACTERS[id].short} slept well</b> <small>The Pillow kept ${CHARACTERS[id].short} from getting Tired.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
@@ -647,14 +657,14 @@ function showProfile(id) {
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
     <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v, true)).join("")}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
-    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.text)}</p></div>` : ''}
+    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text)}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <h3>Bio</h3><p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.26</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.27</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -730,6 +740,7 @@ function shopHTML() {
 function sceneUI() {
   const box = $('sceneui'); if (!box) return;
   if (screen === 'library') { box.innerHTML = TECH.map(techNodeHTML).join(''); for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
+  if (screen === 'hall') { box.innerHTML = '<button class="scenebtn left" id="upOpen">Upgrades</button>'; $('upOpen').onclick = openUpgrades; return; }
   if (screen !== 'shop') { box.innerHTML = ''; return; }
   const sh = ensureShop(), r = SHOP.burst + 1;
   box.innerHTML = sh.stock.map((n, i) => {
@@ -761,6 +772,36 @@ function sellItem(i) {
   const pay = ITEMS[n].sell; S.store.splice(i, 1); S.reefs += pay; save(); render();
   toast(`Sold ${n} for ${reefText(pay)}.`);
 }
+// ---- Upgrades: bought with Reefs, from the button at the bottom left of the Home Base picture ----
+const upgradeOpen = u => !u.needs || !!S.tech[u.needs];
+function openUpgrades() {
+  const tiers = [...new Set(UPGRADES.map(u => u.tier))];
+  const row = u => {
+    const open = upgradeOpen(u);
+    const side = has(u.id) ? '<span class="chip">Owned</span>'
+      : open ? `<button class="small" data-up="${u.id}">${reefText(u.cost)}</button>` : '<span class="chip">Locked</span>';
+    const note = open || has(u.id) ? u.text : u.text + ' Needs ' + TECH.find(t => t.id === u.needs).name + ' from the Library.';
+    return `<div class="trashrow uprow"><span><b>${esc(u.name)}</b><small>${esc(note)}</small></span>${side}</div>`;
+  };
+  openModal(`<p class="kicker">Home Base · you have ${reefText(S.reefs)}</p><h2>Upgrades</h2>
+    ${tiers.map(t => `<h3>Tier ${t}</h3><div class="trashlist">${UPGRADES.filter(u => u.tier === t).map(row).join('')}</div>`).join('')}
+    <button class="big" id="okBtn">Done</button>`, 'info');
+  $('okBtn').onclick = closeModal;
+  for (const b of document.querySelectorAll('#modal [data-up]')) b.onclick = () => buyUpgrade(b.dataset.up);
+}
+function buyUpgrade(id) {
+  const u = UPGRADES.find(x => x.id === id); if (!u || has(id) || !upgradeOpen(u)) return;
+  if (S.reefs < u.cost) { toast('That costs ' + reefText(u.cost) + '. You do not have enough.'); return; }
+  const sh = id === 'stall' ? ensureShop() : null;
+  S.reefs -= u.cost; S.up[id] = true;
+  if (sh) {   // today's counter gets its extra good at once
+    const rest = SHOP_STOCK.map(s => s.name).filter(n => !sh.stock.includes(n));
+    if (rest.length && sh.stock.length < shopSlots()) sh.stock.push(rest[Math.floor(Math.random() * rest.length)]);
+  }
+  save(); render(); openUpgrades();
+  toast(u.name + ' bought.');
+}
+
 // ---- the Great Hall Library: spend Lore Fragments on research (the nodes sit over the picture, see sceneUI) ----
 const loreCount = () => S.store.filter(n => n === 'Lore Fragment').length;
 const techOpen = t => !t.needs || !!S.tech[t.needs];
@@ -820,21 +861,22 @@ function research(id) {
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
-const MINE_EVERY = 4 * 3600 * 1000, MINE_PAY = 2;
+const MINE_EVERY = 4 * 3600 * 1000;
+const minePay = () => has('axes') ? 5 : 2;   // more with Platinum Tipped Axes
 const mineWait = () => Math.max(0, ((S.mine && S.mine.last) || 0) + MINE_EVERY - Date.now());
 function mineHTML() {
   const w = mineWait();
   return `<div class="row head"><div><p class="kicker">Rel'kalar</p><h2>The Cinnabar Mine</h2></div></div>
     <p class="story">Deep underground, Dwarves follow veins of red cinnabar through old lava tubes that now serve as tunnels. The ore is carried out and, in time, refined for its sulfur, which sells well. Yann arranged for the Wayfarers to receive a share of the profits.</p>
     <p class="hint" id="mineInfo">${w ? 'The next share will be ready in ' + fmt(w) + '.' : 'A share of the profits is waiting.'}</p>
-    <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(MINE_PAY)}</button>
+    <button class="big" id="mineGo"${w ? ' disabled' : ''}>Collect · ${reefText(minePay())}</button>
     <p class="hint">A share can be collected every 4 hours. It does not pile up while you are away.</p>
     ${storageHTML()}`;
 }
 function collectMine() {
   if (mineWait() > 0) return;
-  S.mine = S.mine || { last: 0 }; S.mine.last = Date.now(); S.reefs += MINE_PAY; save(); render();
-  toast('The mine paid out ' + reefText(MINE_PAY) + '.');
+  S.mine = S.mine || { last: 0 }; S.mine.last = Date.now(); S.reefs += minePay(); save(); render();
+  toast('The mine paid out ' + reefText(minePay()) + '.');
 }
 // keep the countdown on the mine page current, and show the button once the wait is over
 function mineTimer() {
@@ -861,14 +903,16 @@ function craft(name) {
   toast('Crafted ' + name + '.');
 }
 // ---- daily things: Johr's Plant Seller Reef, the Shop's stock, and the Fishing Net ----
+const plantPay = () => has('thumbs') ? 3 : 1;   // Plant Seller: more with Green Thumbs
 function dailyBonus() {
   const k = todayKey(); if (S.daily === k) return;
   S.daily = k;
   const who = CHAR_ORDER.filter(id => (CHARACTERS[id].ability || {}).name === 'Plant Seller');
-  if (who.length) { S.reefs += who.length; toast(names(who) + ' sold some plants: +' + who.length + (who.length === 1 ? ' Reef.' : ' Reefs.')); }
+  if (who.length) { const pay = who.length * plantPay(); S.reefs += pay; toast(names(who) + ' sold some plants: +' + reefText(pay) + '.'); }
   save();
 }
-// the Shop puts SHOP_SLOTS different goods on the counter each day
+// the Shop puts SHOP_SLOTS different goods on the counter each day (1 more with Larger Stall)
+const shopSlots = () => SHOP_SLOTS + (has('stall') ? 1 : 0);
 function ensureShop() {
   const k = todayKey();
   if (!S.shop || S.shop.day !== k) {
@@ -878,7 +922,7 @@ function ensureShop() {
     for (let tries = 0; tries < 20; tries++) {
       const pool = SHOP_STOCK.map(s => s.name);
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
-      pick = pool.slice(0, SHOP_SLOTS);
+      pick = pool.slice(0, shopSlots());
       if (pick.join('|') !== prev) break;
     }
     S.shop = { day: k, stock: pick, sold: [] }; save();
@@ -903,7 +947,7 @@ function useNet() {
 // ---- the Bath House: once a day a soak removes every Tired stack from a character; more soaks cost Reefs ----
 function todayKey() { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
 function bathUses() { return S.bath && S.bath.day === todayKey() ? S.bath.n : 0; }
-function bathCost() { return Math.max(0, bathUses() - DAY_FREE_BATH + 1); }   // the 2nd soak of the day costs 1 Reef, the 3rd 2 Reefs, ...
+function bathCost() { const paid = bathUses() - DAY_FREE_BATH; return paid < 0 ? 0 : BATH_PRICE + paid; }   // the 2nd soak of the day costs 5 Reefs, the 3rd 6, ...
 function costText(c) { return c === 0 ? 'Free' : c + ' ' + (c === 1 ? 'Reef' : 'Reefs'); }
 // remove Tired stacks from a character (n = how many, or 'all')
 function dropTired(id, n) {
@@ -957,6 +1001,8 @@ function planHTML() {
   cleanBag();
   if (!diffs.some(d => d.level === plan.diff)) plan.diff = diffs[0].level;
   const dif = diffs.find(d => d.level === plan.diff) || diffs[0];
+  const lens = L.lengths.filter(l => !l.upgrade || has(l.upgrade));
+  if (!lens.some(l => l.id === plan.len)) plan.len = lens[0].id;
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
     <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, true)).join('')}</div>
     <h3>2 · Where</h3>
@@ -968,7 +1014,7 @@ function planHTML() {
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this trip ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Inspired team members make this trip ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).poisoned) ? '<p class="hint bad">A poisoned team member\'s tags will not count on this trip.</p>' : ''}
-    <div class="lens">${L.lengths.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${Math.round(l.reefs * dif.reefs)} base ${Math.round(l.reefs * dif.reefs) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
+    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l.min, plan.team))}</span><small>${Math.round(l.reefs * dif.reefs)} base ${Math.round(l.reefs * dif.reefs) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
     <p class="hint">Longer trips end with more events. Pay is the base Reefs plus what your choices earn.</p>
     <h3>5 · Bring along</h3>
     ${bagHTML()}
