@@ -303,6 +303,8 @@ button.slot.full.lifted { opacity: .4; }
 .trashrow .small { white-space: nowrap; padding: 5px 9px; font-size: 13px; }
 .bub.who-yann { border-color: #7a3a2a; }
 b.who-yann { color: #e8a08a; font-family: var(--pixel); }
+.bub.who-ronan { border-color: #4e3424; }
+b.who-ronan { color: #c8a478; font-family: var(--pixel); }
 .tag[data-tip] { outline: none; }
 
 /* Library research nodes: round buttons over the faded books */

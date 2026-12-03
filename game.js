@@ -12,6 +12,7 @@ const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with thes
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 10) for the trip
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
+const HARVEST_ING = 3;       // Ronan's Harvester: Alchemical Ingredients gained at the end of an expedition he is part of
 const NET_USES = 3;           // Fishing Net: fish you can catch at the base per day
 const DAY_FREE_BATH = 1;      // Bath House: free soaks per day
 const BATH_PRICE = 5;         // Reefs for the first paid soak of a day; each one after costs 1 more
@@ -65,6 +66,15 @@ function renameEnergetic(s) {
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 let S = load();
 if (S.tech && S.tech.yann && !CHAR_ORDER.includes('yann')) CHAR_ORDER.push('yann');   // Yann stays in the group once researched
+for (const id in (S.crew || {})) if (CHARACTERS[id] && !CHAR_ORDER.includes(id)) CHAR_ORDER.push(id);   // and so does anyone recruited by an event (S.crew)
+// a character joins through an event
+function recruit(id) { S.crew = S.crew || {}; S.crew[id] = true; if (!CHAR_ORDER.includes(id)) { CHAR_ORDER.push(id); initHW(id); } }
+// An event as this trip sees it: one with `after` changes once that character is in the group. ev.met fixes the answer when the choice is made.
+function eventOf(ev) {
+  const E = EVENTS[ev.id], A = E.after;
+  if (!A || !(ev.met != null ? ev.met : CHAR_ORDER.includes(A.who))) return E;
+  return Object.assign({}, E, { text: A.text, choices: [E.choices[0], E.choices[1], A.special] });
+}
 function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.level <= top); }
 // put items into storage; whatever does not fit waits in S.pend until the player chooses what to throw away
 function addItems(list) { for (const n of list) { if (S.store.length < storeMax()) S.store.push(n); else S.pend.push(n); } }
@@ -279,7 +289,7 @@ function itemsLeft(e, name) {
     if (name === 'Crude Map' && ev.rerolled) n--;
     if (ev.c === null) continue;
     if (ev.res && ev.res.lost === name) n--;   // an event made the team lose one of these
-    const ch = EVENTS[ev.id].choices[ev.c];
+    const ch = eventOf(ev).choices[ev.c];
     if (ch.need) for (const p of parseReq(ch.need)) if ((p.kind === 'item' || p.kind === 'holding') && p.used && p.item === name) n--;
   }
   return n;
@@ -323,7 +333,7 @@ function tagTeam(e, ev) {
   }
   return e.team.filter(id => !bad.has(id));
 }
-function choicesFor(ev, team) { return EVENTS[ev.id].choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
+function choicesFor(ev, team) { return eventOf(ev).choices.map((ch, i) => ({ i, ch, locked: !!ch.need && !needHolders(team, ch.need) })); }
 // chance of success of a risky option: the tier's chance plus every bonus that applies
 function riskInfo(ch, team, e) {
   const tier = RISK_TIERS[ch.risk.tier]; let chance = tier.chance; const active = [];
@@ -357,7 +367,7 @@ function lostItem(e, ev) { return [(e.carry || {})[ev.a], (e.carry || {}).satche
 //   {t} and {u} = the characters that met the requirement, or (risky) the ones who earned its active bonuses; the rest fall back to {a}, then the others
 //   targets = who gets the condition: everyone ('all'), the first two named ('tu'), the first named ('t'), or {a}
 function resolve(e, ev, i) {
-  const team = tagTeam(e, ev), ch = EVENTS[ev.id].choices[i];
+  const team = tagTeam(e, ev), ch = eventOf(ev).choices[i];
   let o, hs = [];
   if (ch.risk) {
     const ri = riskInfo(ch, team, e), ok = ev.roll < ri.chance;
@@ -377,10 +387,11 @@ function resolve(e, ev, i) {
 
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const targets = !o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a];
-  return { ok: o.ok, text, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost };
+  return { ok: o.ok, text, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
 }
 function chooseEvent(ev, i) {
   const e = S.exp; if (!e || ev.c !== null) return;
+  if (EVENTS[ev.id].after) ev.met = CHAR_ORDER.includes(EVENTS[ev.id].after.who);
   ev.res = resolve(e, ev, i); ev.c = i;
   // Inspired and Bonded last for one event: this one uses them up. One given by this result counts at once, for the events after
   for (const id of e.team) if (S.cond[id]) { delete S.cond[id].inspired; delete S.cond[id].bonded; }
@@ -426,6 +437,7 @@ function lootText(o) {
   if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
   if (o.extra) bits.push('One more event ahead');
   if (o.noTired) bits.push('No one will be Tired after this trip');
+  if (o.recruit) bits.push(CHARACTERS[o.recruit].short + ' will join ' + GROUP);
   return bits.join(' · ');
 }
 // everything gained from the events decided so far on this trip
@@ -456,7 +468,7 @@ function buildLog(e, upTo) {
   if (upTo >= e.dur) out.push({ t: e.dur, kind: 'note', text: 'The team turns for home.' });
   e.end.forEach((ev, i) => {
     if (ev.c === null) return;
-    const E = EVENTS[ev.id], o = ev.res;
+    const E = eventOf(ev), o = ev.res;
     out.push({ t: e.dur + 1 + i * 2, kind: 'event', title: E.title, text: E.text });
     out.push({ t: e.dur + 2 + i * 2, kind: 'result', choice: E.choices[ev.c].label, text: o.text, loot: lootText(o), bad: !o.ok });
   });
@@ -504,14 +516,16 @@ function finishTrip() {
     const p = (e.carry || {})[id] === 'Pillow' && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
     if (p >= 0) { back.splice(p, 1); pillowed.push(id); } else tired.push(id);
   }
-  const rep = { ing: T.ing, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
+  // Harvester: more Alchemical Ingredients for having that character along (not if they went missing)
+  const harvesters = e.team.filter(id => (CHARACTERS[id].ability || {}).name === 'Harvester' && !missing(id)), harvest = harvesters.length * HARVEST_ING;
+  const rep = { harvest, harvesters, ing: T.ing + harvest, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: Math.max(0, base + T.reefs), conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
   // items an event made the team lose are not "used up": list them as lost
   rep.lost = {};
   for (const ev of e.end) { const n = ev.res && ev.res.lost; if (!n) continue; rep.lost[n] = (rep.lost[n] || 0) + 1; if (rep.spent[n]) { rep.spent[n]--; if (!rep.spent[n]) delete rep.spent[n]; } }
   S.reefs += rep.reefs;
-  S.ing += T.ing;
+  S.ing += rep.ing;
   addItems(back);
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
   addItems(found);
@@ -523,6 +537,9 @@ function finishTrip() {
   const rescued = len.rescues ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
   for (const id of rescued) delete S.cond[id].missing;
   rep.rescued = rescued;
+  // anyone an event recruited joins now that the team is home
+  rep.joined = [];
+  for (const ev of e.end) { const id = ev.res && ev.res.recruit; if (id && !CHAR_ORDER.includes(id)) { recruit(id); rep.joined.push(id); } }
   S.last = rep; S.exp = null; S.trips++;
   save();
   screen = 'hall'; render();
@@ -540,7 +557,7 @@ function dismissModal() { const report = modalKind === 'report'; closeModal(); i
 function rarityChip(id) { const r = EVENTS[id].rarity || 'common'; return `<span class="rar r-${r}">${RARITY[r].name}</span>`; }
 // one of the events waiting at the end (no hurry)
 function openEvent(ev, idx) {
-  const e = S.exp, E = EVENTS[ev.id];
+  const e = S.exp, E = eventOf(ev);
   const tt = tagTeam(e, ev), poisonedNow = e.team.filter(id => !tt.includes(id));
   const maps = itemsLeft(e, 'Crude Map');
   const btns = choicesFor(ev, tt).map(({ i, ch, locked }) => {
@@ -569,7 +586,7 @@ function openEvent(ev, idx) {
   if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
 }
 function showResult(ev) {
-  const e = S.exp, o = ev.res, ch = EVENTS[ev.id].choices[ev.c];
+  const e = S.exp, o = ev.res, ch = eventOf(ev).choices[ev.c];
   openModal(`<p class="kicker">You chose</p><h2>${esc(ch.label)}</h2>
     <p class="story${o.ok ? '' : ' bad'}">${esc(o.text)}</p>
     ${lootText(o) ? `<p class="loot">${lootText(o)}</p>` : ''}
@@ -580,7 +597,8 @@ function showResult(ev) {
 function showReport(rep) {
   const L = LOCATIONS[rep.loc], len = L.lengths.find(l => l.id === rep.len);
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} ${rep.reefs === 1 ? 'Reef' : 'Reefs'}</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices` : ''}</small></li>`];
-  if (rep.ing) rows.push(`<li>${icon('ingredients')}<b>+${rep.ing} Alchemical Ingredients</b></li>`);
+  if (rep.ing) rows.push(`<li>${icon('ingredients')}<b>+${rep.ing} Alchemical Ingredients</b>${rep.harvest ? ` <small>${rep.harvest} from ${names(rep.harvesters)}'s Harvester</small>` : ''}</li>`);
+  for (const id of rep.joined || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} has joined ${GROUP}!</b> <small>Ready at the home base.</small></li>`);
   for (const c of rep.conds) rows.push(`<li${CONDS[c.cond].good ? '' : ' class="bad"'}>${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
   for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
   for (const id of rep.pillowed || []) rows.push(`<li>${icon('Pillow')}<b>${CHARACTERS[id].short} slept well</b> <small>The Pillow kept ${CHARACTERS[id].short} from getting Tired.</small></li>`);
@@ -724,7 +742,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.31</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.32</p>
     <p class="story">Send members of ${GROUP} into the world. Trips run in real time, even with the game closed. Every trip ends with a few events, which wait for you when the team is home (longer trips have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1235,7 +1253,7 @@ function updateHall(dt, t) {
     } else { h.face = Math.sign(d); h.x += Math.sign(d) * Math.min(Math.abs(d), dt * 0.025); h.walkT += dt; }
   }
 }
-const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900 }[id] || 0)) % 3600) < 140;
+const blinkOf = (id, t) => ((t + ({ johr: 0, ashala: 1700, yann: 900, ronan: 2600 }[id] || 0)) % 3600) < 140;
 let bubbles = [];   // [{x, y, text, who}] in canvas pixels, shown as HTML over the picture
 // Only one bed: the first injured character in the roster lies in it, the others are not shown
 function bedder() { return CHAR_ORDER.find(i => status(i) === 'resting'); }

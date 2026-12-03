@@ -206,6 +206,60 @@ const PIX = {
       ];
     },
   },
+  // Ronan: Dilucid human from Rasmali, an alchemist and monster hunter turned farmer. Pale, shaggy dark hair, stubble and a
+  // smudge of dirt; brown clothes under a ragged brown cloak (hood down), a strap with a small vial and a pouch.
+  ronan: {
+    pal: {
+      S: '#eed8c8', s: '#d4b2a4', k: '#a88284', e: '#c89c92', E: '#1e1620', d: '#a08470', q: '#b4948c',
+      H: '#6a4e3a', h: '#4a3428', j: '#2c1e1a',
+      C: '#7a5636', c: '#5c3e2a', o: '#3e281e',
+      T: '#a88458', t: '#8a6844', u: '#664a34', a: '#33221a', G: '#c8a050', V: '#7ad0b0', W: '#e8e0cc',
+      N: '#5e4a3a', n: '#46362c', X: '#5a4030', x: '#38261c', z: '#241812',
+    },
+    layers(f, bl) {
+      const { b, liftA, liftB, apart } = pixWalk(f);
+      const eye = bl ? 'k' : 'E';
+      return [
+        { x: -6 - apart, y: -14 + b, rows: [                                                                   // the cloak hanging behind, with a ragged hem
+          '.occCCCCCco.',
+          '.occCCCCCco.',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'oocCCCCCCCco',
+          'o.co.CC.oc.o'] },
+        pixLeg(-3 - apart, -5, ['nn', 'nn', 'nn'], ['XXx', 'xxz'], liftA),                                    // trousers and worn boots
+        pixLeg(1 + apart, -5, ['NN', 'NN', 'NN'], ['XXX', 'xxz'], liftB),
+        { x: -3, y: -13 + b, rows: [                                                                          // a work shirt, a strap across the chest
+          'utsSTa',                                                                                            // with a vial on it, a belt
+          'uttTaT',
+          'utWaTT',
+          'utVaTT',
+          'aaaGaa',
+          'utTTtT',
+          'uttTtu'] },
+        { x: -5, y: -13 + b, rows: Array(5 - (liftB ? 1 : 0)).fill('oC').concat(['sS']) },                      // arms in cloak sleeves
+        { x: 3, y: -13 + b, rows: Array(5 - (liftA ? 1 : 0)).fill('cC').concat(['sS']) },
+        { x: 1, y: -8 + b, rows: ['tu', 'ao'] },                                                              // a pouch on the belt
+        { x: -5, y: -14 + b, rows: ['.cCCCCCCc.', '..occcco..'] },                                            // the hood, down around the shoulders
+        { x: -5, y: -23 + b, rows: [                                                                          // head: shaggy hair, stubble, a dirt smudge
+          '.j.hhjhh..',
+          '.jhHHHHHhj',
+          'jhHhHHHhHh',
+          'jhHHHhHHHh',
+          'jhhShhhShh',
+          'jhsSSSSShS',
+          'jesS' + eye + 'SS' + eye + 'S',
+          'jesS' + eye + 'SS' + eye + 'd',
+          'jhqqSSSSqs',
+          '..kqqqqqq.'] },
+      ];
+    },
+  },
   // The shop's trader (PLACEHOLDER look), seen straight from the front behind the counter: only the upper body, y = 0 is
   // the counter top. A long brown bob, a golden flower, a cream pull tunic with a gem at the neckline and a leather apron,
   // hands resting on the counter. Drawn at triple size since the shop is a close-up (drawShop). Does not walk or bob.
@@ -309,7 +363,7 @@ function drawPix(c, id, x, y, f, bl, face) {
   if (face < 0) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(sp.cv, -sp.ox, y - sp.oy); c.restore(); }
   else c.drawImage(sp.cv, x - sp.ox, y - sp.oy);
 }
-const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21] };
+const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21], ronan: [-7, -24, 14, 24] };
 // o.k = size (the hall draws people smaller than the desert does)
 const CHAR_INK = { ink: INK };
 function drawChar(c, id, x, y, o) {
@@ -619,8 +673,8 @@ function drawHallLive(c, t) {
 }
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a' }[id];
-  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c' }[id];
+  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a', ronan: '#6a4a30' }[id];
+  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f', ronan: '#4a3428' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c', ronan: '#eed8c8' }[id];
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
   if (id === 'johr') { R(c, bx + 3, 90, 2, 2, '#5a4cb8'); R(c, bx + 4, 91, 1, 1, '#f2c84a'); }
   const ph = (t / 1600) % 1;

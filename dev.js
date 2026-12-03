@@ -52,6 +52,14 @@ if (DEV) (function () {
     done('All research is locked again.');
   }
 
+  // ---- characters recruited by events ----
+  function addRonan() { recruit('ronan'); done('Ronan has joined.'); }
+  function removeRonan() {
+    if (S.exp && S.exp.team.includes('ronan')) { toast('Ronan is on a trip. Finish it first.'); return; }
+    if (S.crew) delete S.crew.ronan; const i = CHAR_ORDER.indexOf('ronan'); if (i >= 0) CHAR_ORDER.splice(i, 1);
+    done('Ronan has left (recruit them again from the event).');
+  }
+
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
@@ -80,6 +88,7 @@ if (DEV) (function () {
       ${e ? '<p class="hint">Finish the current trip first.</p>' : '<p class="hint">Rewards, conditions and Reefs from the test are real (in the dev save).</p>'}
       <h3>Unlocks</h3>
       <div class="devrow"><button class="ghost small" id="dvUnlock">Research everything</button><button class="ghost small" id="dvLock">Lock all research</button><button class="ghost small" id="dvUps">Remove all upgrades</button></div>
+      <div class="devrow"><button class="ghost small" id="dvAddRonan">Add Ronan</button><button class="ghost small" id="dvNoRonan">Remove Ronan</button></div>
       <h3>Reefs and items</h3>
       <div class="devrow"><button class="ghost small" data-dvreefs="10">+10 Reefs</button><button class="ghost small" data-dvreefs="100">+100 Reefs</button><button class="ghost small" id="dvZero">0 Reefs</button></div>
       <div class="devrow"><button class="ghost small" id="dvIng">+20 Ingredients</button><button class="ghost small" id="dvLab">Lab ready</button></div>
@@ -109,6 +118,7 @@ if (DEV) (function () {
     for (const s of document.querySelectorAll('[data-dvcarry]')) s.onchange = () => { dv.carry[s.dataset.dvcarry] = s.value; };
     on('dvFinish', finishNow); on('dvTest', testEvent);
     on('dvUnlock', unlockAll); on('dvLock', lockAll);
+    on('dvAddRonan', addRonan); on('dvNoRonan', removeRonan);
     on('dvUps', () => done((S.up = {}, 'All upgrades removed.')));
     for (const b of document.querySelectorAll('[data-dvreefs]')) b.onclick = () => { S.reefs += +b.dataset.dvreefs; save(); renderLive(true); };
     on('dvZero', () => { S.reefs = 0; save(); renderLive(true); });

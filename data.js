@@ -33,9 +33,19 @@ const CHARACTERS = {
     ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
     look: 'Wears a headband and has bits of obsidian grafted into his arms.',
     floor: 0
+  },
+  // Ronan joins through the Village Alchemist event (a result with `recruit: 'ronan'`). He is not in CHAR_ORDER until then.
+  ronan: {
+    id: 'ronan', name: 'Ronan', short: 'Ronan',
+    tags: { race: 'Dilucid Human', origin: ['Rasmali', 'Syana Empire'], occupation: 'Alchemist' },
+    stats: { stamina: 4, intelligence: 6, combat: 4, charisma: 2 },
+    bio: 'Ronan grew up in the chasms of Rasmali, a settlement of darkness and the monsters that lurk within. He was fortunate enough to learn how to hunt monsters and collect their strange anatomy for alchemical purposes. However, after one of his castings went wrong, swarms of monsters attacked the town. After many casualties and destruction, the town fended off the attack, but Ronan was banished from the town. He then spent many cycles farming away in small villages, but longs to hunt and experiment again.',
+    ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 3 Alchemical Ingredients.' },
+    look: 'Wears brown clothes and a brown cloak, and looks a bit dirty and rugged.',
+    floor: 1
   }
 };
-const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann is added when unlocked)
+const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann and Ronan are added when unlocked)
 // A short description of each race, shown when the player hovers over a race tag (from the owner's notes on the peoples of Telmari)
 const RACE_DESC = {
   'Dilucid Human': 'The most numerous humans, from the Dilucian Belt. Large pupils, pale skin and blue eyes, and the widest variety of looks. They burn easily in the sun and see poorly in full dark.',
@@ -115,7 +125,7 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 4] },
@@ -139,7 +149,9 @@ const LOCATIONS = {
 // A result can give: reefs (a whole number, can be negative), ing (Alchemical Ingredients), item (an item name, +1), cond (a condition, given to the {a} character
 // or to the {t} character if `who: 't'`, or to everyone on the team if `who: 'all'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip),
 // soloText (used instead of text when a character travels alone: they cannot go missing),
-// perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead).
+// perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead),
+// recruit (a character id: they join the group when the team gets home).
+// An event can have `after: { who, text, special }`: once the character `who` is in the group, it shows that text and that third option instead.
 const EVENTS = {
   // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
   strange_mineral: {
@@ -470,6 +482,23 @@ const EVENTS = {
           bad: { text: 'There is debate on whether to harvest the mineral or the plant material. Attempting to do both yields nothing of value.' } } },
       { label: 'Identify the plant', need: 'Johr', out: { text: 'An expert on local plants, {t} identifies the plant as a rare mutation. Perhaps a wealthy family in Seneo will pay well for it, wanting to claim exclusive growing rights.', item: 'Mutated Desert Rose' } }
     ]
+  },
+  village_alchemist: {   // PLACEHOLDER text and rewards
+    title: 'Village Alchemist', rarity: 'rare',
+    text: 'A small village rests on the bank of the Haven River. Behind one of the farmhouses, oddly colored smoke curls from a shed. The villagers say a farmer there dabbles in alchemy.',
+    choices: [
+      { label: 'Pass through the village', out: { text: 'The team nods to the villagers and follows the river onward.' } },
+      { label: 'Help clear the irrigation channels',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can haul out the thick silt' }, { need: 'Herbalist', add: 0.2, note: 'knows which weeds are choking the water' }],
+          ok:  { text: 'The water runs freely again, and the grateful villagers pay the team for the work.', reefs: 3 },
+          bad: { text: 'The silt slides back as fast as it is dug, and {a} is worn out for nothing.', cond: 'tired' } } },
+      { label: 'Recruit the alchemist', out: { text: 'The farmer introduces himself as Ronan. He has spent many cycles tending other people\'s fields, and the chance to hunt and experiment again is more than he can turn down. He packs his things to join the team.', recruit: 'ronan' } }
+    ],
+    after: {
+      who: 'ronan',
+      text: 'A small village rests on the bank of the Haven River. Behind one of the farmhouses stands an abandoned alchemy workshop.',
+      special: { label: 'Explore the abandoned workshop', out: { text: 'Under a loose floorboard sits a forgotten store of dried monster parts and powders, still fit for alchemy.', ing: 8 } }
+    }
   }
 };
 
@@ -505,6 +534,12 @@ const DIALOGUE = {
       [['ashala', 'You are very cheerful for someone with shards of stone in his arms.'], ['yann', 'What else would I be? I have friends, a road, and a pair of very sparkly arms. The stone is just company.']]
     ]
   },  solo: {
+    ronan: [   // PLACEHOLDER lines
+      [['ronan', 'Something with too many legs passed through here. Not long ago, either.']],
+      [['ronan', 'Open sky. Still not used to it.']],
+      [['ronan', 'That shell would grind into a fine powder. Pity there is no one still wearing it.']],
+      [['ronan', 'Farming taught me patience. Hunting taught me when to stop being patient.']]
+    ],
     yann: [
       [['yann', 'Chin up, everyone! The desert is only looking at us because we are so charming.']],
       [['yann', 'If one more cactus stares at me, I will tell it my age. That will end the staring.']],
@@ -529,6 +564,7 @@ const DIALOGUE = {
   shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
+    ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.'],   // PLACEHOLDER lines
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
     yann: ['Good morning, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, the mornings and I are on first-name terms.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
