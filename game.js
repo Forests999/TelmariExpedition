@@ -212,7 +212,7 @@ const CONDS = {
 const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'unlucky', 'ashamed', 'itching', 'tired', 'energetic', 'inspired', 'bonded', 'cheered'];
 function condDesc(id, k) {
   return {
-    tired: `Each completed expedition makes a character Tired (up to ${MAX_STACKS} stacks). Every Tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
+    tired: `Each completed expedition other than a Survey makes a character Tired (up to ${MAX_STACKS} stacks). Every Tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
     injured: `Cannot go on an expedition. Each stack adds ${has('salves') ? '57 min' : '1 hr'} of recovery (up to ${MAX_STACKS} stacks).`,
     poisoned: `Loses ${POISON_LOSS} Combat (never below 1). Wears off after ${poisonMs(id) / 60000} min (based on Stamina).`,
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
@@ -747,7 +747,7 @@ function finishTrip() {
     if (id === 'ronan' && conserves(e, n)) kept.push(n); else back.splice(p, 1);
     if (n === 'Ghost Pepper' && !missing(id)) { if (resists(id, 'itching')) shrugged.push({ id, cond: 'itching' }); else itching.push(id); }
   }
-  if (!T.noTired) for (const id of e.team) {
+  if (!T.noTired && !len.tireless) for (const id of e.team) {
     if (missing(id)) continue;
     if (olives >= 0 && !conds(id).cursed && tagList(id, 'origin').includes('Syana Empire') && Math.random() < 0.5) { resisted.push(id); continue; }
     if (resists(id, 'tired')) { steady.push(id); continue; }
@@ -762,7 +762,7 @@ function finishTrip() {
   rep.wards = e.end.filter(ev => ev.res && ev.res.warded).length;
   rep.explored = !!e.explored; rep.solo = !!e.solo;
   // Merchant's Eye: Yann may bring a Rare Mineral home with him
-  if (learned('eye') && e.team.includes('yann') && !missing('yann') && Math.random() < EYE_CHANCE) { rep.eye = true; T.items['Rare Mineral'] = (T.items['Rare Mineral'] || 0) + 1; }
+  if (!len.tireless && learned('eye') && e.team.includes('yann') && !missing('yann') && Math.random() < EYE_CHANCE) { rep.eye = true; T.items['Rare Mineral'] = (T.items['Rare Mineral'] || 0) + 1; }
   rep.amber = e.end.reduce((s, ev) => s + ((ev.res && ev.res.amber) || 0), 0);
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
@@ -784,8 +784,8 @@ function finishTrip() {
   const rescued = len.rescues ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
   for (const id of rescued) delete S.cond[id].missing;
   rep.rescued = rescued;
-  // Sketched Map: after a Survey or Campaign, someone missing may find their own way back
-  rep.wandered = has('sketch') && (len.id === 'short' || len.id === 'mid') ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id) && Math.random() < 0.15) : [];
+  // Sketched Map: after a Campaign, someone missing may find their own way back
+  rep.wandered = has('sketch') && len.id === 'mid' ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id) && Math.random() < 0.15) : [];
   for (const id of rep.wandered) delete S.cond[id].missing;
   rep.olives = resisted;
   // the Tired from an opened Bottle of Red Wine was given at the time; it is listed here
@@ -1121,7 +1121,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.49</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.50</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1944,6 +1944,7 @@ function fitView() {
 // ---- hover popups (conditions, race tags): one floating box, kept inside the window it belongs to ----
 const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.hidden = true; document.body.appendChild(tipEl);
 let tipFor = null, tipText = '', tipHome = null;
+let tipPinned = false;   // opened with a finger or pen: it stays until the player taps something else
 function placeTip() {
   const r = tipFor.getBoundingClientRect(), box = tipFor.closest('.sheet, #panel') || document.body, b = box.getBoundingClientRect(), vw = document.documentElement.clientWidth;
   const left = Math.max(8, b.left + 6), right = Math.min(vw - 8, b.left + (box.clientWidth || b.width) - 6);
@@ -1953,7 +1954,7 @@ function placeTip() {
   tipEl.style.top = (below + h > window.innerHeight - 6 ? Math.max(6, r.top - h - 6) : below) + 'px';
 }
 function showTip(el) { tipFor = el; tipText = el.dataset.tip; tipHome = el.parentElement; tipEl.textContent = tipText; tipEl.hidden = false; placeTip(); }
-function hideTip() { tipFor = null; tipEl.hidden = true; }
+function hideTip() { tipFor = null; tipPinned = false; tipEl.hidden = true; }
 // the condition chips are rebuilt as their timers tick: stay on the new copy, or close if it is gone
 function checkTip() {
   if (!tipFor || tipFor.isConnected) return;
@@ -1962,12 +1963,21 @@ function checkTip() {
 }
 const tipTarget = ev => ev.target.closest && ev.target.closest('[data-tip]');
 document.addEventListener('mouseover', ev => { const el = tipTarget(ev); if (el) showTip(el); });
-document.addEventListener('mouseout', ev => { const el = tipTarget(ev); if (el && el === tipFor && el.isConnected) hideTip(); });
+document.addEventListener('mouseout', ev => { const el = tipTarget(ev); if (el && el === tipFor && el.isConnected && !tipPinned) hideTip(); });
 document.addEventListener('focusin', ev => { const el = tipTarget(ev); if (el) showTip(el); });
-document.addEventListener('focusout', ev => { if (tipTarget(ev) === tipFor && tipFor && tipFor.isConnected) hideTip(); });
-document.addEventListener('pointerdown', ev => { if (tipFor && !tipTarget(ev)) hideTip(); });
-document.addEventListener('scroll', () => { if (tipFor && tipFor.isConnected) hideTip(); }, true);
-window.addEventListener('resize', hideTip);
+document.addEventListener('focusout', ev => { if (!tipPinned && tipTarget(ev) === tipFor && tipFor && tipFor.isConnected) hideTip(); });
+document.addEventListener('pointerdown', ev => {
+  const el = tipTarget(ev);
+  if (!el) { if (tipFor) hideTip(); return; }
+  tipPinned = ev.pointerType !== 'mouse';
+  if (tipPinned) showTip(el);
+});
+// tapping a condition on a roster tile only reads it; it does not also open the character sheet
+document.addEventListener('click', ev => { if (tipPinned && tipTarget(ev) && ev.target.closest('.char')) { ev.stopPropagation(); ev.preventDefault(); } }, true);
+// a pinned popup follows its chip when the page moves (a phone resizes the page as its address bar hides)
+const moveTip = () => { if (!tipFor || !tipFor.isConnected) return; if (tipPinned) placeTip(); else hideTip(); };
+document.addEventListener('scroll', moveTip, true);
+window.addEventListener('resize', moveTip);
 // ---- start ----
 buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintLibBG(); paintMineBG(); paintStars();
 $('menuBtn').onclick = showMenu;

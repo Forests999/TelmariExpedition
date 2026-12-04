@@ -33,7 +33,7 @@ const CHARACTERS = {
     stats: { stamina: 4, intelligence: 2, combat: 3, charisma: 6 },
     bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now older, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
     ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
-    ability2: { tech: 'eye', name: 'Merchant\'s Eye', cost: 4, text: 'When Yann returns from an expedition, there is a 15% chance he brings back a Rare Mineral.' },
+    ability2: { tech: 'eye', name: 'Merchant\'s Eye', cost: 4, text: 'When Yann returns from an expedition, there is a 15% chance he brings back a Rare Mineral. Surveys do not count.' },
     look: 'Wears a headband and has bits of obsidian grafted into his arms.',
     floor: 0
   },
@@ -194,7 +194,7 @@ const UPGRADES = [
   { id: 'rarecatch', tier: 2, name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
   { id: 'piles', tier: 1, name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
   { id: 'excess', tier: 1, name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
-  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 20, text: 'After a Survey or Campaign, each Missing character has a 15% chance to return.' }
+  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 10, text: 'After a Campaign, each Missing character has a 15% chance to return.' }
 ];
 
 // ---- Locations ----
@@ -202,7 +202,7 @@ const UPGRADES = [
 // (the game shows only its name; the owner may drop difficulties altogether).
 // lengths: min = minutes. (Events only happen at the end of a trip.)
 //   events = [fewest, most] events waiting at the end, talks = how many conversations, reefs = base pay (what the team earns if nobody ever makes a choice), at difficulty 1.
-//   rescues = finishing it finds anyone who is Missing, tech = only offered once that Library research (a TECH id) is done.
+//   rescues = finishing it finds anyone who is Missing, tireless = finishing it gives no Tired and no Merchant's Eye roll, tech = only offered once that Library research (a TECH id) is done.
 // events (on the location) = general events, used at every difficulty.
 // difficulties: level, name, blurb, reefs = pay multiplier, events = extra events used only at that difficulty,
 //   river = draw the Haven River in the scene. Only level 1 exists so far.
@@ -220,7 +220,7 @@ const LOCATIONS = {
         events: ['narrows_passage', 'narrows_skitterers', 'narrows_ledge', 'narrows_jackalopes', 'narrows_screech', 'narrows_evergreen', 'narrows_pelts', 'narrows_bats', 'narrows_stalker', 'narrows_voice', 'narrows_hollow', 'narrows_hunters', 'narrows_mammoth', 'narrows_chasm', 'narrows_flood', 'narrows_den', 'narrows_barge'] }
     ],
     lengths: [
-      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2] },
+      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2], tireless: true },
       { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 4,  events: [3, 5] },
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [5, 7], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [7, 9], rescues: true, tech: 'packs' }
