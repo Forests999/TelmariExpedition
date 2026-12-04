@@ -20,6 +20,16 @@ function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has(
 const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 10) for the trip
+const JOURNAL_INT = 2;        // Scholar's Journal in a character's slot: +2 Intelligence (up to 10) for the trip
+// ---- second abilities (CHARACTERS[x].ability2): each is learned with its own Library research ----
+const HERB_CUT = 3;           // Herb Grower: Alchemical Ingredients off the first craft of the day
+const BURST_TIRED = 2;        // Burst of Energy: most Tired stacks Ashala can have and still be Energetic
+const EYE_CHANCE = 0.15;      // Merchant's Eye: Yann brings back a Rare Mineral
+const EXPLORER_CHANCE = 0.2;  // Explorer: an expedition with Lukas has one more event
+const CONSERVE_CHANCE = 0.5;  // Conservation: an item Ronan holds is not used up or lost
+const WARD_COST = 15;         // Ward: Alchemical Ingredients to cancel a failed event
+const learned = tech => !!(S.tech || {})[tech];
+const soloist = team => learned('soloist') && team.length === 1 && team[0] === 'coreek';
 const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
 const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
@@ -45,9 +55,15 @@ function cutTrip(len, ms) {
   const cut = (cartReady() ? CART_CUT : 0) + (has('boots') && len.id === 'short' ? 20000 : 0);
   return cut ? Math.max(1, ms - cut) : ms;   // 1 ms = instant (0 would break the progress bar)
 }
-function tripMs(len, team) { return cutTrip(len, Math.round(len.min * 60000 * timeFactor(team))); }
+const soloCut = (team, ms) => soloist(team) ? Math.max(1, Math.round(ms / 2)) : ms;
+function tripMs(len, team) { return soloCut(team, cutTrip(len, Math.round(len.min * 60000 * timeFactor(team)))); }
+// how many events a trip of this length can have for this team: [fewest, most]
+const eventRange = (len, team) => soloist(team) ? len.events.map(n => Math.ceil(n / 2)) : len.events;
 // base pay = length x difficulty, plus the travel upgrades
-function basePay(len, dif) { return Math.round(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0); }
+function basePay(len, dif, solo) {
+  const n = Math.round(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0);
+  return solo ? Math.ceil(n / 2) : n;
+}
 function durText(ms) {
   if (ms < 1000) return 'Instant';
   const s = Math.round(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, sec = s % 60;
@@ -201,6 +217,8 @@ function condDesc(id, k) {
 function conds(id) {
   const c = S.cond[id] || {}, out = {}, since = onTrip(id) ? Math.min(S.exp.start, now()) : now();
   for (const k of COND_ORDER) if ((c[k] || 0) > since) out[k] = c[k] >= FOREVER ? FOREVER : Math.max(1, c[k] - now());
+  // Burst of Energy: Energetic for as long as Ashala is not very Tired (it is not stored, so setting out does not use it up)
+  if (id === 'ashala' && learned('burst') && (out.tired ? (c.n || {}).tired || 1 : 0) <= BURST_TIRED) out.energetic = FOREVER;
   return out;
 }
 // how many stacks of a condition a character has (0 if none)
@@ -218,6 +236,8 @@ function effStat(id, k) {
   if (k === 'combat' && held.includes('Spear')) v = Math.min(10, v + SPEAR_COMBAT);
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
   if (k === 'charisma' && held.includes('Mutated Desert Rose') && !conds(id).cursed && tagHolder([id], 'Herbalist')) v = Math.min(10, v + ROSE_CHARISMA);
+  // a Scholar's Journal in the slot gives +2 Intelligence (up to 10)
+  if (k === 'intelligence' && held.includes('Scholar\'s Journal')) v = Math.min(10, v + JOURNAL_INT);
   // a Blasting Brew in an Alchemist's slot gives +3 Combat (up to 10)
   if (k === 'combat' && held.includes('Blasting Brew') && !conds(id).cursed && tagHolder([id], 'Alchemist')) v = Math.min(10, v + BREW_COMBAT);
   // a Lute in the slot gives +1 Charisma (up to 10)
@@ -232,7 +252,7 @@ function effStat(id, k) {
 function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('')
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' From Burst of Energy, it is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('')
     + (hasTonic(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('+' + TONIC_STAT + ' Stamina and +' + TONIC_STAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow ? '' : ' · until tomorrow'}</i>` : '')
     + (hasFin(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('Has the Anphian tag as well as their own race. Wears off at the start of a new day.')}">Fin Transmutation${awayNow ? '' : ' · until tomorrow'}</i>` : '');
 }
@@ -291,13 +311,16 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
   team = CHAR_ORDER.filter(id => team.includes(id));
   // conditions the team carries out: Tired stacks make the trip longer, Energetic characters make it shorter (and are used up)
   const factor = timeFactor(team);
-  for (const id of team) if (conds(id).energetic) delete S.cond[id].energetic;
+  for (const id of team) if (S.cond[id]) delete S.cond[id].energetic;
   // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
-  const dur = cutTrip(len, Math.round(len.min * 60000 * factor));
+  const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor)));
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
-  const nEnd = len.events[0] + Math.floor(r() * (len.events[1] - len.events[0] + 1));   // each trip length has its own range of events
+  let nEnd = len.events[0] + Math.floor(r() * (len.events[1] - len.events[0] + 1));   // each trip length has its own range of events
+  if (solo) nEnd = Math.ceil(nEnd / 2);   // Soloist
+  const explored = !test && learned('explorer') && team.includes('lukas') && r() < EXPLORER_CHANCE;
+  if (explored) nEnd++;
   const picks = pickEvents(pool, nEnd, r);
   // a lead (Grateful Town) gives one event an extra chance to turn up on this expedition, then it is gone
   if (S.lead && !test) {
@@ -322,7 +345,7 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
     const t = Math.round(6000 + (dur - 6000) * j / len.talks + r() * 4000);
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  const e = { loc, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, factor };
+  const e = { loc, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, factor, solo, explored };
   // spare events: a Merchant-Caravan style result adds one of these right after itself
   e.bonus = pickEvents(pool.filter(x => !picks.includes(x)), 2, r).map(mk);
   return e;
@@ -335,6 +358,7 @@ function elapsed(e) { return Math.min(now() - e.start, e.dur); }
 //   highest stat:        "Highest Stamina 5+"           the team member with the most of that stat has at least 5
 //   average stat:        "Average Charisma 4+"          the team's average of that stat is at least 4
 //   a tagged one's stat: "Cartographer Intelligence 5+" the character with that tag has at least 5
+//   one with two stats:  "Intelligence 5+ and Stamina 4+"  a single character has both
 //   item:                "Crude Map" or "Crude Map (used up)"   the team carries it (and it is spent if "used up")
 const STAT_WORDS = STAT_KEYS.map(k => STAT_LABELS[k]).join('|');
 function parseReq(text) {
@@ -344,6 +368,9 @@ function parseReq(text) {
     if (ITEMS[s]) return { kind: 'item', item: s, used: false, text: s };
     // "Alchemist holding Acidic Concoction": the character with the tag carries the item in their own slot ("(used up)" spends it)
     if ((m = s.match(/^(.+?)\s+holding\s+(?:an?\s+)?(.+?)(\s*\(used up\))?$/i)) && ITEMS[m[2].trim()]) return { kind: 'holding', tag: m[1].trim(), item: m[2].trim(), used: !!m[3], text: s };
+    // "Intelligence 5+ and Stamina 4+": one character on the team has all of them
+    const one = new RegExp('^(' + STAT_WORDS + ')\\s+(\\d+)\\+$', 'i'), both = s.split(' and ').map(x => x.trim().match(one));
+    if (both.length > 1 && both.every(Boolean)) return { kind: 'stats', all: both.map(x => ({ stat: x[1].toLowerCase(), min: +x[2] })), text: s };
     // "Combat 3+": a character on the team with at least that much of the stat
     if ((m = s.match(new RegExp('^(' + STAT_WORDS + ')\\s+(\\d+)\\+$', 'i')))) return { kind: 'stat', stat: m[1].toLowerCase(), min: +m[2], text: s };
     if ((m = s.match(new RegExp('^(Highest|Average)\\s+(' + STAT_WORDS + ')\\s+(\\d+)\\+$', 'i')))) return { kind: m[1].toLowerCase() === 'highest' ? 'high' : 'avg', stat: m[2].toLowerCase(), min: +m[3], text: s };
@@ -355,6 +382,7 @@ function parseReq(text) {
 function itemsLeft(e, name) {
   let n = carriedNames(e).filter(x => x === name).length;
   for (const ev of e.end || []) {
+    n += (ev.saved || []).filter(x => x === name).length;   // Conservation: spent below, but kept after all
     if (name === 'Crude Map' && ev.rerolled && !ev.byJournal) n--;
     if (name === 'Bottle of Red Wine' && ev.wine) n--;
     if (ev.c === null) continue;
@@ -365,6 +393,9 @@ function itemsLeft(e, name) {
   }
   return n;
 }
+// Conservation: when an item Ronan holds is about to be used up or lost, he may keep it after all
+const conserves = (e, name) => learned('conserve') && e.team.includes('ronan') && heldBy(e.carry, 'ronan').includes(name) && Math.random() < CONSERVE_CHANCE;
+const savedText = n => 'Conservation: Ronan keeps the ' + n + '.';
 // Does the team meet every part? Returns the characters that met the tag-like parts (for {t} and {u}), or null if something is not met.
 // `team` is the team whose tags count (Cursed characters left out). Stats and held items are checked on the whole trip team, e.team.
 function needHolders(team, need, e, tagged, ex) {
@@ -375,6 +406,7 @@ function needHolders(team, need, e, tagged, ex) {
     if (p.kind === 'tag') return team.filter(id => tagHolder([id], p.tag));
     if (p.kind === 'tagstat') return team.filter(id => tagHolder([id], p.tag) && effStat(id, p.stat) >= p.min);
     if (p.kind === 'stat') return e.team.filter(id => !ex.includes(id) && effStat(id, p.stat) >= p.min);
+    if (p.kind === 'stats') return e.team.filter(id => !ex.includes(id) && p.all.every(x => effStat(id, x.stat) >= x.min));
     if (p.kind === 'holding') return (p.tag === 'Character' ? e.team : team).filter(id => (p.tag === 'Character' || tagHolder([id], p.tag)) && activeHeld(e, id).includes(p.item) && usable(e, p.item) > 0);
     if (p.kind === 'avg') return e.team.reduce((s, id) => s + effStat(id, p.stat), 0) / e.team.length >= p.min ? null : [];
     if (p.kind === 'item') return usable(e, p.item) > 0 ? null : [];
@@ -491,11 +523,22 @@ function chooseEvent(ev, i) {
   if (EVENTS[ev.id].after) ev.met = CHAR_ORDER.includes(EVENTS[ev.id].after.who);
   // the Alchemical Ingredients set aside for Amber Mage are only spent if the risky option is taken
   if (ev.amber) ev.amber = i === 1 ? Math.min(ev.amber, S.ing, AMBER_MAX) : 0;
-  ev.res = resolve(e, ev, i); ev.c = i;
+  ev.res = resolve(e, ev, i);
+  // Conservation: anything this choice uses up or takes may stay with Ronan
+  const spent = [], need = eventOf(ev).choices[i].need;
+  if (need) for (const p of parseReq(need)) if (p.used && (p.kind === 'item' || p.kind === 'holding')) spent.push(p.item);
+  if (ev.res.pear) spent.push('Blue Pear');
+  const kept = spent.filter(n => conserves(e, n));
+  if (ev.res.lost && ev.a === 'ronan' && conserves(e, ev.res.lost)) { kept.push(ev.res.lost); delete ev.res.lost; }
+  ev.c = i;
+  if (kept.length) { ev.saved = (ev.saved || []).concat(kept.filter(n => spent.includes(n))); ev.res.kept = kept; }
   S.ing -= ev.res.amber;
   // Inspired and Bonded last for one event: this one uses them up. One given by this result counts at once, for the events after
   for (const id of e.team) if (S.cond[id]) { delete S.cond[id].inspired; delete S.cond[id].bonded; }
-  if (NOW_CONDS.includes(ev.res.cond)) for (const id of ev.res.targets) giveCond(id, ev.res.cond);
+  if (NOW_CONDS.includes(ev.res.cond)) {
+    ev.res.before = {};   // how they were, in case Ulnora's Ward cancels this
+    for (const id of ev.res.targets) { ev.res.before[id] = JSON.parse(JSON.stringify(S.cond[id] || {})); giveCond(id, ev.res.cond); }
+  }
   // a result can add one more event right after this one
   if (ev.res.extra) {
     const k = (e.bonus || []).findIndex(b => !e.end.some(x => x.id === b.id));   // a reroll may already have brought a spare onto the trip
@@ -506,7 +549,9 @@ function chooseEvent(ev, i) {
 // A Bottle of Red Wine adds to the odds of one event, and one random character gains Tired
 function openWine(ev) {
   const e = S.exp; if (!e || ev.c !== null || ev.wine || usable(e, 'Bottle of Red Wine') < 1) return false;
-  ev.wine = true; ev.tipsy = e.team[Math.floor(Math.random() * e.team.length)];
+  ev.wine = true;
+  if (conserves(e, 'Bottle of Red Wine')) { ev.saved = (ev.saved || []).concat('Bottle of Red Wine'); toast(savedText('Bottle of Red Wine')); }
+  ev.tipsy = e.team[Math.floor(Math.random() * e.team.length)];
   ev.steady = resists(ev.tipsy, 'tired');
   if (!ev.steady) giveCond(ev.tipsy, 'tired');
   save(); renderLive(true);
@@ -527,6 +572,7 @@ function rerollEvent(ev, byJournal) {
   if (!id) return false;
   ev.was = ev.id; ev.id = id; ev.rerolled = true;
   if (byJournal) { ev.byJournal = true; e.journalUsed = true; }
+  else if (conserves(e, 'Crude Map')) { ev.saved = (ev.saved || []).concat('Crude Map'); toast(savedText('Crude Map')); }
   save();
   return true;
 }
@@ -539,6 +585,21 @@ function upgradeTrip() {
   const old = e.end.filter(ev => ev.c !== null && !ev.res).map(ev => [ev, ev.c]);
   for (const [ev] of old) ev.c = null;
   for (const [ev, i] of old) { ev.res = resolve(e, ev, i); ev.c = i; }
+  save();
+}
+// Ward: Ulnora cancels a failed event, once each expedition
+const harmful = o => !o.ok && !o.warded && !!((o.cond && !CONDS[o.cond].good && (o.targets || []).length) || o.reefs < 0 || o.ing < 0 || o.lost || (o.hurt || []).length);
+const wardHere = (e, o) => learned('ward') && e.team.includes('ulnora') && !e.warded && harmful(o);
+function useWard(ev) {
+  const e = S.exp, o = ev.res; if (!e || !wardHere(e, o) || S.ing < WARD_COST) return;
+  S.ing -= WARD_COST; e.warded = true; o.warded = true;
+  if (o.cond && !CONDS[o.cond].good) {
+    for (const id in (o.before || {})) S.cond[id] = o.before[id];   // conditions given at once are taken back
+    delete o.cond; o.targets = [];
+  }
+  if (o.reefs < 0) delete o.reefs;
+  if (o.ing < 0) delete o.ing;
+  delete o.lost; o.hurt = [];
   save();
 }
 function lootText(o) {
@@ -556,6 +617,8 @@ function lootText(o) {
   if (o.extra) bits.push('One more event ahead');
   if (o.noTired) bits.push('No one will be Tired after this expedition');
   if (o.recruit) bits.push(CHARACTERS[o.recruit].short + ' will join ' + GROUP);
+  for (const n of o.kept || []) bits.push(`${icon(n)}${savedText(n)}`);
+  if (o.warded) bits.push(`${icon('ingredients')}-${WARD_COST} Alchemical Ingredients: Ulnora's Ward cancels the failure`);
   return bits.join(' · ');
 }
 // everything gained from the events decided so far on this trip
@@ -624,7 +687,7 @@ function finishTrip() {
   });
 
   // base pay = what the team earns if nobody ever chooses (see basePay); choices add or remove whole reefs, so it can be lost too
-  const base = basePay(len, dif), total = Math.max(0, base + T.reefs);
+  const base = basePay(len, dif, e.solo), total = Math.max(0, base + T.reefs);
   // carried items come home with the team, except the ones that were used up (a Crude Map that gave a choice of two events, or was used by an event)
   const spentNames = {};
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
@@ -636,18 +699,24 @@ function finishTrip() {
   const shrugged = e.end.reduce((l, ev) => l.concat((ev.res && ev.res.shrugged) || [], ev.wine && ev.steady ? [{ id: ev.tipsy, cond: 'tired' }] : []), []);
   // Olives: Syana Empire characters may resist Tired. One portion is eaten either way.
   const olives = usable(e, 'Olives') > 0 ? back.indexOf('Olives') : -1, resisted = [];
-  if (olives >= 0) back.splice(olives, 1);
+  const kept = [];   // items Conservation saved at the very end
+  if (olives >= 0) { if (conserves(e, 'Olives')) kept.push('Olives'); else back.splice(olives, 1); }
   if (!T.noTired) for (const id of e.team) {
     if (missing(id)) continue;
     if (olives >= 0 && !conds(id).cursed && tagList(id, 'origin').includes('Syana Empire') && Math.random() < 0.5) { resisted.push(id); continue; }
     if (resists(id, 'tired')) { steady.push(id); continue; }
     const p = activeHeld(e, id).includes('Pillow') && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
-    if (p >= 0) { back.splice(p, 1); pillowed.push(id); } else tired.push(id);
+    if (p >= 0) { if (id === 'ronan' && conserves(e, 'Pillow')) kept.push('Pillow'); else back.splice(p, 1); pillowed.push(id); } else tired.push(id);
   }
   // Harvester: 1 Alchemical Ingredient for every 10 Reefs the expedition paid, rounded up (not if that character went missing)
   const harvesters = e.team.filter(id => (CHARACTERS[id].ability || {}).name === 'Harvester' && !missing(id)), harvest = harvesters.length * Math.ceil(total / HARVEST_PER);
   const rep = { harvest, harvesters, ing: T.ing + harvest, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: total, conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.shrugged = shrugged.concat(steady.map(id => ({ id, cond: 'tired' })));
+  rep.kept = e.end.reduce((l, ev) => l.concat(ev.saved || [], ((ev.res && ev.res.kept) || []).filter(n => !(ev.saved || []).includes(n))), []).concat(kept);
+  rep.wards = e.end.filter(ev => ev.res && ev.res.warded).length;
+  rep.explored = !!e.explored; rep.solo = !!e.solo;
+  // Merchant's Eye: Yann may bring a Rare Mineral home with him
+  if (learned('eye') && e.team.includes('yann') && !missing('yann') && Math.random() < EYE_CHANCE) { rep.eye = true; T.items['Rare Mineral'] = (T.items['Rare Mineral'] || 0) + 1; }
   rep.amber = e.end.reduce((s, ev) => s + ((ev.res && ev.res.amber) || 0), 0);
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
@@ -749,8 +818,10 @@ function showResult(ev) {
   openModal(`<p class="kicker">You chose</p><h2>${esc(ch.label)}</h2>
     <p class="story${o.ok ? '' : ' bad'}">${esc(o.text)}</p>
     ${lootText(o) ? `<p class="loot">${lootText(o)}</p>` : ''}
+    ${wardHere(e, o) ? `<button class="ghost reroll" id="wardBtn"${S.ing < WARD_COST ? ' disabled' : ''}>Ward: spend ${WARD_COST} Alchemical Ingredients to cancel the failure (you have ${S.ing})</button>` : ''}
     <button class="big" id="okBtn">${e.end.some(x => x.c === null) ? 'Next' : 'See the report'}</button>`, 'result', true);
   $('okBtn').onclick = nextEnd;
+  if ($('wardBtn')) $('wardBtn').onclick = () => { useWard(ev); showResult(ev); };
   renderLive(true);
 }
 function showReport(rep) {
@@ -766,6 +837,10 @@ function showReport(rep) {
   for (const id of rep.wandered || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} found the way back!</b> <small>Sketched Map: back at the base.</small></li>`);
   for (const id of rep.olives || []) rows.push(`<li>${icon('Olives')}<b>${CHARACTERS[id].short} resisted Tired</b> <small>The Olives kept ${CHARACTERS[id].short} going.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
+  if (rep.eye) rows.push(`<li>${icon('Rare Mineral')}<b>Yann spotted a Rare Mineral</b> <small>Merchant's Eye</small></li>`);
+  if (rep.explored) rows.push(`<li>${icon('rest')}<b>Lukas led the team to an extra event</b> <small>Explorer</small></li>`);
+  for (const n of rep.kept || []) rows.push(`<li>${icon(n)}<b>Ronan kept the ${esc(n)}</b> <small>Conservation</small></li>`);
+  if (rep.wards) rows.push(`<li>${icon('ingredients')}<b>${ingText(WARD_COST)} spent</b> <small>Ward</small></li>`);
   for (const k in rep.items) rows.push(`<li>${icon(k)}<b>+${rep.items[k]} ${esc(k)}</b> <small>item</small></li>`);
   for (const n in rep.spent || {}) rows.push(`<li>${icon(n)}<b>${rep.spent[n]} ${esc(n)} used up</b></li>`);
   for (const n in rep.lost || {}) rows.push(`<li class="bad">${icon(n)}<b>${rep.lost[n]} ${esc(n)} lost</b></li>`);
@@ -784,7 +859,8 @@ function reefText(n) { return n + (n === 1 ? ' Reef' : ' Reefs'); }
 // Trade Contract: one item a day pays triple, once
 function ensureContract() {
   if (!(S.tech || {}).contract || (S.contract && S.contract.day === todayKey())) return;
-  const pool = Object.keys(ITEMS).filter(n => ITEMS[n].sell != null && n !== TRANS && n !== (S.contract || {}).item);
+  const locked = SHOP_STOCK.filter(s => s.tech && !learned(s.tech)).map(s => s.name);
+  const pool = Object.keys(ITEMS).filter(n => ITEMS[n].sell != null && n !== TRANS && !locked.includes(n) && n !== (S.contract || {}).item);
   S.contract = { day: todayKey(), item: pool[Math.floor(Math.random() * pool.length)], done: false }; save();
 }
 const wanted = n => !!(S.tech || {}).contract && !!S.contract && S.contract.day === todayKey() && S.contract.item === n && !S.contract.done;
@@ -974,14 +1050,16 @@ function showProfile(id) {
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
     <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v, true)).join('') || '<span class="hint">-</span>'}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
-    ${C.ability ? `<h3>Ability</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text + (id === 'lukas' && has('charm') ? ' The first event of each expedition he is on has 5% better odds.' : ''))}</p></div>` : ''}
+    ${C.ability ? `<h3>${learned('growth') ? 'Abilities' : 'Ability'}</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text + (id === 'lukas' && has('charm') ? ' The first event of each expedition he is on has 5% better odds.' : ''))}</p></div>` : ''}
+    ${learned('growth') && C.ability2 ? (learned(C.ability2.tech) ? `<div class="ability"><b>${esc(C.ability2.name)}</b><p>${esc(C.ability2.text)}</p></div>`
+      : `<div class="ability empty"><b>Empty ability slot</b><p>Research ${esc(C.ability2.name)} in the Library.</p></div>`) : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <h3>Bio</h3><p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.41</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.42</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1079,7 +1157,7 @@ function askRestock() {
 function restock() {
   if (!restockReady()) return;
   if (S.reefs < RESTOCK_COST) { toast('A restock costs ' + reefText(RESTOCK_COST) + '. You do not have enough.'); return; }
-  const sh = ensureShop(), pool = SHOP_STOCK.map(s => s.name).filter(n => !sh.stock.includes(n)), pick = [];
+  const sh = ensureShop(), pool = shopGoods().filter(n => !sh.stock.includes(n)), pick = [];
   while (pick.length < 2 && pool.length) pick.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   S.reefs -= RESTOCK_COST; S.restock = todayKey(); sh.stock = pick; sh.sold = [];
   save(); closeModal(); render();
@@ -1088,7 +1166,10 @@ function restock() {
 // the buttons laid over the picture: goods on the shop counter and the Sell button (shop), or nothing
 function sceneUI() {
   const box = $('sceneui'); if (!box) return;
-  if (screen === 'library') { box.innerHTML = TECH.map(techNodeHTML).join(''); for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
+  const lib = screen === 'library', top = box.classList.contains('lib') ? box.scrollTop : 0;
+  box.classList.toggle('lib', lib);
+  if (lib) { box.innerHTML = libNodesHTML(); box.scrollTop = top; for (const b of box.querySelectorAll('[data-node]')) b.onclick = () => openTech(b.dataset.node); return; }
+  box.scrollTop = 0;
   if (screen === 'lab') { const known = CRAFTS.filter(craftOpen); const top = known.length > 4 ? Math.ceil(known.length / 2) : known.length; box.innerHTML = known.map((c, i) => { const low = i >= top, n = low ? known.length - top : top; return recipeHTML(c, 160 + ((low ? i - top : i) - (n - 1) / 2) * 72, known.length > top ? (low ? 108 : 48) : 62); }).join(''); for (const b of box.querySelectorAll('[data-recipe]')) b.onclick = () => openRecipe(b.dataset.recipe); return; }
   if (screen === 'hall') { box.innerHTML ='<button class="scenebtn left" id="upOpen">Upgrades</button>'; $('upOpen').onclick = openUpgrades; return; }
   if (screen !== 'shop') { box.innerHTML = ''; return; }
@@ -1149,7 +1230,7 @@ function buyUpgrade(id) {
   const sh = id === 'stall' ? ensureShop() : null;
   S.reefs -= u.cost; S.up[id] = true;
   if (sh) {   // today's counter gets its extra good at once
-    const rest = SHOP_STOCK.map(s => s.name).filter(n => !sh.stock.includes(n));
+    const rest = shopGoods().filter(n => !sh.stock.includes(n));
     if (rest.length && sh.stock.length < shopSlots()) sh.stock.push(rest[Math.floor(Math.random() * rest.length)]);
   }
   save(); render(); openUpgrades();
@@ -1187,10 +1268,25 @@ function libraryHTML() {
     ${storageHTML()}`;
 }
 // a node: its name always, with a lock until it can be researched and a check once done
-function techNodeHTML(t) {
+function techNodeHTML(t, H2) {
   const done = !!S.tech[t.id], open = techOpen(t), r = 12;
   const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<span class="lockico"></span>';
-  return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(t.name)}${open ? '' : ' (locked)'}">${face}<span class="nlabel">${esc(t.name)}</span></button>`;
+  return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H2 * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H2 * 100}%" aria-label="${esc(t.name)}${open ? '' : ' (locked)'}">${face}<span class="nlabel">${esc(t.name)}</span></button>`;
+}
+// The nodes that are showing, where they sit. A character's node appears once they are in the group; those that
+// are showing are spread evenly under Character Growth.
+function libNodes() {
+  const own = TECH.filter(t => t.of && CHAR_ORDER.includes(t.of)), gap = Math.min(72, 268 / Math.max(1, own.length - 1));
+  return TECH.filter(t => !t.of).concat(own.map((t, i) => Object.assign({}, t, { x: Math.round(160 + (i - (own.length - 1) / 2) * gap) })));
+}
+// The paths and nodes as one layer taller than the picture, which scrolls up and down
+function libNodesHTML() {
+  const list = libNodes(), H2 = Math.max(H, Math.max(...list.map(t => t.y)) + 36);
+  const paths = list.map(n => techNeeds(n).map(pid => {
+    const par = list.find(x => x.id === pid); if (!par) return '';
+    return `<line class="${S.tech[pid] ? 'lit' : ''}" x1="${par.x}" y1="${par.y}" x2="${n.x}" y2="${n.y}"/>`;
+  }).join('')).join('');
+  return `<div class="libwrap" style="height:${H2 / H * 100}%"><svg viewBox="0 0 ${W} ${H2}" preserveAspectRatio="none">${paths}</svg>${list.map(t => techNodeHTML(t, H2).replace('class="node', t.of ? 'class="node own' : 'class="node')).join('')}</div>`;
 }
 // tapping a node opens its card
 function openTech(id) {
@@ -1217,7 +1313,7 @@ function research(id) {
   if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -1276,14 +1372,16 @@ const labWait = () => Math.max(0, ((S.lab && S.lab.last) || 0) + LAB_EVERY - Dat
 const ingText = n => n + (n === 1 ? ' Alchemical Ingredient' : ' Alchemical Ingredients');
 // a recipe's items as [name, how many]
 const craftItems = c => [...new Set(c.items || [])].map(n => [n, c.items.filter(x => x === n).length]);
-const craftCost = c => [ingText(c.ing), c.reefs ? reefText(c.reefs) : ''].concat(craftItems(c).map(([n, k]) => k + ' ' + n)).filter(Boolean).join(' + ');
+const herbReady = () => learned('herbgrower') && S.herb !== todayKey();
+const craftIng = c => Math.max(0, c.ing - (herbReady() ? HERB_CUT : 0));
+const craftCost = c => [ingText(craftIng(c)), c.reefs ? reefText(c.reefs) : ''].concat(craftItems(c).map(([n, k]) => k + ' ' + n)).filter(Boolean).join(' + ');
 const craftOpen = c => !c.tech || !!S.tech[c.tech];
 // can the player pay for it: the Ingredients, the Reefs and any items from storage
-const canPay = c => S.ing >= c.ing && S.reefs >= (c.reefs || 0) && craftItems(c).every(([n, k]) => S.store.filter(x => x === n).length >= k);
+const canPay = c => S.ing >= craftIng(c) && S.reefs >= (c.reefs || 0) && craftItems(c).every(([n, k]) => S.store.filter(x => x === n).length >= k);
 // a recipe button on the lab picture: the item's icon with its name and cost (only unlocked recipes are drawn)
 function recipeHTML(c, x, y) {
   const r = 17;
-  const label = `<span class="nlabel"><b>${esc(c.name)}</b><i>${icon('ingredients')}${c.ing}${c.reefs ? ' ' + icon('reefs') + c.reefs : ''}${craftItems(c).map(([n, k]) => ' ' + icon(n) + k).join('')}</i></span>`;
+  const label = `<span class="nlabel"><b>${esc(c.name)}</b><i>${icon('ingredients')}${craftIng(c)}${c.reefs ? ' ' + icon('reefs') + c.reefs : ''}${craftItems(c).map(([n, k]) => ' ' + icon(n) + k).join('')}</i></span>`;
   return `<button class="node recipe" data-recipe="${esc(c.name)}" style="left:${(x - r) / W * 100}%;top:${(y - r) / H * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H * 100}%" aria-label="${esc(c.name)}">${icon(c.name)}${label}</button>`;
 }
 // tapping a recipe opens its card
@@ -1314,6 +1412,7 @@ function labHTML() {
     <p class="hint" id="labInfo">${w ? 'More Alchemical Ingredients will be ready in ' + fmt(w) + '.' : 'Alchemical Ingredients are ready.'}</p>
     <button class="big" id="labGo"${w ? ' disabled' : ''}>Collect · ${ingText(labYield())}</button>
     <p class="hint">Alchemical Ingredients can be collected every 4 hr. They do not pile up while you are away.</p>
+    ${herbReady() ? '<p class="hint good">Herb Grower: the first craft today costs ' + HERB_CUT + ' fewer Alchemical Ingredients.</p>' : ''}
     <p class="hint">Tap a recipe on the picture to craft it. Recipes use Alchemical Ingredients, and some also cost Reefs or items. Crafted items go into your storage.</p>
     ${storageHTML()}`;
 }
@@ -1322,7 +1421,8 @@ function craft(name) {
   if (!canPay(c)) { toast('That costs ' + craftCost(c) + '. You do not have enough.'); return; }
   const left = S.store.slice(); for (const n of c.items || []) left.splice(left.indexOf(n), 1);
   if (!fits(name, left)) { toast('Your storage is full. Sell or throw something away first.'); return; }
-  S.ing -= c.ing; S.reefs -= c.reefs || 0;
+  S.ing -= craftIng(c); S.reefs -= c.reefs || 0;
+  if (herbReady()) S.herb = todayKey();
   for (const n of c.items || []) S.store.splice(S.store.indexOf(n), 1);
   S.store.push(name);
   if (name === TRANS) S.fade = (S.fade || []).concat(Date.now() + FADE_MS);
@@ -1362,6 +1462,8 @@ function dailyBonus() {
   if (news.length) toast(news.join(' '));
   save();
 }
+// what the Shop can put out right now
+const shopGoods = () => SHOP_STOCK.filter(s => !s.tech || learned(s.tech)).map(s => s.name);
 // the Shop puts SHOP_SLOTS different goods on the counter each day (1 more with Larger Stall)
 const shopSlots = () => SHOP_SLOTS + (has('stall') ? 1 : 0);
 function ensureShop() {
@@ -1371,7 +1473,7 @@ function ensureShop() {
     const prev = (S.shop && S.shop.stock || []).join('|');
     let pick;
     for (let tries = 0; tries < 20; tries++) {
-      const pool = SHOP_STOCK.map(s => s.name);
+      const pool = shopGoods();
       for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); const x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
       pick = pool.slice(0, shopSlots());
       if (pick.join('|') !== prev) break;
@@ -1458,6 +1560,7 @@ function bagHTML() {
     return two ? `<div class="bagrow two"><span class="bw">${who}</span>${boxes}</div>` : `<button class="bagrow" data-bag="${keys[0]}"><span class="bw">${who}</span>${boxes}</button>`;
   }).join('')}</div>`;
 }
+const eventsText = ([a, b]) => a === b ? a + (a === 1 ? ' event' : ' events') : a + '-' + b + ' events';
 function planHTML() {
   const L = LOCATIONS[plan.loc], diffs = unlockedDiffs(plan.loc);
   plan.team = plan.team.filter(id => status(id) === 'ready').slice(0, MAX_TEAM);
@@ -1477,7 +1580,8 @@ function planHTML() {
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).cursed) ? '<p class="hint bad">A Cursed team member gets no benefit from tags, and their leftmost item has no effect.</p>' : ''}
-    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team))}</span><small>${basePay(l, dif)} base ${basePay(l, dif) === 1 ? 'Reef' : 'Reefs'}<br>${l.events[0]}-${l.events[1]} events</small></button>`).join('')}</div>
+    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team))}</span><small>${basePay(l, dif, soloist(plan.team))} base ${basePay(l, dif, soloist(plan.team)) === 1 ? 'Reef' : 'Reefs'}<br>${eventsText(eventRange(l, plan.team))}</small></button>`).join('')}</div>
+    ${soloist(plan.team) ? '<p class="hint good">Soloist: half the time, base Reefs and events.</p>' : ''}
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
     <h3>5 · Bring along</h3>
     ${bagHTML()}
@@ -1569,6 +1673,7 @@ function setupSellDrag() {
 // The parts of the panel that change every second
 
 function renderLive(force) {
+  checkTip();
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;
   $('ingPurse').innerHTML = `${icon('ingredients')}<b>${S.ing}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
@@ -1744,6 +1849,33 @@ function fitView() {
   view.style.setProperty('--s', s);
 }
 
+// ---- hover popups (conditions, race tags): one floating box, kept inside the window it belongs to ----
+const tipEl = document.createElement('div'); tipEl.id = 'tip'; tipEl.hidden = true; document.body.appendChild(tipEl);
+let tipFor = null, tipText = '', tipHome = null;
+function placeTip() {
+  const r = tipFor.getBoundingClientRect(), box = tipFor.closest('.sheet, #panel') || document.body, b = box.getBoundingClientRect(), vw = document.documentElement.clientWidth;
+  const left = Math.max(8, b.left + 6), right = Math.min(vw - 8, b.left + (box.clientWidth || b.width) - 6);
+  tipEl.style.maxWidth = Math.min(240, right - left) + 'px';
+  const w = tipEl.offsetWidth, h = tipEl.offsetHeight, below = r.bottom + 6;
+  tipEl.style.left = Math.max(left, Math.min(r.left, right - w)) + 'px';
+  tipEl.style.top = (below + h > window.innerHeight - 6 ? Math.max(6, r.top - h - 6) : below) + 'px';
+}
+function showTip(el) { tipFor = el; tipText = el.dataset.tip; tipHome = el.parentElement; tipEl.textContent = tipText; tipEl.hidden = false; placeTip(); }
+function hideTip() { tipFor = null; tipEl.hidden = true; }
+// the condition chips are rebuilt as their timers tick: stay on the new copy, or close if it is gone
+function checkTip() {
+  if (!tipFor || tipFor.isConnected) return;
+  const again = tipHome && tipHome.isConnected && [...tipHome.querySelectorAll('[data-tip]')].find(x => x.dataset.tip.slice(0, 20) === tipText.slice(0, 20));
+  if (again) showTip(again); else hideTip();
+}
+const tipTarget = ev => ev.target.closest && ev.target.closest('[data-tip]');
+document.addEventListener('mouseover', ev => { const el = tipTarget(ev); if (el) showTip(el); });
+document.addEventListener('mouseout', ev => { const el = tipTarget(ev); if (el && el === tipFor && el.isConnected) hideTip(); });
+document.addEventListener('focusin', ev => { const el = tipTarget(ev); if (el) showTip(el); });
+document.addEventListener('focusout', ev => { if (tipTarget(ev) === tipFor && tipFor && tipFor.isConnected) hideTip(); });
+document.addEventListener('pointerdown', ev => { if (tipFor && !tipTarget(ev)) hideTip(); });
+document.addEventListener('scroll', () => { if (tipFor && tipFor.isConnected) hideTip(); }, true);
+window.addEventListener('resize', hideTip);
 // ---- start ----
 buildIcons(); paintHallBG(); paintDesertBG(); paintShopBG(); paintBathBG(); paintLabBG(); paintLibBG(); paintMineBG(); paintStars();
 $('menuBtn').onclick = showMenu;

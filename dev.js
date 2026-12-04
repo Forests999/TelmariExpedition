@@ -77,7 +77,7 @@ if (DEV) (function () {
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
-    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.fin = {}; S.haggle = ''; S.firstTrip = '';
+    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.fin = {}; S.haggle = ''; S.firstTrip = ''; S.herb = '';
     for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; delete S.cond[id].cursed; delete S.cond[id].unlucky; if (S.cond[id].n) delete S.cond[id].n.tired; }
     S.visit = { day: '', who: null };
     dailyBonus(); ensureVisitor(); ensureShop();

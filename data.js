@@ -14,6 +14,7 @@ const CHARACTERS = {
     stats: { stamina: 4, intelligence: 5, combat: 2, charisma: 3 },
     bio: 'Raised in the Greennotch community of Seneo, where his family sold dried herbs and tinctures from a shop that smelled of the sweet scent of tree melons. He still runs his family\'s small greenhouse. He is very pale, but will not give up the outdoors and is therefore always a little sunburned. Dreams of studying the jungle plants of Umaer.',
     ability: { name: 'Plant Seller', text: 'At the start of each day, gain 1 Reef.' },
+    ability2: { tech: 'herbgrower', name: 'Herb Grower', cost: 2, text: 'The first item crafted in the Alchemy Lab each day costs 3 fewer Alchemical Ingredients.' },
     floor: 1
   },
   ashala: {
@@ -22,6 +23,7 @@ const CHARACTERS = {
     stats: { stamina: 5, intelligence: 5, combat: 1, charisma: 4 },
     bio: 'Born in Seneo. She was employed to study and map the unexplored Mistveil Isle, but after multiple reports of a deadly dragon, she left that business to join the Wayfarers. Runs on bursts of energy and then sleeps like a stone, and holds a lasting grudge against cold winds. She is never more enthusiastic than when she charts her journey ahead.',
     ability: { name: 'Map Enthusiast', text: 'While Ashala carries a Crude Map, all her stats get +1 (up to 10).' },
+    ability2: { tech: 'burst', name: 'Burst of Energy', cost: 2, text: 'While Ashala has 2 or fewer stacks of Tired, she is also Energetic.' },
     floor: 0
   },
   // Yann joins when the Library research "A new face" is done (see TECH). He is not in CHAR_ORDER until then.
@@ -31,6 +33,7 @@ const CHARACTERS = {
     stats: { stamina: 4, intelligence: 2, combat: 3, charisma: 6 },
     bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now older, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
     ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
+    ability2: { tech: 'eye', name: 'Merchant\'s Eye', cost: 4, text: 'When Yann returns from an expedition, there is a 15% chance he brings back a Rare Mineral.' },
     look: 'Wears a headband and has bits of obsidian grafted into his arms.',
     floor: 0
   },
@@ -41,6 +44,7 @@ const CHARACTERS = {
     stats: { stamina: 4, intelligence: 6, combat: 4, charisma: 2 },
     bio: 'Ronan grew up in the chasms of Rasmali, a settlement of darkness and the monsters that lurk within. He was fortunate enough to learn how to hunt monsters and collect their strange anatomy for alchemical purposes. However, after one of his castings went wrong, swarms of monsters attacked the town. After many casualties and destruction, the town fended off the attack, but Ronan was banished from the town. He then spent many cycles farming away in small villages, but longs to hunt and experiment again.',
     ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 1 Alchemical Ingredient for every 10 Reefs it paid (rounded up).' },
+    ability2: { tech: 'conserve', name: 'Conservation', cost: 4, text: 'Whenever an item Ronan holds would be used up or lost, there is a 50% chance it is not.' },
     look: 'Wears brown clothes and a brown cloak, and looks a bit dirty and rugged.',
     floor: 1
   },
@@ -51,6 +55,7 @@ const CHARACTERS = {
     stats: { stamina: 2, intelligence: 3, combat: 1, charisma: 8 },
     bio: 'While most people of the world keep to the safety of their settlement, Lukas loves to travel. The world is full of dangers, excitement, people, and good food. Not very skilled at defending himself, Lukas has survived thanks to a combination of luck and the kindness of strangers. And he makes sure to find space to carry all knick-knacks he finds along the way. After traveling much of the world, Lukas has joined up with the Wayfarers in hopes of seeing even more.',
     ability: { name: 'Pack Man', text: 'Lukas can carry two items during an expedition.' },
+    ability2: { tech: 'explorer', name: 'Explorer', cost: 4, text: 'Expeditions Lukas goes on have a 20% chance to include an extra event.' },
     look: 'Thick catfish-like whiskers, external gills like an axolotl, watercolor tattoos, a massive pack on his back and small satchels and pouches all over.',
     floor: 0
   },
@@ -61,6 +66,7 @@ const CHARACTERS = {
     stats: { stamina: 6, intelligence: 3, combat: 4, charisma: 1 },
     bio: 'Coreek was a nomad of the dark, Umbral Side of the world, never having a place to call home. After a disaster on the ice killed her family, Coreek traveled sunwards, hoping for a fresh start. She was eventually recruited by the Kingdom of Chol, utilizing her ability to work in dark conditions to mine vein amber for the Amber Mages. After some time, she realized she was being exploited and underpaid. Fleeing the amber mines, Coreek found herself in Seneo, wishing for a more fulfilling job.',
     ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any negative condition she would gain.' },
+    ability2: { tech: 'soloist', name: 'Soloist', cost: 4, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs and half the events (rounded up).' },
     look: 'Wears rusty orange and brown clothes, her head shaven short, and carries a wooden staff.',
     floor: 1
   },
@@ -71,6 +77,7 @@ const CHARACTERS = {
     stats: { stamina: 2, intelligence: 5, combat: 6, charisma: 3 },
     bio: 'Ulnora was born into a wealthy family in a small settlement along the Oasis Coast. Being a citizen of Chol, Ulnora was raised to learn magick by highly trained alchemists. While not innately talented, Ulnora climbed her way through her studies. Then, a day came where she was requested to fight in the kingdom\'s army, as many Amber Mages are expected to do. Scared, she fled, leaving her life of luxury behind. She now lives in hiding, hoping to earn enough Reefs to put food in her belly. She still utilizes the Chaos of her amber spheres, unleashing powerful combat magick.',
     ability: { name: 'Amber Mage', text: 'On an expedition, can spend up to 10 Alchemical Ingredients on an event: each one adds 1% to the risky option.' },
+    ability2: { tech: 'ward', name: 'Ward', cost: 5, text: 'Once each expedition, when an event is failed, Ulnora can spend 15 Alchemical Ingredients to cancel the effects of the failure.' },
     look: 'Wears navy blue clothes with brown accents, a headband set with small spheres of amber, and a belt with a few more.',
     floor: 1
   }
@@ -130,6 +137,7 @@ const ITEMS = {
   'Transmuted Lore Fragment': { sell: 1, text: 'A Lore Fragment drawn out of other materials in the Alchemy Lab. It counts as a Lore Fragment, but it vanishes 36 hr after it is made.' },
   'Vigor': { sell: 1, text: 'A few ingredients and some expertise in infusionism grants someone a temporary boost of energy. However, it seems to alter reality as a cost. Use it at the base on a character to give them Energetic and Unlucky. It does not stack.' },
   'Fin Transmutation': { sell: 2, text: 'Alchemy used to mimic the aquatic features of the Anphian people, the user grows a tail, small external gills, and webbing between their fingers. Like all magick, the transformation is only temporary. Use it at the base on a character to add the Anphian tag to their race until the start of a new day.' },
+  'Scholar\'s Journal': { sell: 3, text: 'A bound journal for notes and findings. Carry it in a character\'s slot to give that character +2 Intelligence (up to 10) for the whole expedition.' },   // description PLACEHOLDER
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
@@ -146,7 +154,7 @@ const CRAFTS = [
 ];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }];   // Lute price PLACEHOLDER
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
@@ -457,7 +465,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can break up the packed soil' }, { need: 'Spear', add: 0.15, note: 'levers the jar loose with the spear shaft' }],
           ok:  { text: 'The jar comes up whole. Inside, wrapped in cloth, is a small stash of Reefs.', reefs: 5 },
           bad: { text: 'The jar breaks apart, and a shard cuts {a} deeply.', cond: 'injured' } } },
-      { label: 'Read the seal', need: 'Intelligence 5+ + Stamina 4+', out: { text: '{t} makes out the faded mark on the seal and opens the jar cleanly. A stoppered bottle of Hardiness tonic sits inside, still good.', item: 'Hardiness' } }
+      { label: 'Read the seal', need: 'Intelligence 5+ and Stamina 4+', out: { text: '{t} makes out the faded mark on the seal and opens the jar cleanly. A stoppered bottle of Hardiness tonic sits inside, still good.', item: 'Hardiness' } }
     ]
   },
   alchemist_camp: {
@@ -940,33 +948,54 @@ const LIBRARY_TEXT = [
 ];
 // Research nodes in the Great Hall Library. x, y = where the node sits on the picture (320x180). needs = a node that must be researched first.
 // gives = items put into storage when it is researched. joins = a character who joins the group. needs can be a list (all of them).
+// The picture can be taller than 180 (the Library scrolls, see LIB_H). Keep a node straight below the one it grows from where possible.
+// of = a node that is only shown once that character is in the group (one for each second ability, added after the list).
 const TECH = [
-  { id: 'study', name: 'Study', cost: 0, needs: null, x: 52, y: 22, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
+  { id: 'study', name: 'Study', cost: 0, needs: null, x: 76, y: 22, effect: 'Gain 1 Lore Fragment.', gives: ['Lore Fragment'],
     text: 'The library is a place to gather knowledge and piece together rumors and facts.' },
   { id: 'advance', name: 'Advance', cost: 2, needs: 'study', x: 28, y: 67, effect: 'Tier I upgrades.',
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
-  { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 82, y: 67, effect: 'Full Account expedition length.',
+  { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 124, y: 67, effect: 'Full Account expedition length.',
     text: 'Larger bags means further distance. Simple math.' },
-  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 206, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
+  { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 220, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 146, y: 67, effect: 'Storage holds 1 more item.',
+  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 172, y: 67, effect: 'Storage holds 1 more item.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
-  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 276, y: 67, effect: 'The Cinnabar Mine (new tab).',
+  { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 268, y: 67, effect: 'The Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
-  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 276, y: 112, effect: 'The Blasting Brew recipe.',
+  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 268, y: 112, effect: 'The Blasting Brew recipe.',
     text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' },
-  { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 114, y: 112, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
+  { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 148, y: 112, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
     text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' },
-  { id: 'transmute', name: 'Transmute', cost: 1, needs: 'brew', x: 276, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
+  { id: 'transmute', name: 'Transmute', cost: 1, needs: 'brew', x: 268, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
     text: 'Advancing alchemical knowledge grants the ability to turn one material into another. While the alchemists of the lab only have a basic grasp of this capability, it can be used to some effect.' },
-  { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 208, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
+  { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 220, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
     text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },
-  { id: 'deepminer', name: 'Deep Miner', cost: 3, needs: 'rare', x: 208, y: 156, effect: 'Coreek joins the Wayfarers.', joins: 'coreek',
+  { id: 'deepminer', name: 'Deep Miner', cost: 3, needs: 'rare', x: 220, y: 156, effect: 'Coreek joins the Wayfarers.', joins: 'coreek',
     text: 'Rumors of someone who used to work the exclusive amber mine of Chol are circulating around. Piecing together the rumors may uncover this individual.' },
-  { id: 'contract', name: 'Trade Contract', cost: 3, needs: 'yann', x: 206, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
+  { id: 'contract', name: 'Trade Contract', cost: 3, needs: 'yann', x: 220, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
     text: 'Word of the Wayfarers has brought in requests from those seeking items from out in the world.' },
   { id: 'tier2', name: 'Advance Further', cost: 8, needs: 'advance', x: 28, y: 112, effect: 'Tier II upgrades.',
     text: 'The group has learned even more through their adventures, allowing even greater benefits.' },
-  { id: 'tier3', name: 'Advance Even Further', cost: 15, needs: 'tier2', x: 40, y: 156, effect: 'Tier III upgrades.',
-    text: 'The stories and legends of the world have given the Wayfarers even greater knowledge, and they intend to use it.' }
+  { id: 'tier3', name: 'Advance Even Further', cost: 15, needs: 'tier2', x: 28, y: 156, effect: 'Tier III upgrades.',
+    text: 'The stories and legends of the world have given the Wayfarers even greater knowledge, and they intend to use it.' },
+  { id: 'record', name: 'Recorded Discovery', cost: 1, needs: 'study', x: 76, y: 67, effect: 'Scholar\'s Journal is available in the Shop.',
+    text: 'Any good scholar needs a place to write down their research and knowledge.' },
+  { id: 'growth', name: 'Character Growth', cost: 1, needs: null, x: 160, y: 205, effect: 'A second ability slot for characters.',
+    text: 'Characters can learn more about themselves and enhance their abilities.' }
 ];
+// one node under Character Growth for each character's second ability (CHARACTERS[x].ability2).
+// Each node's story text is the owner's; its "Unlock:" line says what the ability does.
+const GROWTH_TEXT = {
+  johr: 'His connections with alchemists has inspired Johr to grow materials used in magick.',
+  ashala: 'Using her biology to her advantage, Ashala is her best self when she\'s well rested.',
+  yann: 'Yann always keeps an eye out for rare goods. His travels have made him even better at spotting valuables.',
+  lukas: 'Always wanting to see what\'s over the next hill, or tasting what\'s in the next shop, Lukas has learned to follow his gut, or his stomach.',
+  coreek: 'Having traveled alone for so long, Coreek has learned much from her time with the Wayfarers and plans to use that experience for quick missions.',
+  ronan: 'Not always having much, Ronan excels at using the parts of animals and plants around him for his castings.',
+  ulnora: 'Her magick is rarely contested, and with further study she has learned how to ward the group from the worst the world can throw at them.'
+};
+for (const id of Object.keys(GROWTH_TEXT)) {
+  const A = CHARACTERS[id].ability2;
+  TECH.push({ id: A.tech, name: A.name, cost: A.cost, needs: 'growth', of: id, x: 160, y: 255, effect: CHARACTERS[id].short + '\'s second ability. ' + A.text, text: GROWTH_TEXT[id] });
+}

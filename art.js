@@ -574,6 +574,8 @@ const ICON_PIX = {
     rows: ['..KKk..', '..gYG..', '..gOG..', '.gYWOG.', '.gOYoG.', '.gYOoG.', '..GGG..'] },
   'Fin Transmutation': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', W: '#e8fffa', A: '#7ae0cc', a: '#38aca8', b: '#1e6c80' },   // a bottle of sea green with a pale fin in it
     rows: ['..KKk..', '..gGG..', '.gAAaG.', 'gAAWaaG', 'gAWWaaG', 'gaWWWbG', '.GGGGG.'] },
+  'Scholar\'s Journal': { pal: { C: '#4a8a6a', c: '#2d6a50', d: '#1a4434', G: '#f2c84a', P: '#f4ecd8', p: '#cfc0a0', R: '#c2553f' },   // a green bound book with a clasp and a ribbon
+    rows: ['CCCCCc.', 'cCGGCcP', 'cCCCCcP', 'cCGGCGG', 'cCCCCcP', 'dccccdp', '.PPRPp.'] },
   'Transmuted Lore Fragment': { pal: { L: '#ecdcff', M: '#c4a8e8', D: '#9478c0', d: '#6a5092', c: '#fbf4ff' },   // the same tablet, glowing violet
     rows: ['LLLLM..', 'LcMcMcM', 'LcMcMcD', 'LMMMMMD', 'McMcMcD', 'McMcDD.', 'MDDd...'] },
 };
@@ -1678,15 +1680,8 @@ function paintLibBG() {
 function drawLib(c, t) {
   LIGHT_X = -1;
   c.drawImage(LIB_BG, 0, 0);
-  // fade the books back so the research nodes stand out, then draw the paths between the nodes
+  // fade the books back so the research nodes stand out (the nodes and their paths are HTML over the picture, see sceneUI)
   c.globalAlpha = 0.62; R(c, 0, 0, W, H, '#1d1610'); c.globalAlpha = 1;
-  for (const n of TECH) for (const pid of [].concat(n.needs || [])) {   // one path from each node this one needs
-    const par = TECH.find(x => x.id === pid); if (!par) continue;
-    const lit = !!(S.tech && S.tech[par.id]);
-    c.strokeStyle = lit ? '#e8a33d' : '#6a5a48'; c.lineWidth = 2; c.setLineDash(lit ? [] : [3, 3]);
-    c.beginPath(); c.moveTo(par.x, par.y); c.lineTo(n.x, n.y); c.stroke();
-  }
-  c.setLineDash([]);
   // beams of low golden sun, drifting a little
   c.save();
   for (const [bx, w] of [[70, 20], [150, 26], [225, 18]]) {

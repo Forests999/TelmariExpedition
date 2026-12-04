@@ -265,7 +265,8 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .cond.c-cursed { color: #c9a2ff; }
 .cond.c-unlucky { color: #b8b4c8; }
 .cond.c-missing { color: #9fb8d8; }
-.cond[data-tip]:hover::after, .cond[data-tip]:focus::after, .tag[data-tip]:hover::after, .tag[data-tip]:focus::after { content: attr(data-tip); position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: max-content; max-width: 230px; padding: 8px 10px; background: var(--deep); border: 2px solid var(--amber); color: var(--cream); font-family: var(--serif); font-size: 13px; line-height: 1.35; white-space: normal; text-align: left; box-shadow: 0 4px 0 #0008; pointer-events: none; }
+#tip { position: fixed; z-index: 30; width: max-content; max-width: 240px; padding: 8px 10px; background: var(--deep); border: 2px solid var(--amber); color: var(--cream); font-family: var(--serif); font-size: 13px; line-height: 1.35; white-space: normal; text-align: left; box-shadow: 0 4px 0 #0008; pointer-events: none; }
+#tip[hidden] { display: none; }
 .s-missing { color: #9fb8d8 !important; }
 .cond.c-energetic { color: #8fe0c4; }
 .cond.c-inspired { color: #ffd86b; }
@@ -348,6 +349,24 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .nlabel .ico { width: 1.2em; height: 1.2em; vertical-align: -0.2em; margin: 0 2px 0 0; }
 .status:empty { display: none; }
 
+/* the Library's nodes are taller than the picture: they scroll, with a bar that is always there */
+#sceneui.lib { pointer-events: auto; overflow-y: auto; overflow-x: hidden; }
+.libwrap { position: relative; width: 100%; }
+.libwrap svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.libwrap line { stroke: #6a5a48; stroke-width: 2px; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.libwrap line.lit { stroke: #e8a33d; stroke-dasharray: none; }
+#sceneui.lib::-webkit-scrollbar { width: 12px; }
+#sceneui.lib::-webkit-scrollbar-track { background: #1d1610; border-left: 2px solid var(--ink); }
+#sceneui.lib::-webkit-scrollbar-thumb { background: var(--amber-dk); border: 2px solid var(--ink); }
+#sceneui.lib::-webkit-scrollbar-thumb:hover { background: var(--amber); }
+@supports not selector(::-webkit-scrollbar) { #sceneui.lib { scrollbar-color: var(--amber-dk) #1d1610; } }
+/* columns are 48 apart, so names wrap to fit; the character nodes can be closer */
+.node:not(.recipe) .nlabel { max-width: calc(var(--s, 2) * 46px); }
+.node.own .nlabel { max-width: calc(var(--s, 2) * 42px); }
+.ability + .ability { margin-top: 8px; }
+.ability.empty { border-style: dashed; box-shadow: none; }
+.ability.empty b { color: var(--muted); }
+
 /* ---- dev mode (dev.js, only with ?dev in the address) ---- */
 .devbtn { width: auto; padding: 0 8px; font-family: var(--pixel); font-size: 14px; color: var(--amber); }
 .sheet.dev .devrow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
@@ -355,5 +374,5 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .devsel { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0; font-family: var(--pixel); }
 .devsel select { flex: 1; max-width: 70%; background: var(--surface2); color: var(--cream); border: 2px solid var(--ink); padding: 4px; font: inherit; font-family: var(--serif); }
 .devchk { font-family: var(--pixel); display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: var(--surface2); border: 2px solid var(--ink); }
-/* phones: the Library has four rows of nodes, so their names get smaller */
-@media (max-width: 600px) { .node:not(.recipe) .nlabel { font-size: 9px; max-width: 62px; margin-top: 1px; padding: 0 2px; line-height: 1.1; } }
+/* phones: the Library has many nodes, so their names get smaller */
+@media (max-width: 600px) { .node:not(.recipe) .nlabel { font-size: 9px; max-width: 52px; margin-top: 1px; padding: 0 2px; line-height: 1.1; } .node.own .nlabel { max-width: 46px; font-size: 8px; } }
