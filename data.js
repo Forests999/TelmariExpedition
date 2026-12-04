@@ -33,7 +33,7 @@ const CHARACTERS = {
     stats: { stamina: 4, intelligence: 2, combat: 3, charisma: 6 },
     bio: 'Yann was born in the underground city of Rel\'kalar, spending much of his younger years working the bountiful mines of platinum. However, his true calling was selling the abundant minerals and devices the city produced. Now older, Yann wants to use his worldly knowledge and connections to help bring in an era of prosperity. His voice carries loud and confident, and his arms host grafted shards of obsidian, beautifully carved and designed.',
     ability: { name: 'Hardy', text: 'Each day, the first time Yann would be Injured, he is not.' },
-    ability2: { tech: 'eye', name: 'Merchant\'s Eye', cost: 4, text: 'When Yann returns from an expedition, there is a 15% chance he brings back a Rare Mineral. Surveys do not count.' },
+    ability2: { tech: 'eye', name: 'Merchant\'s Eye', cost: 4, text: 'When Yann returns from an expedition (excluding Surveys), there is a 15% chance he brings back a Rare Mineral.' },
     look: 'Wears a headband and has bits of obsidian grafted into his arms.',
     floor: 0
   },

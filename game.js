@@ -1120,12 +1120,51 @@ function showProfile(id) {
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
+// the Conditions page of the menu: every condition in plain words. The numbers come from the same constants the rules use.
+// [condition, what it does, how it ends or is removed]
+function conditionGuide() {
+  const pct = n => Math.round(n * 100) + '%';
+  const rescuers = learned('packs') ? 'Chronicle or Full Account' : 'Chronicle';
+  return [
+    ['Harmful', [
+      ['tired', `Each stack on anyone in the team makes an expedition ${pct(TIRED_STEP)} longer. Up to ${MAX_STACKS} stacks per character. Finishing an expedition gives 1 stack, but Surveys never do.`,
+        'Ends at the start of a new day. A Bath House soak removes every stack, and a Cactus Fruit removes 1.'],
+      ['injured', `Cannot go on an expedition. Up to ${MAX_STACKS} stacks.`,
+        `Each stack takes ${has('salves') ? '57 min' : '1 hr'} to recover. An Herbal Remedy removes 1 stack.`],
+      ['poisoned', `-${POISON_LOSS} Combat (never below 1).`,
+        'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min. Fermented Fungi removes it.'],
+      ['cursed', 'Tags give no benefit, and the leftmost item the character carries has no effect. Some events also injure the Cursed.',
+        'Ends at the start of a new day. Fermented Fungi removes it.'],
+      ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky character on the team.`, 'Ends at the start of a new day.'],
+      ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1).`, 'Ends at the start of a new day.'],
+      ['itching', `-${ITCH_LOSS} Charisma (never below 1).`, 'Lasts until a Bath House soak.'],
+      ['missing', 'Away and cannot be used. A character travelling alone never goes Missing.',
+        `Comes back when another team finishes a ${rescuers} expedition. Surveys and Campaigns do not find anyone.${has('sketch') ? ' With your Sketched Map, each Missing character has a 15% chance to return after a Campaign.' : ''}`]
+    ]],
+    ['Helpful', [
+      ['energetic', `The next expedition takes ${pct(ENERGY_STEP)} less time, for each Energetic character on the team.`, 'Used up when the expedition sets out.'],
+      ['inspired', `+${pct(INSPIRED_ODDS)} to the risky option of the next event, for each Inspired character on the team.`, 'Used up by that event, whichever option you choose.'],
+      ['bonded', `+${pct(BONDED_ODDS)} to the risky option of every event, for each Bonded character on the team.`, 'Ends when the expedition ends.'],
+      ['cheered', `+${CHEER_CHARISMA} Charisma (up to 10). Does not stack.`, 'Ends at the start of a new day.']
+    ]]
+  ];
+}
+function showConditions() {
+  openModal(`<h2>Conditions</h2>
+    <p class="story">A condition a character has when an expedition sets out stays until that expedition ends (Energetic and Inspired can be used up first). A new day starts at midnight where you are.</p>
+    ${conditionGuide().map(([group, list]) => `<h3>${group}</h3><ul class="rewards guide">${list.map(([k, does, ends]) => `<li><i class="cond ${CONDS[k].cls}">${CONDS[k].name}</i><p>${esc(does)}</p><small>${esc(ends)}</small></li>`).join('')}</ul>`).join('')}
+    <div class="row"><button class="ghost" id="backBtn">Back</button><button class="big" id="okBtn">Close</button></div>`, 'info');
+  $('backBtn').onclick = showMenu;
+  $('okBtn').onclick = closeModal;
+}
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.50</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.51</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
+    <button class="ghost wide" id="condBtn">Conditions and their effects</button>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
+  $('condBtn').onclick = showConditions;
   $('resetBtn').onclick = () => {
     if (now() - resetArmed < 4000) { resetGame(); return; }
     resetArmed = now(); $('resetBtn').textContent = 'Tap again to wipe everything';

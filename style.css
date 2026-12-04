@@ -391,3 +391,8 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 @media (max-width: 600px) { .node:not(.recipe) .nlabel { font-size: 9px; max-width: 52px; margin-top: 1px; padding: 0 2px; line-height: 1.1; } .node.own .nlabel { max-width: 46px; font-size: 8px; } }
 /* phones: no room under the goods, so the Trade Contract hangs from the awning at the top left */
 @media (max-width: 600px) { .banner { top: 0; bottom: auto; font-size: 12px; padding: .3em .7em .9em; border-width: 2px; border-top-width: 4px; } }
+
+/* the menu's Conditions page */
+.ghost.wide { display: block; width: 100%; margin: 10px 0 0; font-size: 16px; }
+.rewards.guide p { margin: 6px 0 4px; font-size: 14px; line-height: 1.4; }
+.rewards.guide small { margin-left: 0; font-size: 13px; line-height: 1.4; }
