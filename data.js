@@ -1201,7 +1201,7 @@ const TECH = [
     text: 'The stories and legends of the world have given the Wayfarers even greater knowledge, and they intend to use it.' },
   { id: 'record', name: 'Recorded Discovery', cost: 1, needs: 'study', x: 76, y: 67, effect: 'Scholar\'s Journal is available in the Shop.',
     text: 'Any good scholar needs a place to write down their research and knowledge.' },
-  { id: 'growth', name: 'Character Growth', cost: 1, needs: null, x: 160, y: 250, effect: 'A second ability slot for characters.',
+  { id: 'growth', name: 'Character Growth', cost: 1, needs: null, x: 160, y: 250, effect: 'Research for each character\'s second ability.',
     text: 'Characters can learn more about themselves and enhance their abilities.' }
 ];
 // one node under Character Growth for each character's second ability (CHARACTERS[x].ability2).

@@ -1217,14 +1217,13 @@ function drawDesert(c, t, scroll, fx, chars) {
 }
 // =====================================================================
 // THE NARROWS (second Region): a maze of canyons in the western desert. Shadowed cliffs whose tops alone catch the low sun,
-// side passages where eyes watch from the dark, the cold Haven River along the floor. Same layer idea as the desert above.
+// side passages where eyes watch from the dark, a bare stony floor. Same layer idea as the desert above.
 // =====================================================================
 const NAR = {
   far: ['#5a4670', '#6a5278', '#7c5e80', '#907086', '#a6828a', '#bc968e', '#d4ac92'],
   mid: ['#1e1230', '#2c1a3a', '#3e2442', '#563046', '#704048', '#8e544a', '#ac6c50', '#c88a5c'],
   near: ['#0e0818', '#180e24', '#24142e', '#321c36', '#46283c', '#60383e', '#8a5444'],
   ground: ['#241624', '#38202e', '#4e2c36', '#66383c', '#7e4842', '#945a4c', '#aa705a', '#c08a6e'],
-  water: ['#c4a894', '#98949e', '#6e829c', '#54708e', '#425e7e', '#364e6e', '#2c4060', '#233452'],
 };
 let NAR_L = null;
 // A canyon wall: blocky tops cut by deep slots, vertical ribs, rock layers. Only the upper part catches the sun.
@@ -1301,28 +1300,16 @@ function paintCrags() {
   }
   return p.done();
 }
-function paintStoneBank(h, seed) {
-  const P = 960, p = painter(P, h);
-  for (let x = 0; x < P; x++) {
-    const ht = 1 + Math.floor(vnoise(x / 4, 0, seed, P / 4) * (h - 1));
-    for (let k = 0; k < ht; k++) p.set(x, h - 1 - k, k === ht - 1 ? NAR.ground[hash(x + seed) < 0.4 ? 7 : 5] : rampPick(NAR.ground, 0.2 + (vnoise(x / 3, k, seed + 1, P / 3) - 0.5) * 0.4, x, k));
-  }
-  return p.done();
-}
 function paintNarrows() {
   LIGHT_X = 1;
   const sky = painter(W, DES.ground + 2), stops = PAL.smooth([[0, '#1c2250'], [0.2, '#2e3c74'], [0.38, '#5a6296'], [0.5, '#a2869a'], [0.62, '#dc9e74'], [1, '#f0b872']], 2);
   for (let y = 0; y < DES.ground + 2; y++) for (let x = 0; x < W; x++) sky.set(x, y, gradPick(stops, y / (DES.ground + 2), x, y));
-  const water = painter(W, 9);
-  for (let y = 0; y < 9; y++) for (let x = 0; x < W; x++) water.set(x, y, rampPick(NAR.water, y / 8 + (vnoise(x / 10, y, 761, 0) - 0.5) * 0.25, x, y));
   NAR_L = {
     sky: sky.done(),
     far: paintWall({ P: 960, h: 146, lo: 14, hi: 58, slot: 92, ramp: NAR.far, seed: 601, glow: 0.7, haze: '#b49aae', hazeK: 0.6 }).done(),
     mid: paintPassages(),
     spurs: paintSpurs(),
     ground: paintGround(NAR.ground),
-    water: water.done(),
-    bankFar: paintStoneBank(4, 771), bankNear: paintStoneBank(4, 772),
     crags: paintCrags(),
   };
 }
@@ -1375,19 +1362,10 @@ function drawNarrows(c, t, scroll, chars) {
   c.drawImage(hazeBand(gy - 4, 22, 8, '#b494a8', 0.42), 0, gy - 26);   // a pale mist at the foot of the walls, behind the walkers
   drawStrip(c, L.spurs, scroll * 0.55, 0);
   drawStrip(c, L.ground, scroll, gy);
-  const wy = gy + 4;
-  c.drawImage(L.water, 0, wy);
-  for (let i = 0; i < 18; i++) {
-    const x = Math.floor(((hash(i + 900) * W * 2 - scroll * 0.6 - t * 0.02 * (0.5 + hash(i + 950))) % W + W) % W), r = 1 + Math.floor(hash(i + 990) * 7);
-    R(c, x, wy + r, 3 + (i % 3), 1, r < 3 ? '#e4c4a8' : '#8aaac4');
-    R(c, x + 1, wy + r + 1, 2, 1, NAR.water[Math.min(7, r + 2)]);
-  }
-  drawStrip(c, L.bankFar, scroll, gy + 1);
-  drawStrip(c, L.bankNear, scroll, gy + 11);
   const items = [];
   const add = (y, fn, sh) => items.push({ y, fn, sh });
   for (let seg = Math.floor(scroll / 34) - 1; seg < (scroll + W) / 34 + 1; seg++) {
-    const hs = hash(seg + 8000), x = seg * 34 - Math.floor(scroll) + Math.floor(hash(seg + 8100) * 18), y = gy + 19 + Math.floor(hash(seg + 8200) * 8);
+    const hs = hash(seg + 8000), x = seg * 34 - Math.floor(scroll) + Math.floor(hash(seg + 8100) * 18), y = gy + 6 + Math.floor(hash(seg + 8200) * 21);
     if (hs < 0.22) { const v = hs < 0.08 ? 1 : 0; add(y, () => drawRock(c, x, y, v), () => castShadow(c, x + 4, y, 8 + v * 3, 8 + v * 4)); }
     else if (hs < 0.28) add(y, () => drawEvergreen(c, x, y), () => castShadow(c, x + 8, y, 10, 20));
     else if (hs < 0.33) add(y, () => drawBones(c, x, y));

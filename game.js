@@ -1111,16 +1111,15 @@ function showProfile(id) {
     <div class="prof"><span class="pf" data-id="${id}" data-s="4"></span>
     <div class="tags big-tags">${TAG_KINDS.map(k => `<span class="tagrow"><small>${TAG_LABELS[k]}</small><span class="tagvals">${tagList(id, k).map(v => tagHTML(k, v, true)).join('') || '<span class="hint">-</span>'}</span></span>`).join('')}</div></div>
     <h3>Stats</h3>${statsHTML(id)}
-    ${C.ability ? `<h3>${learned('growth') ? 'Abilities' : 'Ability'}</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text + (id === 'lukas' && has('charm') ? ' The first event of each expedition he is on has 5% better odds.' : ''))}</p></div>` : ''}
-    ${learned('growth') && C.ability2 ? (learned(C.ability2.tech) ? `<div class="ability"><b>${esc(C.ability2.name)}</b><p>${esc(C.ability2.text)}</p></div>`
-      : `<div class="ability empty"><b>Empty ability slot</b><p>Research ${esc(C.ability2.name)} in the Library.</p></div>`) : ''}
+    ${C.ability ? `<h3>${C.ability2 && learned(C.ability2.tech) ? 'Abilities' : 'Ability'}</h3><div class="ability"><b>${esc(C.ability.name)}</b><p>${esc(C.ability.name === 'Plant Seller' ? 'At the start of each day, gain ' + reefText(plantPay()) + '.' : C.ability.text + (id === 'lukas' && has('charm') ? ' The first event of each expedition he is on has 5% better odds.' : ''))}</p></div>` : ''}
+    ${C.ability2 && learned(C.ability2.tech) ? `<div class="ability"><b>${esc(C.ability2.name)}</b><p>${esc(C.ability2.text)}</p></div>` : ''}
     <h3>Conditions</h3><div class="tags" data-none="1" data-cond="${id}">${condsHTML(id) || '<span class="hint">None</span>'}</div>
     <h3>Bio</h3><p class="story">${esc(C.bio)}</p><button class="big" id="okBtn">Close</button>`, 'profile');
   fillPortraits(); $('okBtn').onclick = closeModal;
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.47</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.48</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');

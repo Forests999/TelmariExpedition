@@ -55,6 +55,8 @@ b.who-ulnora { color: #9aaaf0; font-family: var(--pixel); }
 .amber { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; background: var(--surface2); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--amber-dk); font-family: var(--pixel); font-size: 14px; }
 .amber > span { flex: 1 1 10em; }
 .amber b { font-weight: normal; color: var(--amber); min-width: 6em; text-align: center; }
+/* phones: the text runs across the whole box, and - amount + sit together on the line below */
+@media (max-width: 520px) { .amber { justify-content: center; text-align: center; padding: 8px 4px; } .amber > span { flex-basis: 100%; } }
 .uprow small { display: block; font-family: Lora, serif; color: var(--muted); font-size: 13px; }
 .uptabs { display: flex; gap: 2px; margin-top: 10px; border-bottom: 3px solid var(--amber); }
 /* rows in the sell and make-room windows */
@@ -377,8 +379,6 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .node:not(.recipe) .nlabel { max-width: calc(var(--s, 2) * 46px); }
 .node.own .nlabel { max-width: calc(var(--s, 2) * 42px); }
 .ability + .ability { margin-top: 8px; }
-.ability.empty { border-style: dashed; box-shadow: none; }
-.ability.empty b { color: var(--muted); }
 
 /* ---- dev mode (dev.js, only with ?dev in the address) ---- */
 .devbtn { width: auto; padding: 0 8px; font-family: var(--pixel); font-size: 14px; color: var(--amber); }
