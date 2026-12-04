@@ -491,15 +491,15 @@ function riskInfo(ch, team, e, ev) {
   const E = e || S.exp;
   if (has('charm') && E.team.includes('lukas') && E.end && E.end.every(x => x.c === null)) { chance += 0.05; active.push({ add: 0.05, need: 'Lucky Charm', note: 'Lukas brought his charm' }); }
   if (ev && ev.wine) { chance += WINE_ODDS; active.push({ add: WINE_ODDS, need: 'Bottle of Red Wine', note: 'a moment of triumph' }); }
-  if (ev && ev.amber) { chance += ev.amber / 100; active.push({ add: ev.amber / 100, need: 'Amber Mage', note: 'Ulnora draws on her amber' }); }
+  if (ev && ev.amber) { chance += AMBER_ODDS; active.push({ add: AMBER_ODDS, need: 'Amber Mage', note: 'Ulnora draws on her amber' }); }
   return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
 // what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing left to lose)
 function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel, (e.carry || {}).rations).find(n => n && itemsLeft(e, n) > 0) || null; }
 // ---- Coreek's Resilient Traveler: a 50% chance to ignore any negative condition she would gain ----
 const resists = (id, cond) => !!CONDS[cond] && !CONDS[cond].good && (CHARACTERS[id].ability || {}).name === 'Resilient Traveler' && Math.random() < 0.5;
-// ---- Ulnora's Amber Mage: Alchemical Ingredients spent on an event add 1% each to its risky option ----
-const AMBER_MAX = 10;
+// ---- Ulnora's Amber Mage: Alchemical Ingredients spent on an event add to its risky option (once per event) ----
+const AMBER_COST = 5, AMBER_ODDS = 0.10;
 const amberHere = e => e.team.some(id => (CHARACTERS[id].ability || {}).name === 'Amber Mage');
 // Work out what choice i leads to. Called once, before the choice is recorded (so an item it uses up still counts),
 // and the answer is stored on the event: nothing that changes later can alter it.
@@ -539,13 +539,13 @@ function resolve(e, ev, i) {
   // a Blue Pear is traded away when the third option is chosen
   const pear = i === 2 && usable(e, 'Blue Pear') > 0;
   if (pear) o.reefs = (o.reefs || 0) + PEAR_PAY;
-  return { pear, hurt, shrugged, amber: i === 1 ? ev.amber || 0 : 0,lead: o.lead, ok: o.ok, text: text + more, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
+  return { pear, hurt, shrugged, amber: i === 1 && ev.amber ? AMBER_COST : 0,lead: o.lead, ok: o.ok, text: text + more, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
 }
 function chooseEvent(ev, i) {
   const e = S.exp; if (!e || ev.c !== null) return;
   if (EVENTS[ev.id].after) ev.met = CHAR_ORDER.includes(EVENTS[ev.id].after.who);
   // the Alchemical Ingredients set aside for Amber Mage are only spent if the risky option is taken
-  if (ev.amber) ev.amber = i === 1 ? Math.min(ev.amber, S.ing, AMBER_MAX) : 0;
+  if (ev.amber) ev.amber = i === 1 && S.ing >= AMBER_COST;
   ev.res = resolve(e, ev, i);
   // Conservation: anything this choice uses up or takes may stay with Ronan
   const spent = [], need = eventOf(ev).choices[i].need;
@@ -830,16 +830,15 @@ function openEvent(ev, idx) {
     if (ch.need && locked) return `<button class="choice locked" data-i="${i}" disabled><span>???</span></button>`;
     return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
   }).join('');
-  // Amber Mage: how many Alchemical Ingredients can still help (no more than 10, what the player has, or what reaches the 95% cap)
+  // Amber Mage: one button to set the Alchemical Ingredients aside, or take them back (no use once the odds are at the 95% cap)
   let amber = '';
   const risky = E.choices[1];
   if (amberHere(e) && risky.risk) {
-    const set = ev.amber || 0; ev.amber = 0;
-    const room = Math.max(0, Math.round((0.95 - riskInfo(risky, tt, e, ev).chance) * 100));
-    const max = Math.min(AMBER_MAX, S.ing, room);
-    ev.amber = Math.min(set, max);
-    amber = `<div class="amber"><span>Amber Mage: spend Alchemical Ingredients on the risky option (you have ${S.ing})</span>
-      <button class="small" id="amberLess" aria-label="Spend 1 fewer"${ev.amber > 0 ? '' : ' disabled'}>-</button><b>${ev.amber} = +${ev.amber}%</b><button class="small" id="amberMore" aria-label="Spend 1 more"${ev.amber < max ? '' : ' disabled'}>+</button></div>`;
+    const set = !!ev.amber; ev.amber = false;
+    const can = S.ing >= AMBER_COST && riskInfo(risky, tt, e, ev).chance < 0.95;
+    ev.amber = set && can;
+    amber = `<div class="amber"><span>Amber Mage: spend ${AMBER_COST} Alchemical Ingredients for +${Math.round(AMBER_ODDS * 100)}% on the risky option (you have ${S.ing})</span>
+      <button class="small" id="amberBtn"${can ? '' : ' disabled'}>${ev.amber ? 'Take back' : 'Spend ' + AMBER_COST}</button></div>`;
   }
   // Potatoes: one button for each character who still has one, and a note for those used on this event
   const spuds = e.team.map(id => (ev.potato || []).includes(id) ? `<p class="hint">${CHARACTERS[id].short} used a Potato: +${POTATO_COMBAT} Combat for this event.</p>`
@@ -859,9 +858,7 @@ function openEvent(ev, idx) {
     ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the leftmost item carried has no effect.</p>` : ''}
     ${extras ? `<div class="extras">${extras}</div>` : ''}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
-  const spend = d => { ev.amber = (ev.amber || 0) + d; save(); openEvent(ev, idx); };
-  if ($('amberLess')) $('amberLess').onclick = () => spend(-1);
-  if ($('amberMore')) $('amberMore').onclick = () => spend(1);
+  if ($('amberBtn')) $('amberBtn').onclick = () => { ev.amber = !ev.amber; save(); openEvent(ev, idx); };
   if ($('wineBtn')) $('wineBtn').onclick = () => { if (openWine(ev)) openEvent(ev, idx); };
   for (const b of document.querySelectorAll('#modal [data-potato]')) b.onclick = () => { if (usePotato(ev, b.dataset.potato)) openEvent(ev, idx); };
   if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
@@ -1127,7 +1124,7 @@ function conditionGuide() {
   const rescuers = learned('packs') ? 'Chronicle or Full Account' : 'Chronicle';
   return [
     ['Harmful', [
-      ['tired', `Each stack on anyone in the team makes an expedition ${pct(TIRED_STEP)} longer. Up to ${MAX_STACKS} stacks per character. Finishing an expedition gives 1 stack, but Surveys never do.`,
+      ['tired', `Each stack on anyone in the team makes an expedition ${pct(TIRED_STEP)} longer. Up to ${MAX_STACKS} stacks per character. Finishing an expedition (excluding Surveys) gives 1 stack.`,
         'Ends at the start of a new day.'],
       ['injured', `Cannot go on an expedition. Up to ${MAX_STACKS} stacks.`,
         `Each stack takes ${has('salves') ? '57 min' : '1 hr'} to recover.`],
@@ -1158,7 +1155,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.52</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.53</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>

@@ -76,7 +76,7 @@ const CHARACTERS = {
     tags: { race: 'Solian Human', origin: ['Kingdom of Chol'], occupation: 'Alchemist' },
     stats: { stamina: 2, intelligence: 5, combat: 6, charisma: 3 },
     bio: 'Ulnora was born into a wealthy family in a small settlement along the Oasis Coast. Being a citizen of Chol, Ulnora was raised to learn magick by highly trained alchemists. While not innately talented, Ulnora climbed her way through her studies. Then, a day came where she was requested to fight in the kingdom\'s army, as many Amber Mages are expected to do. Scared, she fled, leaving her life of luxury behind. She now lives in hiding, hoping to earn enough Reefs to put food in her belly. She still utilizes the Chaos of her amber spheres, unleashing powerful combat magick.',
-    ability: { name: 'Amber Mage', text: 'On an expedition, can spend up to 10 Alchemical Ingredients on an event: each one adds 1% to the risky option.' },
+    ability: { name: 'Amber Mage', text: 'On an expedition, can spend 5 Alchemical Ingredients on an event to add 10% to the risky option.' },
     ability2: { tech: 'ward', name: 'Ward', cost: 5, text: 'Once each expedition, when an event is failed, Ulnora can spend 15 Alchemical Ingredients to cancel the effects of the failure.' },
     look: 'Wears navy blue clothes with brown accents, a headband set with small spheres of amber, and a belt with a few more.',
     floor: 1

@@ -51,11 +51,10 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding:
 b.who-coreek { color: #f09a5a; font-family: var(--pixel); }
 .bub.who-ulnora { border-color: #2c3870; }
 b.who-ulnora { color: #9aaaf0; font-family: var(--pixel); }
-/* Ulnora's Amber Mage: how many Alchemical Ingredients to spend on this event */
+/* Ulnora's Amber Mage: spend Alchemical Ingredients on this event */
 .amber { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; background: var(--surface2); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--amber-dk); font-family: var(--pixel); font-size: 14px; }
 .amber > span { flex: 1 1 10em; }
-.amber b { font-weight: normal; color: var(--amber); min-width: 6em; text-align: center; }
-/* phones: the text runs across the whole box, and - amount + sit together on the line below */
+/* phones: the text runs across the whole box, and the button sits on the line below */
 @media (max-width: 520px) { .amber { justify-content: center; text-align: center; padding: 8px 4px; } .amber > span { flex-basis: 100%; } }
 .uprow small { display: block; font-family: Lora, serif; color: var(--muted); font-size: 13px; }
 .uptabs { display: flex; gap: 2px; margin-top: 10px; border-bottom: 3px solid var(--amber); }
