@@ -1,12 +1,12 @@
 // ---------- data: everything that is content (characters, places, events, dialogue) ----------
-// Text marked PLACEHOLDER was invented for the prototype and can be changed freely.
+// Text marked PLACEHOLDER was invented for the prototype and is waiting for the owner's approval.
 // Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when travelling alone),
 // {t} = the team member whose tag a special option needs (falls back to {a}).
 
 const GROUP = 'The Wayfarers';   // PLACEHOLDER name of the adventuring group
 
 // ---- Characters ----
-// tags: race, origin location (can be several) and occupation (more kinds of tags will be added later, as the owner decides).
+// tags: race, origin (shown as "Origins"; several or none) and occupation (shown as "Role"). More kinds may come later, as the owner decides.
 const CHARACTERS = {
   johr: {
     id: 'johr', name: 'Johr', short: 'Johr',
@@ -53,9 +53,29 @@ const CHARACTERS = {
     ability: { name: 'Pack Man', text: 'Lukas can carry two items during an expedition.' },
     look: 'Thick catfish-like whiskers, external gills like an axolotl, watercolor tattoos, a massive pack on his back and small satchels and pouches all over.',
     floor: 0
+  },
+  // Coreek joins through the Library research "Deep Miner" (see TECH). She is not in CHAR_ORDER until then.
+  coreek: {
+    id: 'coreek', name: 'Coreek', short: 'Coreek',
+    tags: { race: 'Umbral Human', origin: [], occupation: 'Miner' },
+    stats: { stamina: 6, intelligence: 3, combat: 4, charisma: 1 },
+    bio: 'Coreek was a nomad of the dark, Umbral Side of the world, never having a place to call home. After a disaster on the ice killed her family, Coreek traveled sunwards, hoping for a fresh start. She was eventually recruited by the Kingdom of Chol, utilizing her ability to work in dark conditions to mine vein amber for the Amber Mages. After some time, she realized she was being exploited and underpaid. Fleeing the amber mines, Coreek found herself in Seneo, wishing for a more fulfilling job.',
+    ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any negative condition she would gain.' },
+    look: 'Wears rusty orange and brown clothes, her head shaven short, and carries a wooden staff.',
+    floor: 1
+  },
+  // Ulnora turns up at the front door of the home base (`visits` = the chance each day); tapping her lets her in.
+  ulnora: {
+    id: 'ulnora', name: 'Ulnora', short: 'Ulnora', visits: 0.5,
+    tags: { race: 'Solian Human', origin: ['Kingdom of Chol'], occupation: 'Alchemist' },
+    stats: { stamina: 2, intelligence: 5, combat: 6, charisma: 3 },
+    bio: 'Ulnora was born into a wealthy family in a small settlement along the Oasis Coast. Being a citizen of Chol, Ulnora was raised to learn magick by highly trained alchemists. While not innately talented, Ulnora climbed her way through her studies. Then, a day came where she was requested to fight in the kingdom\'s army, as many Amber Mages are expected to do. Scared, she fled, leaving her life of luxury behind. She now lives in hiding, hoping to earn enough Reefs to put food in her belly. She still utilizes the Chaos of her amber spheres, unleashing powerful combat magick.',
+    ability: { name: 'Amber Mage', text: 'On an expedition, can spend up to 10 Alchemical Ingredients on an event: each one adds 1% to the risky option.' },
+    look: 'Wears navy blue clothes with brown accents, a headband set with small spheres of amber, and a belt with a few more.',
+    floor: 1
   }
 };
-const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (Yann, Ronan and Lukas are added when unlocked)
+const CHAR_ORDER = ['johr', 'ashala'];   // the characters in the group right now (the others are added when unlocked)
 // A short description of each race, shown when the player hovers over a race tag (from the owner's notes on the peoples of Telmari)
 const RACE_DESC = {
   'Dilucid Human': 'The most numerous humans, from the Dilucian Belt. Large pupils, pale skin and blue eyes, and the widest variety of looks. They burn easily in the sun and see poorly in full dark.',
@@ -69,7 +89,7 @@ const RACE_DESC = {
   'Verena': 'Also called Shadowfolk. They live in symbiosis with the Verenus fungus, which grows mushrooms from their ears, nose and skin. They need little food and no sleep, and dislike sunlight.'
 };
 const TAG_KINDS = ['race', 'origin', 'occupation'];
-const TAG_LABELS = { race: 'Race', origin: 'Origin Location', occupation: 'Occupation' };
+const TAG_LABELS = { race: 'Race', origin: 'Origins', occupation: 'Role' };
 // stats run from 1 to 10. They have no use yet (the owner will add uses later).
 const STAT_KEYS = ['charisma', 'combat', 'intelligence', 'stamina'];   // alphabetical
 const STAT_LABELS = { charisma: 'Charisma', combat: 'Combat', intelligence: 'Intelligence', stamina: 'Stamina' };
@@ -246,7 +266,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.2, note: 'is used to dealing with fog' }],
           ok:  { text: 'Heading down, one careful step at a time, the team comes out the far side, and {a} has a spring in their step.', cond: 'energetic' },
           bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing',
-                 soloText: '{a} becomes disoriented and unknowingly leaves the path, and only finds the way again once the fog clears.' } } },   // PLACEHOLDER
+                 soloText: '{a} becomes disoriented and unknowingly leaves the path, and only finds the way again once the fog clears.' } } },
       { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
     ]
   },
@@ -285,7 +305,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.3, note: 'withstands the tundra-like conditions' }],
           ok:  { text: 'The land is successfully traversed, and {a} comes out the far side emboldened.', cond: 'inspired' },
           bad: { text: 'The frigid conditions get to {a}, slowing them down and tiring them.', cond: 'tired' } } },
-      { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }   // PLACEHOLDER
+      { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }
     ]
   },
   uneventful_path: {
@@ -294,13 +314,12 @@ const EVENTS = {
     choices: [
       { label: 'Carry on', out: { text: 'The team continues along with idle chatter.' } },
       { label: 'Play a song',
-        risk: { tier: 'hard', mods: [{ need: 'Character holding Lute', add: 0.2, note: 'plays the Lute, keeping everyone in time' }],   // 20% PLACEHOLDER
+        risk: { tier: 'hard', mods: [{ need: 'Character holding Lute', add: 0.2, note: 'plays the Lute, keeping everyone in time' }],
           ok:  { text: 'The team bonds over the shared moment.', cond: 'bonded', who: 'all' },
           bad: { text: 'The team is out of sync and the pitch is off. It was worth the effort, at least.' } } },
       { label: 'Inspire the group', need: 'Yann', out: { text: 'Yann livens up the mood, adding lyrics about his previous adventures and encouraging the others to sing along. The team shares a laugh and enjoys each other\'s company.', cond: 'cheered', who: 'all' } }
     ]
   },
-  // the events below are PLACEHOLDER
   humming_cactus: {
     title: 'Humming Cactus', rarity: 'common',
     text: 'A rare, tall cactus hums. Small insects stream in and out of a hollow in its side, where a waxy comb glistens.',
@@ -445,7 +464,7 @@ const EVENTS = {
       { label: 'Finish the half-made mixture', need: 'Alchemist', out: { text: '{t} reads the notes, finishes the mixture, and bottles it for the road.', item: 'Acidic Concoction' } }
     ]
   },
-  loose_scree: {   // PLACEHOLDER text and rewards
+  loose_scree: {
     title: 'Loose Scree', rarity: 'common',
     cursedHurt: { choices: [0, 1], text: 'The stones give way under {c}, and nobody else.' },
     text: 'A steep slope of broken brownish stone lies across the way, and every step sends pebbles skittering.',
@@ -458,7 +477,7 @@ const EVENTS = {
       { label: 'Find a way around', need: 'Cartographer', out: { text: '{t} finds a firm path around the slope. Not one stone shifts, even for the unlucky.' } }
     ]
   },
-  rasmali_merchant: {   // PLACEHOLDER text and rewards
+  rasmali_merchant: {
     title: 'Rasmali Merchant', rarity: 'uncommon',
     text: 'A merchant in a heavy, dark cloak has spread their wares on a blanket: crocks of fermented fungi that can be smelled from far off, and jars of parts from monsters hunted in the chasms of Rasmali.',
     choices: [
@@ -470,7 +489,7 @@ const EVENTS = {
       { label: 'Appraise the monster parts', need: 'Alchemist', out: { text: '{t} names each part before the merchant can. Impressed, the merchant hands over the best of the lot, with a crock of fungi besides.', item: 'Fermented Fungi', ing: 8 } }
     ]
   },
-  origin_shrine: {   // PLACEHOLDER text and rewards
+  origin_shrine: {
     title: 'Shrine of the Origin Gods', rarity: 'rare',
     cursedHurt: { choices: [0, 1, 2], text: 'The shrine does not welcome the Cursed, and {c} is struck down with pain.' },
     text: 'An old shrine of weathered stone stands alone on a rise. It honors Koh and Hara, the origin gods of chaos and order, and forgotten offerings lie at its foot.',
@@ -616,7 +635,7 @@ const EVENTS = {
       { label: 'Identify the plant', need: 'Johr', out: { text: 'An expert on local plants, {t} identifies the plant as a rare mutation. Perhaps a wealthy family in Seneo will pay well for it, wanting to claim exclusive growing rights.', item: 'Mutated Desert Rose' } }
     ]
   },
-  village_alchemist: {   // PLACEHOLDER text and rewards
+  village_alchemist: {
     title: 'Village Alchemist', rarity: 'rare',
     text: 'A small village rests on the bank of the Haven River. Behind one of the farmhouses, oddly colored smoke curls from a shed. The villagers say a farmer there dabbles in alchemy.',
     choices: [
@@ -633,7 +652,7 @@ const EVENTS = {
       special: { label: 'Explore the abandoned workshop', out: { text: 'Under a loose floorboard sits a forgotten store of dried monster parts and powders, still fit for alchemy.', ing: 8 } }
     }
   },
-  olive_farm: {   // PLACEHOLDER text and rewards
+  olive_farm: {
     title: 'Olive Farm', rarity: 'common',
     text: 'Rows of low, silvery olive trees climb the slope above the river, where pickers fill baskets and a farmer sorts the harvest in the shade.',
     choices: [
@@ -645,7 +664,7 @@ const EVENTS = {
       { label: 'Sell the harvest for the farmer', need: 'Merchant', out: { text: '{t} talks up the olives to a passing river trader and gets a far better price than the farmer hoped for. The farmer shares the profit and a jar of olives.', reefs: 4, item: 'Olives' } }
     ]
   },
-  family_meal: {   // PLACEHOLDER text and rewards
+  family_meal: {
     title: 'Riverside Meal', rarity: 'common',
     text: 'A family sits around a low table outside their home by the river, and calls the team over to share a meal.',
     choices: [
@@ -657,7 +676,7 @@ const EVENTS = {
       { label: 'Trade stories at the table', need: 'Average Charisma 4+', out: { text: 'The stories go around the table as freely as the food. When the team gets up to leave, the family presses a jar of olives on them.', item: 'Olives' } }
     ]
   },
-  grateful_town: {   // PLACEHOLDER text and rewards
+  grateful_town: {
     title: 'Grateful Town', rarity: 'uncommon',
     text: 'A town on the river is celebrating. Their water had turned foul, and an alchemist has just set it right.',
     choices: [
@@ -676,7 +695,7 @@ const EVENTS = {
   }
 };
 
-// ---- Dialogue (PLACEHOLDER) ----
+// ---- Dialogue ----
 // Johr is quirky, makes plant puns, and tries to lighten the mood.
 // Ashala is endlessly curious and wants to push the boundaries of what is known, even when it gets her into trouble.
 // pair: plays when both travel together. solo: when one goes alone. Each line is [speaker id, text].
@@ -693,9 +712,60 @@ const DIALOGUE = {
     [['johr', 'Only a few more steps. The desert will grow on us.'], ['ashala', 'It is not growing anything.'], ['johr', 'Give it time. I am a very patient gardener.']],
     [['ashala', 'I want to see how far the Veiled Desert goes before it stops being the Veiled Desert.'], ['johr', 'Before the food runs out, I hope.'], ['ashala', 'Ask me again when we find the edge.']]
   ],
-  // conversations for the other pairs (PLACEHOLDER). A team of three uses the conversations of two of its members.
+  // conversations for the other pairs. A team of three uses the conversations of two of its members.
   // Ronan is gritty and awkward after many cycles alone, and now and then tells of the things he has hunted.
   pairs: {
+    // Coreek speaks with care, with clicks between her words; she does not joke much but likes company. (PLACEHOLDER lines)
+    'johr+coreek': [
+      [['johr', 'How are you finding Seneo?'], ['coreek', 'Warm. Tk. Very warm.'], ['johr', 'This is a cool spell.'], ['coreek', 'Tk-tk. Then I will melt.']],
+      [['coreek', 'That plant. Tk. Is it food?'], ['johr', 'Only if you are very patient with the spines.'], ['coreek', 'On the ice we were patient with everything.']],
+      [['johr', 'I could tell you a joke, if you like.'], ['coreek', 'Tell it. I will listen. I may not laugh.'], ['johr', 'That is the most honest audience I have had.']]
+    ],
+    'ashala+coreek': [
+      [['ashala', 'Nobody I know has charted the Umbral Side. What is out there?'], ['coreek', 'Ice. Wind. Tk. Voices, if you know how to hear.'], ['ashala', 'Teach me to hear them.'], ['coreek', 'Be quiet first. That is the hard part, for you.']],
+      [['coreek', 'This walking. Tk. It is like when I was small.'], ['ashala', 'Did your family keep maps?'], ['coreek', 'We kept each other. That was the map.']],
+      [['ashala', 'Do you mind the cold wind as much as I do?'], ['coreek', 'There has been no cold wind here. Not once.'], ['ashala', 'We are going to disagree about this for a very long time.']]
+    ],
+    'yann+coreek': [
+      [['yann', 'A miner! I was a miner. We are practically family.'], ['coreek', 'Tk. Did they pay you?'], ['yann', 'In platinum and complaints.'], ['coreek', 'Then you were paid better than me.']],
+      [['yann', 'Smile, my friend! The road is lovely.'], ['coreek', 'I am glad. Tk. This is my glad face.'], ['yann', 'A magnificent face. I will learn to read every inch of it.']],
+      [['coreek', 'Your arms. Tk. The stone clicks when you walk.'], ['yann', 'Does it? What does it say?'], ['coreek', 'That you talk too much.'], ['yann', 'Marvelous! It knows me.']]
+    ],
+    'ronan+coreek': [
+      [['coreek', 'Something follows the ridge. Tk. Four feet.'], ['ronan', 'Heard it a while back.'], ['coreek', 'Good. It is nice, not to be the only one listening.']],
+      [['ronan', 'You see all right out here?'], ['coreek', 'Poorly. The sun is loud.'], ['ronan', 'Walk behind me. I make decent shade.']],
+      [['ronan', 'Cycles on my own. You?'], ['coreek', 'Long enough. Tk. I did not care for it.'], ['ronan', '...Nor did I.']]
+    ],
+    'lukas+coreek': [
+      [['lukas', 'Coreek! What is the best thing you have ever eaten?'], ['coreek', 'Tk. Anything, after three days of nothing.'], ['lukas', 'Then you will love my pockets.']],
+      [['lukas', 'Can you do the clicking again? I want to learn it.'], ['coreek', 'Tk. Tk-tk.'], ['lukas', 'Tk-tk-tk!'], ['coreek', 'You have just asked for my boots.']],
+      [['coreek', 'You are damp.'], ['lukas', 'Not nearly enough!'], ['coreek', 'On the ice, that would end you. Tk. Be glad of this warm place.']]
+    ],
+    // Ulnora is a bit stuck-up and wants attention, but knows she has to stay hidden; not mean, not kind. (PLACEHOLDER lines)
+    'johr+ulnora': [
+      [['ulnora', 'You are burnt.'], ['johr', 'I am sun-kissed.'], ['ulnora', 'It kissed you far too hard. Stand over there, people will look.']],
+      [['johr', 'Would you like to see a very good leaf?'], ['ulnora', 'I have seen gardens you could not imagine.'], ['johr', 'Did any of them have this leaf?'], ['ulnora', '...Show me.']]
+    ],
+    'ashala+ulnora': [
+      [['ashala', 'Tell me about the Kingdom of Chol.'], ['ulnora', 'Keep your voice down.'], ['ashala', 'There is nobody here.'], ['ulnora', 'Then keep it down for practice.']],
+      [['ulnora', 'You may put me on your map, if you like. Something tasteful.'], ['ashala', 'I thought you were in hiding.'], ['ulnora', '...A small symbol, then.']]
+    ],
+    'yann+ulnora': [
+      [['yann', 'Those amber spheres! What would you take for one?'], ['ulnora', 'More than you have ever held.'], ['yann', 'I have held a great deal, my dear. Mostly my own beard.']],
+      [['ulnora', 'People in Seneo do not seem to notice me.'], ['yann', 'Wonderful! You wanted to hide.'], ['ulnora', 'I wanted them to notice that I was hiding.']]
+    ],
+    'ronan+ulnora': [
+      [['ulnora', 'An alchemist, are you? Who trained you?'], ['ronan', 'Hunger. Teeth. A few bad castings.'], ['ulnora', 'I had the finest teachers in Chol.'], ['ronan', 'Did they teach you to run?'], ['ulnora', '...I taught myself that.']],
+      [['ronan', 'Your casting. Ever had one go wrong?'], ['ulnora', 'Certainly not.'], ['ronan', 'Good. Keep it that way.']]
+    ],
+    'lukas+ulnora': [
+      [['lukas', 'Your headband is so shiny! I love it.'], ['ulnora', 'Naturally. You may admire it a little longer.']],
+      [['lukas', 'Are you hungry? I saved you half.'], ['ulnora', 'I do not eat from pouches.'], ['lukas', 'It is a very clean pouch.'], ['ulnora', '...Do not tell anyone.']]
+    ],
+    'coreek+ulnora': [
+      [['coreek', 'Amber. Tk. I know that color.'], ['ulnora', 'It is very fine amber.'], ['coreek', 'Someone dug it, in the dark, for little pay.'], ['ulnora', '...I never asked who.']],
+      [['ulnora', 'You will not tell anyone from Chol about me.'], ['coreek', 'Tk. I do not wish to meet anyone from Chol.'], ['ulnora', 'You have met me.'], ['coreek', 'You ran too.']]
+    ],
     'johr+ronan': [
       [['johr', 'So, what did you farm all those cycles?'], ['ronan', 'Whatever paid.'], ['johr', 'And what did you enjoy farming?'], ['ronan', '...Nobody has asked me that. Onions. They keep quiet.']],
       [['ronan', 'Once dug a thing out of a chasm wall. Thought it was a root.'], ['johr', 'Was it a root?'], ['ronan', 'Roots do not bite.'], ['johr', 'You have not met some of my cuttings.']],
@@ -726,7 +796,7 @@ const DIALOGUE = {
       [['yann', 'You should have seen my face when I joined the Wayfarers. Everyone froze.'], ['ashala', 'Because you are a Dwarf?'], ['yann', 'Because I am older than the furniture. I told them to sit. They did.']],
       [['ashala', 'You are very cheerful for someone with shards of stone in his arms.'], ['yann', 'What else would I be? I have friends, a road, and a pair of very sparkly arms. The stone is just company.']]
     ],
-    // Lukas is cheerful, loves new people and new food, is used to rain, and keeps souvenirs in his packs (PLACEHOLDER lines)
+    // Lukas is cheerful, loves new people and new food, is used to rain, and keeps souvenirs in his packs
     'johr+lukas': [
       [['lukas', 'Johr! Is this one tasty?'], ['johr', 'It is a cactus.'], ['lukas', 'That is not a no.'], ['johr', 'It is a very pointed no.']],
       [['johr', 'What is in the third pouch on the left?'], ['lukas', 'Seeds! A kind stranger gave me some. I have forgotten which stranger. And which seeds.'], ['johr', 'May I plant one? I love a mystery with roots.']],
@@ -753,7 +823,21 @@ const DIALOGUE = {
     ]
   },
   solo: {
-    lukas: [   // PLACEHOLDER lines, about the desert (there is no other place yet)
+    coreek: [   // PLACEHOLDER lines
+      [['coreek', 'Warm. Tk. Even the stones here are warm.']],
+      [['coreek', 'Walking again. Tk-tk. My family walked like this.']],
+      [['coreek', 'Hush. Something small, under that rock. I hear it. Tk.']],
+      [['coreek', 'Seneo is very warm. People say the fog is cool. Tk. It is not.']],
+      [['coreek', 'As a child I counted steps on the ice. Tk. Here I count them on stone.']]
+    ],
+    ulnora: [   // PLACEHOLDER lines
+      [['ulnora', 'I used to be carried over ground like this. Carried.']],
+      [['ulnora', 'Nobody is watching. Which is good. Obviously. It is just very dull.']],
+      [['ulnora', 'My amber is the finest you will ever see. Not that I should be showing it.']],
+      [['ulnora', 'Is this dust? On my sleeve? Intolerable.']],
+      [['ulnora', 'If anyone asks, you have never seen me. If anyone asks nicely, I was wonderful.']]
+    ],
+    lukas: [   // about the desert (there is no other place yet)
       [['lukas', 'No rain yet. Not a drop. I am starting to take it personally.']],
       [['lukas', 'A new pebble! It can live in the blue pouch with the other pebbles.']],
       [['lukas', 'Fog! Hello, old friend. You are the closest thing to home out here.']],
@@ -762,7 +846,7 @@ const DIALOGUE = {
       [['lukas', 'This pouch has a button from Seneo, a fish hook and half a sweet. The sweet is for emergencies.']],
       [['lukas', 'A lizard with dew on its back. Clever. I just carry a flask. Four flasks.']]
     ],
-    ronan: [   // PLACEHOLDER lines
+    ronan: [
       [['ronan', 'Something with too many legs passed through here. Not long ago, either.']],
       [['ronan', 'Open sky. Still not used to it.']],
       [['ronan', 'That shell would grind into a fine powder. Pity there is no one still wearing it.']],
@@ -791,12 +875,14 @@ const DIALOGUE = {
       [['ashala', 'If something up ahead can eat a surveyor, I would like it noted. In detail.']]
     ]
   },
-  // the Seneo shopkeeper (PLACEHOLDER lines)
+  // the Seneo shopkeeper
   shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
-    lukas: ['Does anyone want a snack? I have eleven.', 'I found the nicest spoon today. Look at it!', 'So dry in here. Lovely people, though.', 'New friends! New food! What a good start.', 'If you need anything at all, it is in one of my pouches. Probably.'],   // PLACEHOLDER lines
-    ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.', 'Is this where people... chat? Fine. Nice floor.', 'Kept a beast\'s tooth once, long as my forearm. Made a good doorstop.', 'You can stop looking. I washed.'],   // PLACEHOLDER lines
+    coreek: ['Tk. So warm in here.', 'It is good, to hear others in the room.', 'I opened the window. It became warmer. Tk.', 'Ask me to go out. I like the walking.'],   // PLACEHOLDER lines
+    ulnora: ['This will do. For now.', 'Was that someone at the door? I am not here.', 'Is nobody going to ask about my headband?', 'I have slept in finer rooms. I have also slept in worse, lately.'],   // PLACEHOLDER lines
+    lukas: ['Does anyone want a snack? I have eleven.', 'I found the nicest spoon today. Look at it!', 'So dry in here. Lovely people, though.', 'New friends! New food! What a good start.', 'If you need anything at all, it is in one of my pouches. Probably.'],
+    ronan: ['Do not touch that jar. Or that one.', 'Too bright in here. I will manage.', 'It has been a while since I had a proper workbench.', 'Is this where people... chat? Fine. Nice floor.', 'Kept a beast\'s tooth once, long as my forearm. Made a good doorstop.', 'You can stop looking. I washed.'],
     johr: ['Tree melon rind and dried yarrow. Someone take a sniff.', 'Remind me to water the windowsill. And myself.', 'Let us branch out today!', 'Where to? I am rooting for somewhere green.'],
     yann: ['Hello, everyone! Who needs a smile? I have plenty.', 'Do not mind the staring. I do not. It keeps me spry at my age.', 'Anyone here tinkering with magick? Tell me everything!', 'I have been alive so long, my wrinkles have wrinkles.'],    ashala: ['This stretch of coast is wrong. I will fix it.', 'Do not lean on the table. The ink is wet.', 'A blank space on the map. That is practically an invitation.', 'I could sleep. Or I could go somewhere nobody has been.']
   }
@@ -831,6 +917,8 @@ const TECH = [
     text: 'Advancing alchemical knowledge grants the ability to turn one material into another. While the alchemists of the lab only have a basic grasp of this capability, it can be used to some effect.' },
   { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 208, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
     text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },
+  { id: 'deepminer', name: 'Deep Miner', cost: 3, needs: 'rare', x: 208, y: 156, effect: 'Coreek joins the Wayfarers.', joins: 'coreek',
+    text: 'Rumors of someone who used to work the exclusive amber mine of Chol are circulating around. Piecing together the rumors may uncover this individual.' },
   { id: 'contract', name: 'Trade Contract', cost: 3, needs: 'yann', x: 206, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
     text: 'Word of the Wayfarers has brought in requests from those seeking items from out in the world.' },
   { id: 'tier2', name: 'Advance Further', cost: 8, needs: 'advance', x: 28, y: 112, effect: 'Tier II upgrades.',

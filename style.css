@@ -41,6 +41,20 @@ main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; padding:
 .scenebtn { position: absolute; right: 2.5%; bottom: 4%; font-family: var(--pixel); font-size: clamp(12px, calc(var(--s, 2) * 6px), 18px); padding: .35em 1em; background: var(--amber); color: var(--ink); border: 2px solid var(--ink); box-shadow: inset 0 -3px 0 var(--amber-dk), inset 0 2px 0 #f7d27a; cursor: pointer; }
 .scenebtn:hover { filter: brightness(1.08); }
 .scenebtn.left { left: 2.5%; right: auto; }
+.scenebtn.mid { left: 50%; right: auto; transform: translateX(-50%); }
+/* the Trade Contract banner hanging at the bottom left of the market picture */
+.banner { position: absolute; left: 2.5%; bottom: 3%; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: .35em .9em .8em; background: var(--emerald); color: var(--cream); border-top: 3px solid var(--amber); font-family: var(--pixel); font-size: clamp(10px, calc(var(--s, 2) * 4.5px), 15px); line-height: 1.15; white-space: nowrap; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - .6em), 0 100%); }
+.banner small { font-size: .8em; color: var(--amber); text-transform: uppercase; letter-spacing: 1px; }
+.banner .ico { width: 1.3em; height: 1.3em; vertical-align: -0.3em; }
+.banner i { font-style: normal; color: var(--amber); }
+.bub.who-coreek { border-color: #8a4a22; }
+b.who-coreek { color: #f09a5a; font-family: var(--pixel); }
+.bub.who-ulnora { border-color: #2c3870; }
+b.who-ulnora { color: #9aaaf0; font-family: var(--pixel); }
+/* Ulnora's Amber Mage: how many Alchemical Ingredients to spend on this event */
+.amber { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 10px; background: var(--surface2); border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--amber-dk); font-family: var(--pixel); font-size: 14px; }
+.amber > span { flex: 1 1 10em; }
+.amber b { font-weight: normal; color: var(--amber); min-width: 6em; text-align: center; }
 .uprow small { display: block; font-family: Lora, serif; color: var(--muted); font-size: 13px; }
 .uptabs { display: flex; gap: 2px; margin-top: 10px; border-bottom: 3px solid var(--amber); }
 /* rows in the sell and make-room windows */

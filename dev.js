@@ -62,12 +62,25 @@ if (DEV) (function () {
     done('Ronan has left (recruit them again from the event).');
   }
 
+  // ---- Ulnora, who turns up at the front door ----
+  function doorUlnora() {
+    if (CHAR_ORDER.includes('ulnora')) { toast('Ulnora has already joined.'); return; }
+    S.visit = { day: todayKey(), who: 'ulnora' }; screen = 'hall'; done('Ulnora is at the front door.');
+  }
+  function removeUlnora() {
+    if (S.exp && S.exp.team.includes('ulnora')) { toast('Ulnora is on a trip. Finish it first.'); return; }
+    if (S.crew) delete S.crew.ulnora; const i = CHAR_ORDER.indexOf('ulnora'); if (i >= 0) CHAR_ORDER.splice(i, 1);
+    S.visit = { day: todayKey(), who: null };
+    done('Ulnora has left.');
+  }
+
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
     S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.haggle = ''; S.firstTrip = '';
     for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; if (S.cond[id].n) delete S.cond[id].n.tired; }
-    dailyBonus(); ensureShop();
+    S.visit = { day: '', who: null };
+    dailyBonus(); ensureVisitor(); ensureShop();
     done('A new day: shop restocked, bath, net and Hardy reset, Tired and Ashamed gone.');
   }
 
@@ -91,6 +104,7 @@ if (DEV) (function () {
       <h3>Unlocks</h3>
       <div class="devrow"><button class="ghost small" id="dvUnlock">Research everything</button><button class="ghost small" id="dvLock">Lock all research</button><button class="ghost small" id="dvUps">Remove all upgrades</button></div>
       <div class="devrow"><button class="ghost small" id="dvAddRonan">Add Ronan</button><button class="ghost small" id="dvNoRonan">Remove Ronan</button></div>
+      <div class="devrow"><button class="ghost small" id="dvDoor">Ulnora at the door</button><button class="ghost small" id="dvNoUlnora">Remove Ulnora</button></div>
       <h3>Reefs and items</h3>
       <div class="devrow"><button class="ghost small" data-dvreefs="10">+10 Reefs</button><button class="ghost small" data-dvreefs="100">+100 Reefs</button><button class="ghost small" id="dvZero">0 Reefs</button></div>
       <div class="devrow"><button class="ghost small" id="dvIng">+20 Ingredients</button><button class="ghost small" id="dvLab">Lab ready</button></div>
@@ -121,6 +135,7 @@ if (DEV) (function () {
     on('dvFinish', finishNow); on('dvTest', testEvent);
     on('dvUnlock', unlockAll); on('dvLock', lockAll);
     on('dvAddRonan', addRonan); on('dvNoRonan', removeRonan);
+    on('dvDoor', doorUlnora); on('dvNoUlnora', removeUlnora);
     on('dvUps', () => done((S.up = {}, 'All upgrades removed.')));
     for (const b of document.querySelectorAll('[data-dvreefs]')) b.onclick = () => { S.reefs += +b.dataset.dvreefs; save(); renderLive(true); };
     on('dvZero', () => { S.reefs = 0; save(); renderLive(true); });

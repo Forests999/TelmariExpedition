@@ -324,6 +324,73 @@ const PIX = {
       ];
     },
   },
+  // Coreek: Umbral human (very pale, pale irises over pinhole pupils, a sensing gland under each eye), head shaven short,
+  // rusty orange and brown clothes, and a wooden staff taller than her shoulder.
+  coreek: {
+    pal: {
+      S: '#f0eaee', s: '#d8ccd6', k: '#aa9aac', E: '#241e2c', I: '#bcd0e4', g: '#c892a6', h: '#b2a6ae', e: '#d4bac4',
+      T: '#d0702e', t: '#aa5624', u: '#7c3e22', B: '#7e5636', b: '#5c3e28', o: '#3e2a1c', G: '#e0b060',
+      W: '#b4845a', w: '#7a5232', N: '#6a5040', n: '#523c30', X: '#6a4830', x: '#43301f', z: '#2a1c14',
+    },
+    layers(f, bl) {
+      const { b, liftA, liftB, apart } = pixWalk(f);
+      return [
+        pixLeg(-3 - apart, -5, ['nn', 'nn', 'nn'], ['XXx', 'xxz'], liftA),
+        pixLeg(1 + apart, -5, ['NN', 'NN', 'NN'], ['XXX', 'xxz'], liftB),
+        { x: -3, y: -13 + b, rows: ['ubSSbT', 'utbbTT', 'uttTBT', 'uttTTT', 'bbBGBb', 'utTTTT', 'utTTtT', 'obBBBb'] },   // rusty tunic, brown wrap and belt
+        pixArm(-5, -13 + b, 'ob', 5, 'sS', liftB ? 1 : 0),
+        pixArm(3, -13 + b, 'bB', 5, 'sS', liftA ? 1 : 0),
+        { x: -5, y: -23 + b, rows: [                                                                          // shaven head
+          '..khhhhk..',
+          '.khhhhhhh.',
+          'khhhhhhhhh',
+          'khhhShhhSh',
+          'khhSSSSSSS',
+          'khsSSSSSSS',
+          'kssS' + (bl ? 'S' : 'I') + 'SS' + (bl ? 'S' : 'I') + 'SS',
+          'kesS' + (bl ? 'k' : 'E') + 'SS' + (bl ? 'k' : 'E') + 'SS',
+          '.ksSgSSgSs',
+          '..kssssss.'] },
+        { x: 5, y: -26 + b, rows: ['WW.', 'WWw', '.w.'].concat(Array(21).fill('.w.'), ['.w.'].slice(0, 1 - b)) },   // the staff
+        { x: 5, y: -9 + b, rows: ['sS'] },                                                                      // her hand around it
+      ];
+    },
+  },
+  // Ulnora: Solian human alchemist from the Kingdom of Chol. Dark hair tied back under a headband set with amber spheres,
+  // navy blue clothes with brown accents, and a belt with more small amber spheres.
+  ulnora: {
+    pal: {
+      S: '#b88056', s: '#9c6842', k: '#764c30', E: '#1a1018',
+      H: '#4a3040', h: '#2e1a28', j: '#180c16',
+      T: '#41549a', t: '#2e3c76', u: '#202a56', B: '#8a5a34', b: '#643e24',
+      A: '#f6ae2c', a: '#fff0b4', y: '#c4761c',
+      N: '#3a3e5a', n: '#2c3048', X: '#7a4a2a', x: '#4a2c1c', z: '#2e1a12',
+    },
+    layers(f, bl) {
+      const { b, liftA, liftB, apart } = pixWalk(f);
+      const eye = bl ? 'k' : 'E';
+      return [
+        { x: -7, y: -19 + b, rows: ['.hh', 'hHh', 'hHh', 'jh.', '.j.'] },                                       // hair tied back
+        pixLeg(-3 - apart, -5, ['nn', 'nn', 'nn'], ['XXx', 'xxz'], liftA),
+        pixLeg(1 + apart, -5, ['NN', 'NN', 'NN'], ['XXX', 'xxz'], liftB),
+        { x: -3, y: -13 + b, rows: ['ubSSBT', 'utbBTT', 'uttTTT', 'uttTTT', 'bAbaAb', 'utTBTT', 'uttBtT', 'bbBBBb'] },   // navy tunic, amber spheres on the belt
+        pixArm(-5, -13 + b, 'ut', 5, 'sS', liftB ? 1 : 0),
+        pixArm(3, -13 + b, 'tT', 5, 'sS', liftA ? 1 : 0),
+        { x: -5, y: -9 + b, rows: ['bB'] }, { x: 3, y: -9 + b, rows: ['bB'] },                                  // brown cuffs
+        { x: -5, y: -23 + b, rows: [                                                                          // head: the headband with its amber spheres
+          '..jhhhhj..',
+          '.jhHHHHHj.',
+          'bBaBBaBBaB',
+          'bAyBAyBAyB',
+          'jhhSSShhSh',
+          'jhsSSSSSSS',
+          'jhsS' + eye + 'SS' + eye + 'S',
+          'jhsS' + eye + 'SS' + eye + 'S',
+          '.jsSSSSSSs',
+          '..kssssss.'] },
+      ];
+    },
+  },
   // The shop's trader (PLACEHOLDER look), seen straight from the front behind the counter: only the upper body, y = 0 is
   // the counter top. A long brown bob, a golden flower, a cream pull tunic with a gem at the neckline and a leather apron,
   // hands resting on the counter. Drawn at triple size since the shop is a close-up (drawShop). Does not walk or bob.
@@ -427,7 +494,7 @@ function drawPix(c, id, x, y, f, bl, face) {
   if (face < 0) { c.save(); c.translate(x, 0); c.scale(-1, 1); c.drawImage(sp.cv, -sp.ox, y - sp.oy); c.restore(); }
   else c.drawImage(sp.cv, x - sp.ox, y - sp.oy);
 }
-const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21], ronan: [-7, -24, 14, 24], lukas: [-9, -23, 16, 23] };
+const HITBOX = { johr: [-7, -24, 13, 24], ashala: [-8, -27, 15, 27], yann: [-7, -21, 14, 21], ronan: [-7, -24, 14, 24], lukas: [-9, -23, 16, 23], coreek: [-6, -26, 15, 26], ulnora: [-7, -23, 14, 23] };
 // o.k = size (the hall draws people smaller than the desert does)
 const CHAR_INK = { ink: INK };
 function drawChar(c, id, x, y, o) {
@@ -530,7 +597,7 @@ function icon(k) { return `<img class="ico" src="${ICONS[k]}" alt="">`; }
 // k = how big people are drawn in the hall (smaller than in the desert, so the rooms feel roomy).
 // screen = the small window in the upper room. slots = where the 5 stored items sit on the shelf.
 const HALL = { horizon: 150, x0: 84, x1: 236, k: 1, floors: [{ feet: 166, min: 112, max: 190 }, { feet: 106, min: 98, max: 170 }], bed: 178,
-  screen: { x: 149, y: 82, w: 22, h: 14 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149], [199, 121]] };   // the 7th sits on top of the shelf
+  screen: { x: 149, y: 82, w: 22, h: 14 }, door: { x: 245, feet: 170 }, slots: [[199, 135], [209, 135], [219, 135], [199, 149], [209, 149], [219, 149], [199, 121]] };   // the 7th sits on top of the shelf
 // The Umaer map on the wall of the ground floor, simplified to pixels (56x24).
 // 0 = deep water, 1 = shallow water, 3 = lowland, 4 = hills, 5 = mountains
 const MAP_ROWS = [
@@ -659,6 +726,10 @@ function paintHallBG() {
   // outer walls (the left one catches the sun)
   fillTex(c, x0, 55, 4, 115, '#efe4c8', 'plaster', { seed: 82 }); R(c, x0, 55, 1, 115, '#fff8e4');
   fillTex(c, x1 - 4, 55, 4, 115, '#cfc2a4', 'plaster', { seed: 83 }); R(c, x1 - 1, 55, 1, 115, '#a89a80');
+  // the front door, in the wall that faces the city: a dark wooden door, a small emerald awning and a step
+  R(c, x1 - 5, 139, 6, 31, '#5a3a22'); R(c, x1 - 4, 140, 4, 30, '#4a2c1c'); R(c, x1 - 4, 140, 1, 30, '#6e4a2c'); R(c, x1 - 1, 155, 1, 2, '#e8a33d');
+  R(c, x1 - 1, 135, 9, 2, '#2d7a5c'); R(c, x1 - 1, 137, 11, 2, '#1F5A45'); R(c, x1 + 8, 139, 2, 1, '#e8c36a');
+  R(c, x1, 168, 7, 2, '#a89a80'); R(c, x1, 168, 7, 1, '#e8d8b0');
   // upper floor: plum wallpaper with a faint stripe and a little pattern, a dark crown at the top
   fillTex(c, x0 + 4, 55, w - 8, 51, '#5d3f52', 'plaster', { light: 'bottom', grain: 0.5, seed: 84 });
   for (let x = x0 + 8; x < x1 - 4; x += 8) { R(c, x, 58, 1, 48, '#694a5e'); for (let y = 62; y < 104; y += 8) R(c, x + 4, y + ((x >> 3) & 1) * 4, 1, 1, '#7a5870'); }
@@ -747,10 +818,16 @@ function drawHallLive(c, t) {
   // stored items sit on the storage shelf
   mainSpots().map(i => S.store[i]).forEach((name, i) => { const s = HALL.slots[i]; if (s && ICON_CV[name]) c.drawImage(ICON_CV[name], s[0] - 1, s[1] - 1); });
 }
+// a bobbing "!" over someone waiting at the front door
+function drawVisitorMark(c, x, y, t) {
+  const o = Math.round(Math.sin(t * 0.005));
+  R(c, x - 2, y - 8 + o, 5, 10, INK);
+  R(c, x - 1, y - 7 + o, 3, 5, '#ffd86b'); R(c, x - 1, y - 1 + o, 3, 2, '#ffd86b');
+}
 // Someone resting in bed: head on the pillow, a lump under the blanket, and z's floating up
 function drawSleeper(c, id, t) {
-  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a', ronan: '#6a4a30', lukas: '#c8823a' }[id];
-  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f', ronan: '#4a3428', lukas: '#d6c4d0' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c', ronan: '#eed8c8', lukas: '#f1e3e3' }[id];   // Lukas has no hair
+  const bx = HALL.bed, col = { johr: '#5f9e8a', ashala: '#6a62b8', yann: '#8a4a3a', ronan: '#6a4a30', lukas: '#c8823a', coreek: '#aa5624', ulnora: '#2e3c76' }[id];
+  const hair = { johr: '#7a5230', ashala: '#1c1220', yann: '#c2553f', ronan: '#4a3428', lukas: '#d6c4d0', coreek: '#b2a6ae', ulnora: '#2e1a28' }[id], skin = { johr: '#f3dccb', ashala: '#a8714a', yann: '#c0906c', ronan: '#eed8c8', lukas: '#f1e3e3', coreek: '#f0eaee', ulnora: '#b88056' }[id];   // Lukas has no hair
   drawParts(c, [[bx + 2, 92, 6, 5, skin], [bx + 2, 92, 6, 2, hair], [bx + 7, 95, 15, 4, col]], 0, 0, 1);
   if (id === 'lukas') { R(c, bx + 1, 95, 2, 2, '#e86a8a'); R(c, bx + 8, 94, 2, 2, '#e86a8a'); }   // his gills
   if (id === 'johr') { R(c, bx + 3, 90, 2, 2, '#5a4cb8'); R(c, bx + 4, 91, 1, 1, '#f2c84a'); }
