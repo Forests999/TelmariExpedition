@@ -32,6 +32,9 @@ const learned = tech => !!(S.tech || {})[tech];
 const soloist = team => learned('soloist') && team.length === 1 && team[0] === 'coreek';
 const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
 const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
+const CAMP_CUT = 5 * 60000;   // Campsite: time off a Chronicle
+const PADDING_CHANCE = 0.05;  // Leather Padding: chance to avoid Injured
+const INK_CHANCE = 0.5;       // Extra Ink: chance a Full Account brings back a Lore Fragment
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
 const BERRY_CUT = 0.1;         // Highland Berries: time off an expedition
 const PEPPER_COMBAT = 2;       // Ghost Pepper in a character's slot: +2 Combat (up to 10); eaten at the end, which leaves Itching
@@ -43,7 +46,7 @@ const EATEN = ['Ghost Pepper', 'Banjo Squash', 'Pico Berry'];   // foods a chara
 const WINE_ODDS = 0.10;       // Bottle of Red Wine opened during an event: added to the risky option
 const PEAR_PAY = 3;           // Blue Pear: Reefs for trading it away when the third option is chosen
 const RESTOCK_COST = 5;       // Restock upgrade: what a restock of the Shop costs
-const HARVEST_PER = 10;       // Ronan's Harvester: 1 Alchemical Ingredient per this many Reefs an expedition pays (rounded up)
+const HARVEST_PER = 10;       // Ronan's Harvester: 1 Alchemical Ingredient per this many Reefs an expedition pays (rounded down)
 const NET_USES = 2;           // Fishing Net: fish you can catch at the base per day
 const DAY_FREE_BATH = 1;      // Bath House: free soaks per day
 const BATH_PRICE = 5;         // Reefs for the first paid soak of a day; each one after costs 1 more
@@ -57,9 +60,9 @@ function fmt(ms) { ms = Math.max(0, Math.ceil(ms / 1000)); const h = Math.floor(
 // how long a trip really takes: its length, made longer by Tired stacks and shorter by Energetic characters on the team.
 // Expanded Cartography then takes time off the first one of the day, which can make it instant.
 const cartReady = () => has('cartography') && S.firstTrip !== todayKey();
-// Expanded Cartography and All-terrain Boots take fixed time off after that
+// Expanded Cartography, All-terrain Boots and Campsite take fixed time off after that
 function cutTrip(len, ms) {
-  const cut = (cartReady() ? CART_CUT : 0) + (has('boots') && len.id === 'short' ? 20000 : 0);
+  const cut = (cartReady() ? CART_CUT : 0) + (has('boots') && len.id === 'short' ? 20000 : 0) + (has('campsite') && len.id === 'long' ? CAMP_CUT : 0);
   return cut ? Math.max(1, ms - cut) : ms;   // 1 ms = instant (0 would break the progress bar)
 }
 const soloCut = (team, ms) => soloist(team) ? Math.max(1, Math.round(ms / 2)) : ms;
@@ -71,11 +74,13 @@ function berriesWork(team, carry) {
 }
 const berryFactor = (team, carry) => berriesWork(team, carry) ? 1 - BERRY_CUT : 1;
 // how many events a trip of this length can have for this team: [fewest, most]
-const eventRange = (len, team) => soloist(team) ? len.events.map(n => Math.ceil(n / 2)) : len.events;
+// Merchant Tales: one more event on a Campaign (added after Soloist has halved the number)
+const taleEvents = len => has('tales') && len.id === 'mid' ? 1 : 0;
+const eventRange = (len, team) => len.events.map(n => (soloist(team) ? Math.ceil(n / 2) : n) + taleEvents(len));
 // base pay = length x difficulty, plus the travel upgrades
 function basePay(len, dif, solo) {
   const n = Math.ceil(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0);
-  return solo ? Math.ceil(n / 2) : n;
+  return solo ? Math.floor(n / 2) : n;
 }
 function durText(ms) {
   if (ms < 1000) return 'Instant';
@@ -340,6 +345,7 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
   const pool = L.events.concat(dif.events || []);
   let nEnd = len.events[0] + Math.floor(r() * (len.events[1] - len.events[0] + 1));   // each trip length has its own range of events
   if (solo) nEnd = Math.ceil(nEnd / 2);   // Soloist
+  nEnd += taleEvents(len);   // Merchant Tales
   const explored = !test && learned('explorer') && team.includes('lukas') && r() < EXPLORER_CHANCE;
   if (explored) nEnd++;
   const picks = pickEvents(pool, nEnd, r);
@@ -527,7 +533,8 @@ function resolve(e, ev, i) {
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const shrugged = [];   // negative conditions ignored by Resilient Traveler
   const shrugs = (id, cond) => resists(id, cond) ? (shrugged.push({ id, cond }), true)
-    : cond === 'injured' && activeHeld(e, id).includes('Banjo Squash') && Math.random() < SQUASH_CHANCE ? (shrugged.push({ id, cond, by: 'Banjo Squash' }), true) : false;
+    : cond === 'injured' && activeHeld(e, id).includes('Banjo Squash') && Math.random() < SQUASH_CHANCE ? (shrugged.push({ id, cond, by: 'Banjo Squash' }), true)
+    : cond === 'injured' && has('padding') && Math.random() < PADDING_CHANCE ? (shrugged.push({ id, cond, by: 'Leather Padding' }), true) : false;
   const targets = (!o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a]).filter(id => !shrugs(id, o.cond));
   // some events hurt anyone who is Cursed (including a curse picked up earlier on this expedition)
   let hurt = [], more = '';
@@ -754,8 +761,8 @@ function finishTrip() {
     const p = activeHeld(e, id).includes('Pillow') && stacks(id, 'tired') < MAX_STACKS ? back.indexOf('Pillow') : -1;
     if (p >= 0) { if (id === 'ronan' && conserves(e, 'Pillow')) kept.push('Pillow'); else back.splice(p, 1); pillowed.push(id); } else tired.push(id);
   }
-  // Harvester: 1 Alchemical Ingredient for every 10 Reefs the expedition paid, rounded up (not if that character went missing)
-  const harvesters = e.team.filter(id => (CHARACTERS[id].ability || {}).name === 'Harvester' && !missing(id)), harvest = harvesters.length * Math.ceil(total / HARVEST_PER);
+  // Harvester: 1 Alchemical Ingredient for every 10 Reefs the expedition paid, rounded down (not if that character went missing)
+  const harvesters = e.team.filter(id => (CHARACTERS[id].ability || {}).name === 'Harvester' && !missing(id)), harvest = harvesters.length * Math.floor(total / HARVEST_PER);
   const rep = { harvest, harvesters, ing: T.ing + harvest, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: total, conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.shrugged = shrugged.concat(steady.map(id => ({ id, cond: 'tired' })));
   rep.kept = e.end.reduce((l, ev) => l.concat(ev.saved || [], ((ev.res && ev.res.kept) || []).filter(n => !(ev.saved || []).includes(n))), []).concat(kept);
@@ -763,6 +770,8 @@ function finishTrip() {
   rep.explored = !!e.explored; rep.solo = !!e.solo;
   // Merchant's Eye: Yann may bring a Rare Mineral home with him
   if (!len.tireless && learned('eye') && e.team.includes('yann') && !missing('yann') && Math.random() < EYE_CHANCE) { rep.eye = true; T.items['Rare Mineral'] = (T.items['Rare Mineral'] || 0) + 1; }
+  // Extra Ink: a Full Account may bring back a Lore Fragment
+  if (len.id === 'full' && has('ink') && Math.random() < INK_CHANCE) { rep.ink = true; T.items['Lore Fragment'] = (T.items['Lore Fragment'] || 0) + 1; }
   rep.amber = e.end.reduce((s, ev) => s + ((ev.res && ev.res.amber) || 0), 0);
   rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
@@ -889,6 +898,7 @@ function showReport(rep) {
   for (const id of rep.olives || []) rows.push(`<li>${icon('Olives')}<b>${CHARACTERS[id].short} resisted Tired</b> <small>The Olives kept ${CHARACTERS[id].short} going.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
   if (rep.eye) rows.push(`<li>${icon('Rare Mineral')}<b>Yann spotted a Rare Mineral</b> <small>Merchant's Eye</small></li>`);
+  if (rep.ink) rows.push(`<li>${icon('Lore Fragment')}<b>The team wrote down a Lore Fragment</b> <small>Extra Ink</small></li>`);
   if (rep.explored) rows.push(`<li>${icon('rest')}<b>Lukas led the team to an extra event</b> <small>Explorer</small></li>`);
   for (const n of rep.kept || []) rows.push(`<li>${icon(n)}<b>Ronan kept the ${esc(n)}</b> <small>Conservation</small></li>`);
   if (rep.wards) rows.push(`<li>${icon('ingredients')}<b>${ingText(WARD_COST)} spent</b> <small>Ward</small></li>`);
@@ -1155,7 +1165,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.53</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.54</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>

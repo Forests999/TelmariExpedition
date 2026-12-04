@@ -43,7 +43,7 @@ const CHARACTERS = {
     tags: { race: 'Dilucid Human', origin: ['Rasmali', 'Syana Empire'], occupation: 'Alchemist' },
     stats: { stamina: 4, intelligence: 6, combat: 4, charisma: 2 },
     bio: 'Ronan grew up in the chasms of Rasmali, a settlement of darkness and the monsters that lurk within. He was fortunate enough to learn how to hunt monsters and collect their strange anatomy for alchemical purposes. However, after one of his castings went wrong, swarms of monsters attacked the town. After many casualties and destruction, the town fended off the attack, but Ronan was banished from the town. He then spent many cycles farming away in small villages, but longs to hunt and experiment again.',
-    ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 1 Alchemical Ingredient for every 10 Reefs it paid (rounded up).' },
+    ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 1 Alchemical Ingredient for every full 10 Reefs it paid.' },
     ability2: { tech: 'conserve', name: 'Conservation', cost: 4, text: 'Whenever an item Ronan holds would be used up or lost, there is a 50% chance it is not.' },
     look: 'Wears brown clothes and a brown cloak, and looks a bit dirty and rugged.',
     floor: 1
@@ -66,7 +66,7 @@ const CHARACTERS = {
     stats: { stamina: 6, intelligence: 3, combat: 4, charisma: 1 },
     bio: 'Coreek was a nomad of the dark, Umbral Side of the world, never having a place to call home. After a disaster on the ice killed her family, Coreek traveled sunwards, hoping for a fresh start. She was eventually recruited by the Kingdom of Chol, utilizing her ability to work in dark conditions to mine vein amber for the Amber Mages. After some time, she realized she was being exploited and underpaid. Fleeing the amber mines, Coreek found herself in Seneo, wishing for a more fulfilling job.',
     ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any negative condition she would gain.' },
-    ability2: { tech: 'soloist', name: 'Soloist', cost: 3, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs and half the events (rounded up).' },
+    ability2: { tech: 'soloist', name: 'Soloist', cost: 3, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs (rounded down) and half the events (rounded up).' },
     look: 'Wears rusty orange and brown clothes, her head shaven short, and carries a wooden staff.',
     floor: 1
   },
@@ -179,22 +179,26 @@ const UPGRADES = [
   { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The Bath House gives 1 more free soak each day.' },
   { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
   { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
-  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 30, text: 'Injured wears off 5% sooner.' },
-  { id: 'studied', tier: 1, name: 'Well-studied', cost: 40, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
+  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 15, text: 'Injured wears off 5% sooner.' },
+  { id: 'studied', tier: 1, name: 'Well-studied', cost: 10, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
   { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
   { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
   { id: 'snack', tier: 1, name: 'Snack Pack', cost: 15, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
   { id: 'bookshelf', tier: 1, name: 'Bookshelf', cost: 80, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
   { id: 'shrine', tier: 1, name: 'Shrine', cost: 30, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
-  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 40, text: 'Survey expeditions take 20 s less.' },
+  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 30, text: 'Survey expeditions take 20 s less.' },
   { id: 'rations', tier: 1, name: 'Pack Rations', cost: 40, text: 'The team gains an extra satchel slot for food only.' },
   { id: 'charm', tier: 1, name: 'Lucky Charm', cost: 40, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
-  { id: 'restock', tier: 1, name: 'Restock', cost: 30, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
+  { id: 'restock', tier: 1, name: 'Restock', cost: 20, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
   { id: 'luckycatch', tier: 1, name: 'Lucky Catch', cost: 10, text: 'Each Fish has a 50% chance to sell for 2 Reefs.' },
   { id: 'rarecatch', tier: 2, name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
   { id: 'piles', tier: 1, name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
   { id: 'excess', tier: 1, name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
-  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 10, text: 'After a Campaign, each Missing character has a 15% chance to return.' }
+  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 10, text: 'After a Campaign, each Missing character has a 15% chance to return.' },
+  { id: 'ink', tier: 1, name: 'Extra Ink', cost: 75, needs: 'packs', text: 'A completed Full Account has a 50% chance to bring back a Lore Fragment.' },
+  { id: 'padding', tier: 1, name: 'Leather Padding', cost: 10, text: 'Each character has a 5% chance to avoid Injured when they would get it.' },
+  { id: 'tales', tier: 1, name: 'Merchant Tales', cost: 40, text: 'Campaigns have 1 more event.' },
+  { id: 'campsite', tier: 1, name: 'Campsite', cost: 30, text: 'Chronicle expeditions take 5 min less.' }
 ];
 
 // ---- Locations ----
@@ -221,7 +225,7 @@ const LOCATIONS = {
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2], tireless: true },
-      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 4,  events: [3, 5] },
+      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [3, 5] },
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [5, 7], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [7, 9], rescues: true, tech: 'packs' }
     ],
