@@ -16,9 +16,8 @@ Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://fore
 - v0.38 added Olive Farm, Riverside Meal, Grateful Town (Haven River), Loose Scree, Rasmali Merchant and Shrine of the Origin Gods (location-wide); there are now 38 events (28 location-wide, 10 Haven River). The owner removed the Drying Olives draft. New rules: an event's `cursedHurt` injures Cursed characters (`res.hurt`), and a result's `lead` (`S.lead`) gives Village Alchemist 40% extra chance on the next expedition. Olives and Fermented Fungi now come from events.
 - The owner may scrap difficulties and wants locations and regions as the theming. Lukas's sprite colors are PLACEHOLDER (except the very pale, almost translucent Anphian skin, which is the owner's).
 - Coreek's and Ulnora's dialogue lines (solo, hall, pair conversations) are new PLACEHOLDER text awaiting the owner's review. Their sprites follow the owner's descriptions; Ulnora's hair and the front door she waits at are Claude's choice.
-- The planner sheet does not have v0.39 yet (Coreek, Ulnora, the Deep Miner node, the Umbral Human and Kingdom of Chol tags, the "Origins" and "Role" names).
 - Fish can only be sold.
-- Tier III has no upgrades yet, and its research (15 Lore Fragments) cannot be paid with today's storage; the owner knows and will add what is needed. The planner sheet is up to date through v0.38 (not v0.39) (upgrades are listed on its Rules tab, library research on its Nodes tab); its Events tab still says "Veiled Desert Lowlands (all difficulties)" in the "where" dropdown, and its Difficulties tab keeps that name.
+- Tier III has no upgrades yet, and its research (15 Lore Fragments) cannot be paid with today's storage; the owner knows and will add what is needed. The planner sheet is up to date through v0.39 (upgrades are listed on its Rules tab, library research on its Nodes tab); its Events tab still says "Veiled Desert Lowlands (all difficulties)" in the "where" dropdown, and its Difficulties tab keeps that name.
 - Phone-sized play has had little testing.
 - The save lives only in one browser.
 
