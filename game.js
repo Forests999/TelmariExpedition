@@ -173,7 +173,7 @@ const MAX_STACKS = 5;          // most stacks of Tired or Injured one character 
 const TIRED_STEP = 0.10;       // each Tired stack (on anyone on the team) makes an expedition 10% longer
 const ENERGY_STEP = 0.10;      // each Energetic character on the team makes the next expedition 10% shorter
 const INSPIRED_ODDS = 0.10;    // each Inspired character on the team adds this to the risky option of the next event
-const BONDED_ODDS = 0.05;      // Bonded: adds this to the risky option of the next event (once for the whole team)
+const BONDED_ODDS = 0.03;      // each Bonded character on the team adds this to the risky option of every event until the expedition ends
 const CHEER_CHARISMA = 1;      // Cheerful: +1 Charisma (up to 10) until the day ends
 const ITCH_LOSS = 1;           // Itching: lose this much Charisma (never below 1) until a soak in the Bath House
 // conditions an event gives the moment the choice is made, so they count for the events still to come on that trip
@@ -218,7 +218,7 @@ function condDesc(id, k) {
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
     energetic: `The next expedition this character goes on takes ${Math.round(ENERGY_STEP * 100)}% less time. Every Energetic character on the team adds to this. Used up when the expedition sets out.`,
     inspired: `Adds ${Math.round(INSPIRED_ODDS * 100)}% to the risky option of the next event. Every Inspired character on the team adds to this. Used up by that event, whatever is chosen.`,
-    bonded: `Adds ${Math.round(BONDED_ODDS * 100)}% to the risky option of the next event, once for the whole team. Used up by that event, whatever is chosen.`,
+    bonded: `Adds ${Math.round(BONDED_ODDS * 100)}% to the risky option of every event on an expedition. Every Bonded character on the team adds to this. Wears off when the expedition ends.`,
     cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
     cursed: 'Tags give no benefit, and the leftmost item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
@@ -483,8 +483,8 @@ function riskInfo(ch, team, e, ev) {
   }
   // Inspired characters add to the next event's odds. It is not a tag, so the whole trip team counts (Cursed or not).
   for (const id of (e || S.exp).team) if (conds(id).inspired) { chance += INSPIRED_ODDS; active.push({ add: INSPIRED_ODDS, need: 'Inspired', note: CHARACTERS[id].short + ' is fired up' }); }
-  // Bonded is shared: it counts once, however many of the team have it
-  if ((e || S.exp).team.some(id => conds(id).bonded)) { chance += BONDED_ODDS; active.push({ add: BONDED_ODDS, need: 'Bonded', note: 'the team is in step' }); }
+  // Bonded characters add to every event of the expedition (not a tag either)
+  for (const id of (e || S.exp).team) if (conds(id).bonded) { chance += BONDED_ODDS; active.push({ add: BONDED_ODDS, need: 'Bonded', note: CHARACTERS[id].short + ' is in step' }); }
   // each Unlucky character takes some off
   for (const id of (e || S.exp).team) if (conds(id).unlucky) { chance -= UNLUCKY_ODDS; active.push({ add: -UNLUCKY_ODDS, need: 'Unlucky', note: CHARACTERS[id].short + ' is having no luck' }); }
   // Lucky Charm: Lukas helps with the first event of the expedition
@@ -556,8 +556,8 @@ function chooseEvent(ev, i) {
   ev.c = i;
   if (kept.length) { ev.saved = (ev.saved || []).concat(kept.filter(n => spent.includes(n))); ev.res.kept = kept; }
   S.ing -= ev.res.amber;
-  // Inspired and Bonded last for one event: this one uses them up. One given by this result counts at once, for the events after
-  for (const id of e.team) if (S.cond[id]) { delete S.cond[id].inspired; delete S.cond[id].bonded; }
+  // Inspired lasts for one event: this one uses it up. One given by this result counts at once, for the events after
+  for (const id of e.team) if (S.cond[id]) delete S.cond[id].inspired;
   if (NOW_CONDS.includes(ev.res.cond)) {
     ev.res.before = {};   // how they were, in case Ulnora's Ward cancels this
     for (const id of ev.res.targets) { ev.res.before[id] = JSON.parse(JSON.stringify(S.cond[id] || {})); giveCond(id, ev.res.cond); }
@@ -774,6 +774,8 @@ function finishTrip() {
   addItems(back);
   const found = []; for (const k in T.items) for (let i = 0; i < T.items[k]; i++) found.push(k);
   addItems(found);
+  // Bonded lasts for one whole expedition, so it ends now
+  for (const id of e.team) if (S.cond[id]) delete S.cond[id].bonded;
   // finishing an expedition makes everyone tired until the next day (unless an event says otherwise); a character who went missing is not tired
   for (const id of tired) giveCond(id, 'tired');
   for (const c of T.conds) if (!NOW_CONDS.includes(c.cond)) giveCond(c.id, c.cond);   // the others were already given when the choice was made
@@ -1119,7 +1121,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.48</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.49</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
