@@ -40,7 +40,7 @@ const CHARACTERS = {
     tags: { race: 'Dilucid Human', origin: ['Rasmali', 'Syana Empire'], occupation: 'Alchemist' },
     stats: { stamina: 4, intelligence: 6, combat: 4, charisma: 2 },
     bio: 'Ronan grew up in the chasms of Rasmali, a settlement of darkness and the monsters that lurk within. He was fortunate enough to learn how to hunt monsters and collect their strange anatomy for alchemical purposes. However, after one of his castings went wrong, swarms of monsters attacked the town. After many casualties and destruction, the town fended off the attack, but Ronan was banished from the town. He then spent many cycles farming away in small villages, but longs to hunt and experiment again.',
-    ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 3 Alchemical Ingredients.' },
+    ability: { name: 'Harvester', text: 'At the end of an expedition Ronan is part of, gain 1 Alchemical Ingredient for every 10 Reefs it paid (rounded up).' },
     look: 'Wears brown clothes and a brown cloak, and looks a bit dirty and rugged.',
     floor: 1
   },
@@ -94,11 +94,15 @@ const TAG_LABELS = { race: 'Race', origin: 'Origins', occupation: 'Role' };
 const STAT_KEYS = ['charisma', 'combat', 'intelligence', 'stamina'];   // alphabetical
 const STAT_LABELS = { charisma: 'Charisma', combat: 'Combat', intelligence: 'Intelligence', stamina: 'Stamina' };
 // which team member (if any) carries a tag value
-function tagList(id, kind) { return [].concat(CHARACTERS[id].tags[kind]); }   // a tag kind can hold one value or several
+// a tag kind can hold one value or several; tempTags (game.js) adds ones that are borrowed for a while
+function tagList(id, kind) {
+  const own = [].concat(CHARACTERS[id].tags[kind]);
+  return typeof tempTags === 'function' ? own.concat(tempTags(id, kind).filter(v => !own.includes(v))) : own;
+}
 function tagHolder(team, value) { return team.find(id => CHARACTERS[id].name === value || TAG_KINDS.some(k => tagList(id, k).includes(value))) || null; }   // a requirement can also be a character's name
 
 // ---- Risky option difficulty: every risky option uses one of these success rates ----
-const RISK_TIERS = { hard: { name: 'Hard', chance: 0.6 }, difficult: { name: 'Difficult', chance: 0.4 }, extreme: { name: 'Extreme', chance: 0.2 } };
+const RISK_TIERS = { hard: { name: 'Hard', chance: 0.55 }, difficult: { name: 'Difficult', chance: 0.4 }, extreme: { name: 'Extreme', chance: 0.2 } };
 // ---- Event rarity: w = how likely it is to be drawn compared with the others ----
 const RARITY = { common: { name: 'Common', w: 6 }, uncommon: { name: 'Uncommon', w: 3 }, rare: { name: 'Rare', w: 1 } };
 // ---- Items. sell = what the Shop pays in Reefs. food = tagged as Food (can go in the Pack Rations slot). `only` (a character id) would limit an item to one character's slot; no such items yet. ----
@@ -110,7 +114,7 @@ const ITEMS = {
   'Mutated Desert Rose': { sell: 10, text: 'A desert rose with a crystal base, a rare mutation. Carry it in a Herbalist\'s slot to give that Herbalist +3 Charisma (up to 10) for the whole expedition.' },
   'Cactus Fruit': { sell: 1, food: true, text: 'A sweet, juicy cactus fruit. Use it at the base to remove 1 stack of Tired from a character who is not on an expedition.' },
   'Spear': { sell: 2, text: 'A sturdy spear with a leaf-shaped iron head. Carry it in a character\'s slot to give that character +2 Combat (up to 10) for the whole expedition.' },
-  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 3 times each day. It is not used up.' },
+  'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 2 times each day. It is not used up.' },
   'Fish': { sell: 1, food: true, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
   'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove 1 stack of Injured.' },
@@ -124,17 +128,21 @@ const ITEMS = {
   'Olives': { sell: 1, food: true, text: 'Not common outside the Syana Empire, olives are a local favorite. Carry them on an expedition: each Syana Empire character has a 50% chance to resist Tired. They are used up at the end of the expedition.' },
   'Fermented Fungi': { sell: 1, food: true, text: 'A staple of Rasmali but gag-inducing elsewhere, fermented fungi taste as sour and tangy as they smell. They are a good way to get toxins out of someone. Use them at the base to remove Poisoned and Cursed from a character.' },
   'Transmuted Lore Fragment': { sell: 1, text: 'A Lore Fragment drawn out of other materials in the Alchemy Lab. It counts as a Lore Fragment, but it vanishes 36 hr after it is made.' },
+  'Vigor': { sell: 1, text: 'A few ingredients and some expertise in infusionism grants someone a temporary boost of energy. However, it seems to alter reality as a cost. Use it at the base on a character to give them Energetic and Unlucky. It does not stack.' },
+  'Fin Transmutation': { sell: 2, text: 'Alchemy used to mimic the aquatic features of the Anphian people, the user grows a tail, small external gills, and webbing between their fingers. Like all magick, the transformation is only temporary. Use it at the base on a character to add the Anphian tag to their race until the start of a new day.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
 // ---- The Alchemy Lab: what the player can craft (more will come later). ing = Alchemical Ingredients, reefs = Reefs ----
-// items = storage items a recipe also uses up, tech = a Library research needed first, y = how high its button sits on the lab picture (320x180). A recipe is not shown until unlocked; the shown ones are centered.
+// items = storage items a recipe also uses up (name one twice to use two), tech = a Library research needed first. A recipe is not shown until unlocked; the shown ones are centered, in two rows if there are more than 4.
 const CRAFTS = [
-  { name: 'Acidic Concoction', ing: 10, y: 62 },
-  { name: 'Herbal Remedy', ing: 20, reefs: 5, y: 62 },
-  { name: 'Hardiness', ing: 20, reefs: 5, y: 62 },
-  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew', y: 62 },
-  { name: 'Transmuted Lore Fragment', ing: 30, items: ['Rare Mineral'], tech: 'transmute', y: 62 }
+  { name: 'Vigor', ing: 5 },
+  { name: 'Acidic Concoction', ing: 10 },
+  { name: 'Herbal Remedy', ing: 20, reefs: 5 },
+  { name: 'Hardiness', ing: 20, reefs: 5 },
+  { name: 'Fin Transmutation', ing: 20, items: ['Fish', 'Fish'] },
+  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew' },
+  { name: 'Transmuted Lore Fragment', ing: 30, items: ['Rare Mineral'], tech: 'transmute' }
 ];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
@@ -160,18 +168,18 @@ const UPGRADES = [
   { id: 'studied', tier: 1, name: 'Well-studied', cost: 40, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
   { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
   { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
-  { id: 'snack', tier: 1, name: 'Snack Pack', cost: 10, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
+  { id: 'snack', tier: 1, name: 'Snack Pack', cost: 15, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
   { id: 'bookshelf', tier: 1, name: 'Bookshelf', cost: 80, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
-  { id: 'shrine', tier: 1, name: 'Shrine', cost: 50, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
-  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 60, text: 'Survey expeditions take 20 s less.' },
+  { id: 'shrine', tier: 1, name: 'Shrine', cost: 30, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
+  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 40, text: 'Survey expeditions take 20 s less.' },
   { id: 'rations', tier: 1, name: 'Pack Rations', cost: 40, text: 'The team gains an extra satchel slot for food only.' },
-  { id: 'charm', tier: 1, name: 'Lucky Charm', cost: 50, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
+  { id: 'charm', tier: 1, name: 'Lucky Charm', cost: 40, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
   { id: 'restock', tier: 1, name: 'Restock', cost: 30, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
   { id: 'luckycatch', tier: 1, name: 'Lucky Catch', cost: 10, text: 'Each Fish has a 50% chance to sell for 2 Reefs.' },
   { id: 'rarecatch', tier: 2, name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
   { id: 'piles', tier: 1, name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
   { id: 'excess', tier: 1, name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
-  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 50, text: 'After a Survey or Campaign, each Missing character has a 15% chance to return.' }
+  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 20, text: 'After a Survey or Campaign, each Missing character has a 15% chance to return.' }
 ];
 
 // ---- Locations ----
@@ -193,10 +201,10 @@ const LOCATIONS = {
         events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town'] }
     ],
     lengths: [
-      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 3] },
-      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 5,  events: [4, 5] },
-      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [6, 8], rescues: true },
-      { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, tech: 'packs' }
+      { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2] },
+      { id: 'mid',   name: 'Campaign',  min: 10, talks: 5, reefs: 4,  events: [3, 5] },
+      { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [5, 7], rescues: true },
+      { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [7, 9], rescues: true, tech: 'packs' }
     ],
     events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle', 'loose_scree', 'rasmali_merchant', 'origin_shrine']
   }
@@ -241,7 +249,7 @@ const EVENTS = {
       { label: 'Cut one open for water',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'knows which ones are safe' }],
           ok:  { text: 'Cool, clean water. The flasks are full again, and the team is refreshed for the rest of the trip.', noTired: true },
-          bad: { text: 'Bitter sap. {a} becomes ill, and the poison clouds their judgment.', cond: 'poisoned' } } },
+          bad: { text: 'Bitter sap. {a} becomes ill, and the poison leaves their arms weak and shaky.', cond: 'poisoned' } } },   // PLACEHOLDER
       { label: 'Sleep out the heat, then hurry on', need: 'Solian Human', out: { text: '{t} curls up in the shade and sleeps like a stone, then wakes with a burst of energy that carries everyone along.', cond: 'energetic', who: 't' } }
     ]
   },
@@ -304,7 +312,7 @@ const EVENTS = {
       { label: 'Walk through it',
         risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.3, note: 'withstands the tundra-like conditions' }],
           ok:  { text: 'The land is successfully traversed, and {a} comes out the far side emboldened.', cond: 'inspired' },
-          bad: { text: 'The frigid conditions get to {a}, slowing them down and tiring them.', cond: 'tired' } } },
+          bad: { text: 'The frigid conditions get to {a}, as frostbite covers their exposed skin.', cond: 'injured' } } },
       { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }
     ]
   },
@@ -435,9 +443,9 @@ const EVENTS = {
       { label: 'Keep your distance', out: { text: 'The team gives the cave a wide berth.' } },
       { label: 'Search the cave floor',
         risk: { tier: 'hard', mods: [{ need: 'Highest Combat 3+', add: 0.2, note: 'keeps the swarm at bay' }],
-          ok:  { text: '{a} finds a heap of wing cases and shell scraps left over from the bats\' meals.', ing: 4 },
+          ok:  { text: '{a} finds a heap of wing cases and shell scraps left over from the bats\' meals.', ing: 2 },
           bad: { text: 'The bats burst out all at once, and {a} runs away shrieking.', cond: 'ashamed' } } },
-      { label: 'Follow the seams in the rock', need: 'Miner', out: { text: '{t} traces a seam in the cave wall past the roost and chips out a rare mineral.', item: 'Rare Mineral' } }
+      { label: 'Follow the seams in the rock', need: 'Miner holding Acidic Concoction (used up)', out: { text: '{t} notices a soft rock concealing a rare mineral and uses its acidic solution to break away the rock and access the mineral for harvest.', item: 'Rare Mineral' } }
     ]
   },
   buried_jar: {
@@ -571,7 +579,7 @@ const EVENTS = {
       { label: 'Lead it home',
         risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can coax a stubborn animal along' }],
           ok:  { text: 'The hoofprints end at a worried farmer, who gladly pays for the return of both donkey and pack.', reefs: 2 },
-          bad: { text: 'The donkey bolts, and {a} spends a hot hour chasing it for nothing.', cond: 'tired' } } },
+          bad: { text: 'The lead snaps and the donkey bolts. {a} stares in disbelief at their luck in the situation.', cond: 'unlucky' } } },
       { label: 'Find the owner by the trade mark', need: 'Merchant', out: { text: '{t} knows the mark stitched on the pack. Its owner pays a proper finder\'s fee, and throws in a pillow from the load.', reefs: 4, item: 'Pillow' } }
     ]
   },
@@ -594,9 +602,9 @@ const EVENTS = {
       { label: 'Leave the boat alone', out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
       { label: 'Search the crates',
         risk: { tier: 'difficult', mods: [],
-          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of Reefs.', reefs: 2 },
+          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade decently.', reefs: 2, ing: 5 },
           bad: { text: 'The merchant who was sailing the boat returns from collecting berries and catches {a} looting their goods. {a} feels ashamed and flees the scene.', cond: 'ashamed' } } },
-      { label: 'Pole the boat downriver', need: 'Highest Stamina 5+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 3 } }
+      { label: 'Pole the boat downriver', need: 'Highest Stamina 5+ + Average Charisma 5+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team attracts a crowd and is able to sell the goods.', reefs: 3 } }
     ]
   },
   farming_village: {
@@ -913,7 +921,7 @@ const TECH = [
     text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' },
   { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 114, y: 112, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
     text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' },
-  { id: 'transmute', name: 'Transmute', cost: 3, needs: 'brew', x: 276, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
+  { id: 'transmute', name: 'Transmute', cost: 1, needs: 'brew', x: 276, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
     text: 'Advancing alchemical knowledge grants the ability to turn one material into another. While the alchemists of the lab only have a basic grasp of this capability, it can be used to some effect.' },
   { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 208, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
     text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },

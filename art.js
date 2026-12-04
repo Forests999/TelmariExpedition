@@ -570,6 +570,10 @@ const ICON_PIX = {
     rows: ['....GGg', '...gg..', '.HHg...', 'HOOOg..', 'OOOoVV.', '.ooVPPp', '...PPp.'] },
   'Fermented Fungi': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', M: '#e0b878', m: '#a87c48', c: '#f4ecd0', Y: '#b8b060' },   // mushrooms in a corked jar of brine
     rows: ['.KKKKk.', '.gGGGG.', 'gMMmMMg', 'gYcYYcg', 'gMMYMmg', 'gYcYYcg', '.GGGGG.'] },
+  'Vigor': { pal: { K: '#c08a5a', k: '#7a5030', g: '#fff4e0', G: '#c8a888', W: '#ffffff', Y: '#ffe27a', O: '#ffac38', o: '#d8701c' },   // a tall vial of fizzing orange with a spark
+    rows: ['..KKk..', '..gYG..', '..gOG..', '.gYWOG.', '.gOYoG.', '.gYOoG.', '..GGG..'] },
+  'Fin Transmutation': { pal: { K: '#c08a5a', k: '#7a5030', g: '#e4f2f0', G: '#9ab8bc', W: '#e8fffa', A: '#7ae0cc', a: '#38aca8', b: '#1e6c80' },   // a bottle of sea green with a pale fin in it
+    rows: ['..KKk..', '..gGG..', '.gAAaG.', 'gAAWaaG', 'gAWWaaG', 'gaWWWbG', '.GGGGG.'] },
   'Transmuted Lore Fragment': { pal: { L: '#ecdcff', M: '#c4a8e8', D: '#9478c0', d: '#6a5092', c: '#fbf4ff' },   // the same tablet, glowing violet
     rows: ['LLLLM..', 'LcMcMcM', 'LcMcMcD', 'LMMMMMD', 'McMcMcD', 'McMcDD.', 'MDDd...'] },
 };
