@@ -1080,13 +1080,37 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 let screen = 'hall';
 const plan = { team: [], loc: LOC_ID, len: 'short', diff: 1, bag: {} };   // diff = the Region picked. bag: slot ('satchel', a character id, or '<id>:2') -> index into S.store
 function fillPortraits() { for (const el of document.querySelectorAll('.pf')) if (!el.firstChild) el.appendChild(portrait(el.dataset.id, +(el.dataset.s || 2))); }
-function charCard(id, toggle) {
-  const C = CHARACTERS[id], st = status(id), on = toggle && plan.team.includes(id);
-  return `<button class="char${on ? ' on' : ''}${toggle && st !== 'ready' ? ' off' : ''}" data-id="${id}" ${toggle && st !== 'ready' ? 'disabled' : ''}>
+function charCard(id) {
+  const C = CHARACTERS[id], st = status(id);
+  return `<button class="char" data-id="${id}">
     <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span class="tags">${tagsHTML(id)}</span>
     ${condsHTML(id) ? `<span class="tags" data-cond="${id}">${condsHTML(id)}</span>` : ''}
-    <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span>${toggle ? `<span class="tick">${on ? '✓' : ''}</span>` : ''}</button>`;
+    <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span></button>`;
 }
+// the tile on the planning screen: picture and name only. A character who cannot go says why.
+// (Not `disabled`: a disabled button would not open the character sheet.)
+function pickCard(id) {
+  const st = status(id), on = plan.team.includes(id), why = st === 'ready' ? '' : st === 'resting' ? 'Injured' : st === 'missing' ? 'Missing' : 'Away';
+  return `<button class="pick${on ? ' on' : ''}${why ? ' off' : ''}" data-pick="${id}" aria-pressed="${on}"${why ? ' aria-disabled="true"' : ''}>
+    <span class="pf" data-id="${id}"></span><b>${esc(CHARACTERS[id].short)}</b>${why ? '<small>' + why + '</small>' : ''}</button>`;
+}
+// right-click, or hold a finger still for half a second, to run `open` without also clicking the button
+let holdTimer = 0, held = false;
+function onHold(el, open) {
+  let x = 0, y = 0;
+  const stop = () => clearTimeout(holdTimer);
+  el.oncontextmenu = e => { e.preventDefault(); stop(); if (modalKind !== 'profile') open(); };
+  el.onpointerdown = e => {
+    if (e.pointerType === 'mouse') return;
+    x = e.clientX; y = e.clientY; stop();
+    holdTimer = setTimeout(() => { held = true; open(); }, 500);
+  };
+  el.onpointermove = e => { if (Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); };
+  el.onpointerup = el.onpointercancel = stop;
+}
+// lifting the finger after a hold must not click whatever is now under it
+document.addEventListener('pointerdown', () => { held = false; }, true);
+document.addEventListener('click', e => { if (held) { held = false; e.stopPropagation(); e.preventDefault(); } }, true);
 function render() {
   const p = $('panel');
   if (screen === 'plan' && S.exp) screen = 'hall';
@@ -1124,7 +1148,7 @@ function hallHTML() {
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
   return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan an expedition to the Veiled Desert. A Survey takes 3 min.</p></div>` : ''}
     ${expCard}
-    <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, false)).join('')}</div>
+    <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id)).join('')}</div>
     ${!e ? `<button class="big" id="planBtn" ${anyReady ? '' : 'disabled'}>Plan an expedition</button>` : ''}
     ${storageHTML()}
     ${S.last ? '<button class="link" id="lastBtn">Read the last field report</button>' : ''}`;
@@ -1570,7 +1594,8 @@ function planHTML() {
   const lens = L.lengths.filter(l => !l.tech || S.tech[l.tech]);
   if (!lens.some(l => l.id === plan.len)) plan.len = lens[0].id;
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
-    <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><div class="roster">${CHAR_ORDER.map(id => charCard(id, true)).join('')}</div>
+    <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><p class="hint">${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Right-click'} a character to see their sheet.</p>
+    <div class="picks">${CHAR_ORDER.map(pickCard).join('')}</div>
     <h3>2 · Where</h3>
     <select id="locSel" class="locsel" aria-label="Location">${Object.values(LOCATIONS).map(l => `<option value="${l.id}"${l.id === plan.loc ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
     <div class="card loc on"><p class="kicker">${esc(L.continent)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
@@ -1585,7 +1610,7 @@ function planHTML() {
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
     <h3>5 · Bring along</h3>
     ${bagHTML()}
-    <p class="hint">Items come out of storage and come back with the team. A Crude Map can swap an event you meet for a different one.</p>
+    <p class="hint">Items come out of storage and come back with the team (if the item isn't expended).</p>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len), plan.team)) : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
@@ -1615,16 +1640,18 @@ function wire() {
     S.exp = makeExp(plan.team, plan.len, plan.diff, carry, plan.loc); S.firstTrip = todayKey(); plan.bag = {}; save();
     screen = 'hall'; render();
   });
-  for (const b of document.querySelectorAll('.char')) b.onclick = () => {
-    const id = b.dataset.id;
-    if (screen === 'plan') {
+  for (const b of document.querySelectorAll('.char[data-id]')) b.onclick = () => showProfile(b.dataset.id);
+  for (const b of document.querySelectorAll('[data-pick]')) {
+    const id = b.dataset.pick;
+    onHold(b, () => showProfile(id));
+    b.onclick = () => {
       if (status(id) !== 'ready') return;
       if (plan.team.includes(id)) plan.team = plan.team.filter(x => x !== id);
       else if (plan.team.length >= MAX_TEAM) { toast(`An expedition can have at most ${MAX_TEAM} characters.`); return; }
       else plan.team = plan.team.concat(id);
       render();
-    } else showProfile(id);
-  };
+    };
+  }
   for (const b of document.querySelectorAll('.len')) b.onclick = () => { plan.len = b.dataset.len; render(); };
   for (const b of document.querySelectorAll('.diff')) b.onclick = () => { plan.diff = +b.dataset.diff; render(); };
   if ($('locSel')) $('locSel').onchange = () => { plan.loc = $('locSel').value; plan.diff = 1; render(); };

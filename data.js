@@ -66,7 +66,7 @@ const CHARACTERS = {
     stats: { stamina: 6, intelligence: 3, combat: 4, charisma: 1 },
     bio: 'Coreek was a nomad of the dark, Umbral Side of the world, never having a place to call home. After a disaster on the ice killed her family, Coreek traveled sunwards, hoping for a fresh start. She was eventually recruited by the Kingdom of Chol, utilizing her ability to work in dark conditions to mine vein amber for the Amber Mages. After some time, she realized she was being exploited and underpaid. Fleeing the amber mines, Coreek found herself in Seneo, wishing for a more fulfilling job.',
     ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any negative condition she would gain.' },
-    ability2: { tech: 'soloist', name: 'Soloist', cost: 4, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs and half the events (rounded up).' },
+    ability2: { tech: 'soloist', name: 'Soloist', cost: 3, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs and half the events (rounded up).' },
     look: 'Wears rusty orange and brown clothes, her head shaven short, and carries a wooden staff.',
     floor: 1
   },
@@ -205,7 +205,7 @@ const LOCATIONS = {
     blurb: 'The Veiled Desert covers most of the continent, kept dry by the Korik Mountains to the south and a general lack of moisture. It is not bare rock: the ground is hardened, rust-colored soil mixed with brownish stone. A few tough plants and small trees dot it in specks of olive green. Fog is common, especially near the coast, and it hides the way ahead. That little moisture is enough for the creatures and plants adapted to it, but not for big animals or big cities. Only the Haven and Ukan river valleys run green, and life thickens the farther you travel from the mountains.',
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
-        blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
+        blurb: 'The Haven River is the largest river of the continent, providing a small area of lush green land and fertile soil. It has the easiest travel through the desert, hosting many small farming settlements and river traveling merchants.',
         events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town', 'riverbank_bouts'] }
     ],
     lengths: [
@@ -957,9 +957,12 @@ const TECH = [
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
   { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 124, y: 67, effect: 'Full Account expedition length.',
     text: 'Larger bags means further distance. Simple math.' },
+  // The Narrows region itself is not built yet: researching only records it (S.tech.narrows)
+  { id: 'narrows', name: 'The Narrows', cost: 4, needs: 'packs', x: 124, y: 156, effect: 'The Narrows region of the Veiled Desert.',
+    text: 'With greater experience and knowledge, the Wayfarers are ready to take on a new region for exploration, The Narrows.' },
   { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 220, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
-  { id: 'store', name: 'Learned Storage', cost: 3, needs: 'yann', x: 172, y: 67, effect: 'Storage holds 1 more item.',
+  { id: 'store', name: 'Learned Storage', cost: 2, needs: 'yann', x: 172, y: 67, effect: 'Storage holds 1 more item.',
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
   { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 268, y: 67, effect: 'The Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
@@ -973,7 +976,7 @@ const TECH = [
     text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },
   { id: 'deepminer', name: 'Deep Miner', cost: 3, needs: 'rare', x: 220, y: 156, effect: 'Coreek joins the Wayfarers.', joins: 'coreek',
     text: 'Rumors of someone who used to work the exclusive amber mine of Chol are circulating around. Piecing together the rumors may uncover this individual.' },
-  { id: 'contract', name: 'Trade Contract', cost: 3, needs: 'yann', x: 220, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
+  { id: 'contract', name: 'Trade Contract', cost: 1, needs: 'yann', x: 220, y: 67, effect: 'Each day, the Shop asks for one item and pays triple for it.',
     text: 'Word of the Wayfarers has brought in requests from those seeking items from out in the world.' },
   { id: 'tier2', name: 'Advance Further', cost: 8, needs: 'advance', x: 28, y: 112, effect: 'Tier II upgrades.',
     text: 'The group has learned even more through their adventures, allowing even greater benefits.' },
