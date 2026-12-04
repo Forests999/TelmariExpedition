@@ -1128,13 +1128,13 @@ function conditionGuide() {
   return [
     ['Harmful', [
       ['tired', `Each stack on anyone in the team makes an expedition ${pct(TIRED_STEP)} longer. Up to ${MAX_STACKS} stacks per character. Finishing an expedition gives 1 stack, but Surveys never do.`,
-        'Ends at the start of a new day. A Bath House soak removes every stack, and a Cactus Fruit removes 1.'],
+        'Ends at the start of a new day.'],
       ['injured', `Cannot go on an expedition. Up to ${MAX_STACKS} stacks.`,
-        `Each stack takes ${has('salves') ? '57 min' : '1 hr'} to recover. An Herbal Remedy removes 1 stack.`],
+        `Each stack takes ${has('salves') ? '57 min' : '1 hr'} to recover.`],
       ['poisoned', `-${POISON_LOSS} Combat (never below 1).`,
-        'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min. Fermented Fungi removes it.'],
+        'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min.'],
       ['cursed', 'Tags give no benefit, and the leftmost item the character carries has no effect. Some events also injure the Cursed.',
-        'Ends at the start of a new day. Fermented Fungi removes it.'],
+        'Ends at the start of a new day.'],
       ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky character on the team.`, 'Ends at the start of a new day.'],
       ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1).`, 'Ends at the start of a new day.'],
       ['itching', `-${ITCH_LOSS} Charisma (never below 1).`, 'Lasts until a Bath House soak.'],
@@ -1158,7 +1158,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.51</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.52</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
