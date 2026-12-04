@@ -370,30 +370,38 @@ function itemsLeft(e, name) {
 function needHolders(team, need, e, tagged, ex) {
   ex = ex || [];   // characters already claimed by another odds bonus of a stat kind
   e = e || S.exp || { team, carry: {} };
-  const used = [];
-  for (const p of parseReq(need)) {
-    if (p.kind === 'tag') {
-      const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag));
-      if (!h) return null; used.push(h); if (tagged) tagged.push(h);
-    } else if (p.kind === 'tagstat') {
-      const h = team.find(id => !used.includes(id) && tagHolder([id], p.tag) && effStat(id, p.stat) >= p.min);
-      if (!h) return null; used.push(h); if (tagged) tagged.push(h);
-    } else if (p.kind === 'stat') {
-      const h = e.team.find(id => !used.includes(id) && !ex.includes(id) && effStat(id, p.stat) >= p.min);
-      if (!h) return null; used.push(h); if (tagged) tagged.push(h);
-    } else if (p.kind === 'holding') {
-      const h = (p.tag === 'Character' ? e.team : team).find(id => !used.includes(id) && (p.tag === 'Character' || tagHolder([id], p.tag)) && activeHeld(e, id).includes(p.item) && usable(e, p.item) > 0);
-      if (!h) return null; used.push(h); if (tagged) tagged.push(h);
-    } else if (p.kind === 'high') {
+  // who could fill one part (null = the part needs no particular character and is met; [] = not met)
+  const fits = p => {
+    if (p.kind === 'tag') return team.filter(id => tagHolder([id], p.tag));
+    if (p.kind === 'tagstat') return team.filter(id => tagHolder([id], p.tag) && effStat(id, p.stat) >= p.min);
+    if (p.kind === 'stat') return e.team.filter(id => !ex.includes(id) && effStat(id, p.stat) >= p.min);
+    if (p.kind === 'holding') return (p.tag === 'Character' ? e.team : team).filter(id => (p.tag === 'Character' || tagHolder([id], p.tag)) && activeHeld(e, id).includes(p.item) && usable(e, p.item) > 0);
+    if (p.kind === 'avg') return e.team.reduce((s, id) => s + effStat(id, p.stat), 0) / e.team.length >= p.min ? null : [];
+    if (p.kind === 'item') return usable(e, p.item) > 0 ? null : [];
+    return null;
+  };
+  const parts = parseReq(need);
+  // Give each part its own character, trying others if the first choice leaves a later part with nobody
+  const fill = (n, used, own) => {
+    if (n === parts.length) return { used, own };
+    const p = parts[n];
+    if (p.kind === 'high') {
       const best = e.team.slice().sort((a, b) => effStat(b, p.stat) - effStat(a, p.stat))[0];
-      if (!best || effStat(best, p.stat) < p.min) return null; used.push(best);
-    } else if (p.kind === 'avg') {
-      if (e.team.reduce((s, id) => s + effStat(id, p.stat), 0) / e.team.length < p.min) return null;
-    } else if (p.kind === 'item') {
-      if (usable(e, p.item) < 1) return null;
+      return best && effStat(best, p.stat) >= p.min ? fill(n + 1, used.concat(best), own) : null;
     }
-  }
-  return used;
+    const list = fits(p);
+    if (list === null) return fill(n + 1, used, own);
+    for (const h of list) {
+      if (used.includes(h)) continue;
+      const found = fill(n + 1, used.concat(h), own.concat(h));
+      if (found) return found;
+    }
+    return null;
+  };
+  const found = fill(0, [], []);
+  if (!found) return null;
+  if (tagged) tagged.push(...found.own);
+  return found.used;
 }
 // Cursed characters get nothing from their tags. This is the team whose tags count right now
 // (a curse from an event applies the moment that choice is made).
@@ -715,17 +723,19 @@ function openEvent(ev, idx) {
     amber = `<div class="amber"><span>Amber Mage: spend Alchemical Ingredients on the risky option (you have ${S.ing})</span>
       <button class="small" id="amberLess" aria-label="Spend 1 fewer"${ev.amber > 0 ? '' : ' disabled'}>-</button><b>${ev.amber} = +${ev.amber}%</b><button class="small" id="amberMore" aria-label="Spend 1 more"${ev.amber < max ? '' : ' disabled'}>+</button></div>`;
   }
-  openModal(`<p class="kicker">Something on the road ${rarityChip(ev.id)}</p><h2>${esc(E.title)}</h2>
-    <p class="sub">Event ${idx + 1} of ${e.end.length}</p>
-    <p class="story">${esc(E.text)}</p>
-    <div class="choices">${btns}</div>
-    ${amber}
-    ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the leftmost item carried has no effect.</p>` : ''}
+  // the extras that are not one of the 3 options (Amber Mage, wine, Journal, Crude Map): set apart under a line
+  const extras = `${amber}
     ${ev.wine ? `<p class="hint">The Bottle of Red Wine is open. ${CHARACTERS[ev.tipsy].short} ${ev.steady ? 'ignored Tired (Resilient Traveler)' : 'gained Tired'}.</p>`
       : wine > 0 ? `<button class="ghost reroll" id="wineBtn">${icon('Bottle of Red Wine')}Open a Bottle of Red Wine: +10% on this event, and someone gains Tired</button>` : ''}
     ${ev.rerolled ? `<p class="hint">${ev.byJournal ? 'The Expedition Journal' : 'A Crude Map'} led the team here.</p>`
       : (journalReady(e) ? '<button class="ghost reroll" id="journalBtn">Use the Expedition Journal to find a different event (once each expedition)</button>' : '')
-        + (maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : '')}`, 'event', true);
+        + (maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : '')}`.trim();
+  openModal(`<p class="kicker">Something on the road ${rarityChip(ev.id)}</p><h2>${esc(E.title)}</h2>
+    <p class="sub">Event ${idx + 1} of ${e.end.length}</p>
+    <p class="story">${esc(E.text)}</p>
+    <div class="choices">${btns}</div>
+    ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the leftmost item carried has no effect.</p>` : ''}
+    ${extras ? `<div class="extras">${extras}</div>` : ''}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
   const spend = d => { ev.amber = (ev.amber || 0) + d; save(); openEvent(ev, idx); };
   if ($('amberLess')) $('amberLess').onclick = () => spend(-1);
@@ -914,11 +924,13 @@ function useOn(i, name, title, story, none, opts, apply) {
     toast(msg);
   };
 }
-// Vigor: Energetic and Unlucky together; not for someone who already has either one
+// Vigor: Energetic and Unlucky together; not for someone who is still Energetic. Unlucky does not stack,
+// so someone who already has it (a second drink the same day) only gains Energetic.
 function useVigor(i) {
-  useOn(i, 'Vigor', 'Who drinks it?', 'It gives Energetic and Unlucky to a character who is at the base.', 'Nobody at the base can take it right now. It does not stack.',
-    CHAR_ORDER.filter(id => status(id) !== 'away' && !conds(id).energetic && !conds(id).unlucky), id => {
+  useOn(i, 'Vigor', 'Who drinks it?', 'It gives Energetic and Unlucky to a character who is at the base. Someone who is already Unlucky only gains Energetic.', 'Everyone at the base is already Energetic. It does not stack.',
+    CHAR_ORDER.filter(id => status(id) !== 'away' && !conds(id).energetic), id => {
       giveCond(id, 'energetic');
+      if (conds(id).unlucky) return CHARACTERS[id].short + ' is Energetic again.';
       if (resists(id, 'unlucky')) return CHARACTERS[id].short + ' is Energetic, and ignored Unlucky (Resilient Traveler).';
       giveCond(id, 'unlucky');
       return CHARACTERS[id].short + ' is Energetic and Unlucky.';
@@ -969,7 +981,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.40</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.41</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');

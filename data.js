@@ -198,7 +198,7 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town', 'riverbank_bouts'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2] },
@@ -206,7 +206,7 @@ const LOCATIONS = {
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [5, 7], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [7, 9], rescues: true, tech: 'packs' }
     ],
-    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle', 'loose_scree', 'rasmali_merchant', 'origin_shrine']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle', 'loose_scree', 'rasmali_merchant', 'origin_shrine', 'skitterer_nest', 'road_robbers']
   }
 };
 
@@ -287,7 +287,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Syana Empire Charisma 4+', add: 0.25, note: 'speaks Parse, a pidgin language of the region, to the trader' }],
           ok:  { text: 'The lead driver shrugs and pats the bench. A few hours of easy riding, and a lot of ground covered.', extra: true },
           bad: { text: 'After a long negotiation, the driver shakes their head and heads off, taking the couple of Reefs the team spent haggling.', reefs: -2 } } },
-      { label: 'Trade goods', need: 'Merchant Charisma 4+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
+      { label: 'Trade goods', need: 'Merchant Charisma 7+', out: { text: '{t} pawns off worthless goods in exchange for valuables.', reefs: 5 } }
     ]
   },
   // A combat event: it surprises the team, so the first option is a retreat that costs everyone. A result's `who` can be 't' (the first named character),
@@ -337,7 +337,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows how to keep the insects calm' }],
           ok:  { text: '{a} draws out a thick piece of comb. The wax is useful alchemical material.', ing: 4 },
           bad: { text: 'The insects pour out over {a}\'s arms. The bites swell and itch terribly.', cond: 'itching' } } },
-      { label: 'Smoke them out', need: 'Herbalist', out: { text: '{t} smolders a bundle of dry herbs beneath the hollow. The insects drift off drowsily, and the team takes some comb for the lab and some to chew on the road.', ing: 6, noTired: true } }
+      { label: 'Smoke them out', need: 'Intelligence 7+', out: { text: '{t} smolders a bundle of dry herbs beneath the hollow. The insects drift off drowsily, and the team takes some comb for the lab and some to chew on the road.', ing: 6, noTired: true } }
     ]
   },
   old_cairn: {
@@ -361,7 +361,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can manage the climb back up' }],
           ok:  { text: 'At the bottom, {a} breaks a whole piece of violet and white mineral from the wall and climbs out with it.', item: 'Rare Mineral' },
           bad: { text: 'A ledge gives way, and {a} lands hard.', cond: 'injured' } } },
-      { label: 'Gather what grows in the dark', need: 'Alchemist', out: { text: '{t} recognizes the pale crusts and growths on the shaded walls, and scrapes a generous supply into jars.', ing: 10 } }
+      { label: 'Gather what grows in the dark', need: 'Alchemist Stamina 6+', out: { text: '{t} recognizes the pale crusts and growths on the shaded walls, and scrapes a generous supply into jars.', ing: 10 } }
     ]
   },
   bitter_wind: {
@@ -397,7 +397,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'can tell useful leaves from lookalikes' }],
           ok:  { text: '{a} fills a pouch with fragrant leaves.', ing: 3 },
           bad: { text: '{a} grabs the wrong leaves, and a rash creeps up both arms.', cond: 'itching' } } },
-      { label: 'Brew a remedy on the spot', need: 'Herbalist Intelligence 5+', out: { text: '{t} steeps the best leaves over a small fire and bottles the result.', item: 'Herbal Remedy' } }
+      { label: 'Brew a remedy on the spot', need: 'Herbalist Intelligence 6+', out: { text: '{t} steeps the best leaves over a small fire and bottles the result.', item: 'Herbal Remedy' } }
     ]
   },
   fellow_traveler: {
@@ -433,7 +433,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can haul the posts upright' }, { need: 'Fishing Net', add: 0.2, note: 'patches the gaps with spare netting' }],
           ok:  { text: 'The nets are strung tight again, and the keepers pay the team for the help.', reefs: 1 },
           bad: { text: 'A net tears loose in the wind, and {a} spends ages chasing it down the slope.', cond: 'tired' } } },
-      { label: 'Strike a trade', need: 'Syana Empire', out: { text: '{t} knows the customs of the Empire\'s roads, swaps news and small goods with the keepers, and leaves with a heavier purse.', reefs: 3 } }
+      { label: 'Strike a trade', need: 'Syana Empire Charisma 5+', out: { text: '{t} knows the customs of the Empire\'s roads, swaps news and small goods with the keepers, and leaves with a heavier purse.', reefs: 3 } }
     ]
   },
   bat_roost: {
@@ -457,7 +457,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can break up the packed soil' }, { need: 'Spear', add: 0.15, note: 'levers the jar loose with the spear shaft' }],
           ok:  { text: 'The jar comes up whole. Inside, wrapped in cloth, is a small stash of Reefs.', reefs: 5 },
           bad: { text: 'The jar breaks apart, and a shard cuts {a} deeply.', cond: 'injured' } } },
-      { label: 'Read the seal', need: 'Intelligence 5+', out: { text: '{t} makes out the faded mark on the seal and opens the jar cleanly. A stoppered bottle of Hardiness tonic sits inside, still good.', item: 'Hardiness' } }
+      { label: 'Read the seal', need: 'Intelligence 5+ + Stamina 4+', out: { text: '{t} makes out the faded mark on the seal and opens the jar cleanly. A stoppered bottle of Hardiness tonic sits inside, still good.', item: 'Hardiness' } }
     ]
   },
   alchemist_camp: {
@@ -494,7 +494,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can keep the haggling friendly' }, { need: 'Rasmali', add: 0.25, note: 'knows what the goods are really worth' }],
           ok:  { text: 'After much back and forth, the team walks away with a crock of fungi and a pouch of monster parts at a fair price.', reefs: -2, item: 'Fermented Fungi', ing: 6 },
           bad: { text: 'The pouch turns out to be mostly grit and old shell. By the time {a} notices, the merchant is long gone.', reefs: -3 } } },
-      { label: 'Appraise the monster parts', need: 'Alchemist', out: { text: '{t} names each part before the merchant can. Impressed, the merchant hands over the best of the lot, with a crock of fungi besides.', item: 'Fermented Fungi', ing: 8 } }
+      { label: 'Appraise the monster parts', need: 'Alchemist Charisma 5+', out: { text: '{t} names each part before the merchant can. Impressed, the merchant hands over the best of the lot, with a crock of fungi besides.', item: 'Fermented Fungi', ing: 8 } }
     ]
   },
   origin_shrine: {
@@ -507,7 +507,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Highest Intelligence 5+', add: 0.15, note: 'can tell which offerings were long forgotten' }],
           ok:  { text: 'Beneath the dust lies a violet and white stone, left long ago. Nothing stirs as {a} lifts it free.', item: 'Rare Mineral' },
           bad: { text: 'As {a} touches the offerings, the air turns heavy and cold. Something has taken notice.', cond: 'cursed' } } },
-      { label: 'Read the worn inscriptions', need: 'Intelligence 6+', out: { text: '{t} traces the old words and pieces together a prayer for balance between chaos and order, then copies it down with care.', item: 'Lore Fragment', cond: 'inspired', who: 't' } }
+      { label: 'Read the worn inscriptions', need: 'Intelligence 8+', out: { text: '{t} traces the old words and pieces together a prayer for balance between chaos and order, then copies it down with care.', item: 'Lore Fragment', cond: 'inspired', who: 't' } }
     ]
   },
   mijinee_tree: {
@@ -528,7 +528,7 @@ const EVENTS = {
     choices: [
       { label: 'Back away slowly', out: { text: 'The team edges back toward the light without once turning their backs. The long way around the hill takes its toll.', cond: 'tired', who: 'all' } },
       { label: 'Stand and fight',
-        risk: { tier: 'extreme', mods: [{ need: 'Combat 4+', add: 0.2, note: 'holds the clawed forelimbs at bay' }, { need: 'Combat 5+', add: 0.25, note: 'lands a blow where the hide is thin' }],
+        risk: { tier: 'extreme', mods: [{ need: 'Combat 5+', add: 0.2, note: 'holds the clawed forelimbs at bay' }, { need: 'Combat 5+', add: 0.25, note: 'lands a blow where the hide is thin' }],
           ok:  { text: 'The lurker crumples at the edge of the shadow. The team carries home proof that few would believe.', item: 'Trophy' },
           bad: { text: 'The lurker is faster than anything that size should be. The team barely drags one another back into the light, scattering Reefs as they run.', reefs: -5, cond: 'injured', who: 'all' } } },
       { label: 'Blind it with a burst of magick', need: 'Alchemist holding Blasting Brew (used up)', out: { text: '{t} hurls the Blasting Brew, and the shadow fills with roaring light. Blinded and burning, the lurker falls before it can find them.', item: 'Trophy' } }
@@ -555,7 +555,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows how to cut without bruising' }],
           ok:  { text: '{a} bundles the leaves with care, and a passing farmer is glad to buy them.', reefs: 3 },
           bad: { text: 'The leaves are guarded by hair-fine spines, and their sting leaves {a} dizzy and ill.', cond: 'poisoned' } } },
-      { label: 'Share a meal among the colors', need: 'Average Charisma 4+', out: { text: 'The team spreads out a meal among the blooms, and the talk and laughter carry on well after the food is gone.', cond: 'cheered', who: 'all' } }
+      { label: 'Share a meal among the colors', need: 'Average Charisma 5+', out: { text: 'The team spreads out a meal among the blooms, and the talk and laughter carry on well after the food is gone.', cond: 'cheered', who: 'all' } }
     ]
   },
   fog_drizzle: {
@@ -570,7 +570,43 @@ const EVENTS = {
       { label: 'Revel in the rain', need: 'Anphian', out: { text: '{t} splashes about with pure delight, gills fluttering, and nobody can stay gloomy for long.', cond: 'cheered', who: 'all' } }
     ]
   },
+  skitterer_nest: {
+    title: 'Crawling Mound', rarity: 'common',
+    text: 'A mound of cracked soil crawls with arthropods the size of a hand, and their old shells litter the ground around it.',
+    choices: [
+      { label: 'Step well around it', out: { text: 'The team gives the mound plenty of room and walks on.' } },
+      { label: 'Gather the old shells',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Combat 5+', add: 0.2, note: 'swats away the bolder ones' }],
+          ok:  { text: '{a} scoops up an armful of shells, a useful material for alchemy.', ing: 4 },
+          bad: { text: 'The mound boils over, and {a} is nipped all the way up both legs.', cond: 'itching' } } },
+      { label: 'Break open the mound', need: 'Combat 6+ + Alchemist', out: { text: '{t} splits the mound with a few heavy blows and holds off the swarm while {u} gathers the best shells from inside.', ing: 8 } }
+    ]
+  },
+  road_robbers: {
+    title: 'Road Robbers', rarity: 'uncommon',
+    text: 'Two ragged strangers step out from behind a boulder with cudgels in hand, and ask for a toll.',
+    choices: [
+      { label: 'Back off and go around', out: { text: 'The team backs away before words turn into blows, and finds another way.' } },
+      { label: 'Stand your ground',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 4+', add: 0.1, note: 'does not back down' }, { need: 'Spear', add: 0.2, note: 'keeps the robbers at a distance' }],
+          ok:  { text: 'The robbers think better of it and bolt, dropping a pouch of Reefs as they go.', reefs: 4 },
+          bad: { text: 'A cudgel catches {a} hard across the ribs.', cond: 'injured' } } },
+      { label: 'Disarm the leader', need: 'Combat 8+', out: { text: '{t} has the cudgel out of the leader\'s hand before anyone else can move. The robbers leave their takings behind and run.', reefs: 6 } }
+    ]
+  },
   // ---------- events only on Difficulty 1 (Haven River) ----------
+  riverbank_bouts: {
+    title: 'Riverbank Bouts', rarity: 'uncommon',
+    text: 'On the riverbank, a ring of boaters cheers on a sparring match with wooden staves, and calls for a new challenger.',
+    choices: [
+      { label: 'Watch a bout and move on', out: { text: 'The team watches a round, claps for the winner, and carries on.' } },
+      { label: 'Take up a staff',
+        risk: { tier: 'hard', mods: [{ need: 'Combat 4+ + Intelligence 4+', add: 0.25, note: 'reads the opponent\'s footwork' }],
+          ok:  { text: '{a} sends the challenger into the shallows, and collects on the wager.', reefs: 3 },
+          bad: { text: '{a} lands flat on their back in front of the whole crowd.', reefs: -1, cond: 'ashamed' } } },
+      { label: 'Challenge the champion', need: 'Combat 6+ + Stamina 5+', out: { text: '{t} meets the champion blow for blow and wins. The crowd roars, and the champion hands over a fine spear along with the winnings.', reefs: 5, item: 'Spear' } }
+    ]
+  },
   stray_donkey: {
     title: 'Stray Donkey', rarity: 'uncommon',
     text: 'A donkey stands alone near the river, still wearing a loaded pack. A trail of hoofprints leads back the way it came.',
@@ -580,7 +616,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can coax a stubborn animal along' }],
           ok:  { text: 'The hoofprints end at a worried farmer, who gladly pays for the return of both donkey and pack.', reefs: 2 },
           bad: { text: 'The lead snaps and the donkey bolts. {a} stares in disbelief at their luck in the situation.', cond: 'unlucky' } } },
-      { label: 'Find the owner by the trade mark', need: 'Merchant', out: { text: '{t} knows the mark stitched on the pack. Its owner pays a proper finder\'s fee, and throws in a pillow from the load.', reefs: 4, item: 'Pillow' } }
+      { label: 'Find the owner by the trade mark', need: 'Merchant + Seneo', out: { text: '{t} and {u} piece together the mark stitched on the pack. Its owner pays a proper finder\'s fee, and throws in a pillow from the load.', reefs: 4, item: 'Pillow' } }
     ]
   },
   river_crossing: {
@@ -681,7 +717,7 @@ const EVENTS = {
         risk: { tier: 'hard', mods: [{ need: 'Fishing Net', add: 0.25, note: 'can sweep the shallows' }, { need: 'Anphian', add: 0.2, note: 'is at home in the water' }],
           ok:  { text: 'The catch is plentiful. Everyone eats well, and the family wraps up a salted fish for the road.', item: 'Fish' },
           bad: { text: '{a} splashes about for ages and catches nothing but a chill.', cond: 'tired' } } },
-      { label: 'Trade stories at the table', need: 'Average Charisma 4+', out: { text: 'The stories go around the table as freely as the food. When the team gets up to leave, the family presses a jar of olives on them.', item: 'Olives' } }
+      { label: 'Trade stories at the table', need: 'Average Charisma 6+', out: { text: 'The stories go around the table as freely as the food. When the team gets up to leave, the family presses a jar of olives on them.', item: 'Olives' } }
     ]
   },
   grateful_town: {

@@ -243,6 +243,7 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .r-uncommon { color: #7fd0a8; }
 .r-rare { color: #c9a2ff; }
 /* the Crude Map reroll button under an event's choices */
+.extras { margin-top: 12px; padding-top: 4px; border-top: 2px solid var(--line); }
 .reroll { display: block; width: 100%; margin-top: 8px; padding: 8px 10px; }
 .reroll .ico { width: 22px; height: 22px; vertical-align: -6px; }
 
