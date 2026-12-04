@@ -27,7 +27,7 @@ if (DEV) (function () {
     const team = allChars().filter(id => dv.team.includes(id));
     if (!team.length) { toast('Pick at least one character.'); return; }
     const carry = {}; for (const k in dv.carry) if (dv.carry[k] && (isShared(k) || team.includes(slotOwner(k)))) carry[k] = dv.carry[k];
-    const e = makeExp(team, 'short', 1, carry);
+    const e = makeExp(team, 'short', 1, carry, undefined, true);
     const roll = dv.force === 'win' ? 0 : dv.force === 'lose' ? 0.9999 : Math.random();
     const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null };
     e.team = team; e.poisoned = team.filter(id => conds(id).poisoned);   // makeExp leaves out characters not yet unlocked; a test keeps them

@@ -255,7 +255,7 @@ function pickEvents(pool, n, r) {
   }
   return out;
 }
-function makeExp(team, lenId, diffLevel, carry, locId) {
+function makeExp(team, lenId, diffLevel, carry, locId, test) {
   const loc = locId || LOC_ID, L = LOCATIONS[loc],len = L.lengths.find(l => l.id === lenId);
   const seed = (Math.random() * 4294967296) >>> 0, r = rng(seed);
   team = CHAR_ORDER.filter(id => team.includes(id));
@@ -269,6 +269,12 @@ function makeExp(team, lenId, diffLevel, carry, locId) {
   const pool = L.events.concat(dif.events || []);
   const nEnd = len.events[0] + Math.floor(r() * (len.events[1] - len.events[0] + 1));   // each trip length has its own range of events
   const picks = pickEvents(pool, nEnd, r);
+  // a lead (Grateful Town) gives one event an extra chance to turn up on this expedition, then it is gone
+  if (S.lead && !test) {
+    const want = S.lead.id;
+    if (pool.includes(want) && !picks.includes(want) && r() < S.lead.add) picks[Math.floor(r() * picks.length)] = want;
+    delete S.lead;
+  }
   const mk = id => ({ id, roll: r(), a: team[Math.floor(r() * team.length)], c: null });
   const end = picks.map(mk);
   // one character talks to themselves; two have their own conversations; a team of three uses the conversations of two of them
@@ -426,10 +432,18 @@ function resolve(e, ev, i) {
 
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const targets = !o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a];
+  // some events hurt anyone who is Cursed (including a curse picked up earlier on this expedition)
+  let hurt = [], more = '';
+  const CH = eventOf(ev).cursedHurt;
+  if (CH && CH.choices.includes(i)) {
+    const before = e.end.slice(0, e.end.indexOf(ev)).filter(p => p.res && p.res.cond === 'cursed').reduce((l, p) => l.concat(p.res.targets), []);
+    hurt = e.team.filter(id => conds(id).cursed || before.includes(id));
+    if (hurt.length) more = ' ' + CH.text.replace(/\{c\}/g, names(hurt));
+  }
   // a Blue Pear is traded away when the third option is chosen
   const pear = i === 2 && itemsLeft(e, 'Blue Pear') > 0;
   if (pear) o.reefs = (o.reefs || 0) + PEAR_PAY;
-  return { pear, ok: o.ok, text, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
+  return { pear, hurt, lead: o.lead, ok: o.ok, text: text + more, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
 }
 function chooseEvent(ev, i) {
   const e = S.exp; if (!e || ev.c !== null) return;
@@ -489,6 +503,8 @@ function lootText(o) {
   if (o.lost) bits.push(`${icon(o.lost)}-1 ${o.lost}`);
   if (o.pear) bits.push(`${icon('Blue Pear')}-1 Blue Pear (traded)`);
   if (o.cond) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
+  if (o.hurt && o.hurt.length) bits.push(`${icon('rest')}Injured (Cursed): ${names(o.hurt)}`);
+  if (o.lead) bits.push(`${EVENTS[o.lead.id].title} is more likely on the next expedition`);
   if (o.extra) bits.push('One more event ahead');
   if (o.noTired) bits.push('No one will be Tired after this expedition');
   if (o.recruit) bits.push(CHARACTERS[o.recruit].short + ' will join ' + GROUP);
@@ -505,6 +521,7 @@ function tally(e) {
     if (o.item) T.items[o.item] = (T.items[o.item] || 0) + 1;
     if (o.noTired) T.noTired = true;
     if (o.cond) for (const id of o.targets) T.conds.push({ id, cond: o.cond });
+    for (const id of o.hurt || []) T.conds.push({ id, cond: 'injured' });
   }
   return T;
 }
@@ -606,6 +623,7 @@ function finishTrip() {
   // anyone an event recruited joins now that the team is home
   rep.joined = [];
   for (const ev of e.end) { const id = ev.res && ev.res.recruit; if (id && !CHAR_ORDER.includes(id)) { recruit(id); rep.joined.push(id); } }
+  for (const ev of e.end) if (ev.res && ev.res.lead) S.lead = Object.assign({}, ev.res.lead);   // used by the next expedition to set out
   S.last = rep; S.exp = null; S.trips++;
   save();
   screen = 'hall'; render();
@@ -856,7 +874,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.37</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.38</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');

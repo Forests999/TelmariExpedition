@@ -170,7 +170,7 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'Follow the Haven River through its green valley. The easiest travel in the desert, with fresh water, farms and reed boats along the way.',
-        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 2,  events: [2, 3] },
@@ -178,7 +178,7 @@ const LOCATIONS = {
       { id: 'long',  name: 'Chronicle', min: 60, talks: 9, reefs: 25, events: [6, 8], rescues: true },
       { id: 'full',  name: 'Full Account', min: 360, talks: 14, reefs: 50, events: [6, 9], rescues: true, tech: 'packs' }
     ],
-    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle']
+    events: ['strange_mineral', 'cactus_cluster', 'waystone', 'desert_fog', 'merchant_caravan', 'arthropod_attack', 'hill_shadow', 'uneventful_path', 'humming_cactus', 'old_cairn', 'sunken_hollow', 'bitter_wind', 'broken_cart', 'fragrant_scrub', 'fellow_traveler', 'lichen_shelf', 'fog_nets', 'bat_roost', 'buried_jar', 'alchemist_camp', 'mijinee_tree', 'shadow_lurker', 'basking_lizards', 'succulent_bloom', 'fog_drizzle', 'loose_scree', 'rasmali_merchant', 'origin_shrine']
   }
 };
 
@@ -195,7 +195,9 @@ const LOCATIONS = {
 // or to the {t} character if `who: 't'`, or to everyone on the team if `who: 'all'`), extra (true = one more event after this one), noTired (true = nobody gains Tired from this trip),
 // soloText (used instead of text when a character travels alone: they cannot go missing),
 // perChar (true = reefs is paid once for every character on the trip), loseItem (true = the {a} character loses what they carry, else the satchel item; if there is none, the reefs apply instead),
-// recruit (a character id: they join the group when the team gets home).
+// recruit (a character id: they join the group when the team gets home),
+// lead ({ id, add }: on the next expedition, `add` extra chance that event `id` is one of its events).
+// An event can have `cursedHurt: { choices, text }`: after one of those options (0, 1, 2), every Cursed character gains Injured ({c} = their names).
 // An event can have `after: { who, text, special }`: once the character `who` is in the group, it shows that text and that third option instead.
 const EVENTS = {
   // ---------- events for the whole Veiled Desert Lowlands (any difficulty) ----------
@@ -242,7 +244,7 @@ const EVENTS = {
       { label: 'Wait it out', out: { text: 'The team sits close together until the fog thins. A little lost time, nothing worse.' } },
       { label: 'Push on through it',
         risk: { tier: 'difficult', mods: [{ need: 'Syana Empire', add: 0.2, note: 'is used to dealing with fog' }],
-          ok:  { text: 'Heading down, one careful step at a time, they come out the far side in good order.', reefs: 2, cond: 'energetic' },
+          ok:  { text: 'Heading down, one careful step at a time, the team comes out the far side, and {a} has a spring in their step.', cond: 'energetic' },
           bad: { text: '{a} becomes disoriented and unknowingly leaves the path. They are not there when the fog clears.', cond: 'missing',
                  soloText: '{a} becomes disoriented and unknowingly leaves the path, and only finds the way again once the fog clears.' } } },   // PLACEHOLDER
       { label: 'Follow the map through it', need: 'Crude Map (used up)', out: { text: 'With the map in hand, the team follows its marks through the fog and makes up the time lost waiting.', reefs: 2 } }
@@ -281,7 +283,7 @@ const EVENTS = {
       { label: 'Walk around it', out: { text: 'Though it takes extra time, the team finds a way around the shadow. The long detour wears on {a}.', cond: 'tired' } },
       { label: 'Walk through it',
         risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.3, note: 'withstands the tundra-like conditions' }],
-          ok:  { text: 'The land is successfully traversed, with no surprises.', cond: 'inspired' },
+          ok:  { text: 'The land is successfully traversed, and {a} comes out the far side emboldened.', cond: 'inspired' },
           bad: { text: 'The frigid conditions get to {a}, slowing them down and tiring them.', cond: 'tired' } } },
       { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }   // PLACEHOLDER
     ]
@@ -391,8 +393,8 @@ const EVENTS = {
       { label: 'Scrape some loose',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows which lichens are worth taking' }],
           ok:  { text: '{a} comes away with a good bundle of lichen, prized by dyers.', reefs: 2, ing: 2 },
-          bad: { text: 'The lichen clings fast, and {a} spends ages scraping for nothing but sore knees.', cond: 'tired' } } },
-      { label: 'Cook up a meal', need: 'Herbalist', out: { text: '{t} picks out the edible kinds and boils them into a surprisingly filling stew.', cond: 'energetic', who: 't' } }
+          bad: { text: '{a} tastes a scrap to see if it is any good, and soon feels very ill.', cond: 'poisoned' } } },
+      { label: 'Cook up a meal', need: 'Lukas', out: { text: '{t} has eaten stranger things on the road, and picks out the edible kinds for a surprisingly filling stew.', cond: 'energetic', who: 't' } }
     ]
   },
   fog_nets: {
@@ -402,9 +404,9 @@ const EVENTS = {
       { label: 'Wave and walk on', out: { text: 'The team waves to the keepers of the nets and carries on.' } },
       { label: 'Help mend the nets',
         risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can haul the posts upright' }, { need: 'Fishing Net', add: 0.2, note: 'patches the gaps with spare netting' }],
-          ok:  { text: 'The nets are strung tight again, and the keepers pay the team for the help.', reefs: 3 },
+          ok:  { text: 'The nets are strung tight again, and the keepers pay the team for the help.', reefs: 1 },
           bad: { text: 'A net tears loose in the wind, and {a} spends ages chasing it down the slope.', cond: 'tired' } } },
-      { label: 'Strike a trade', need: 'Merchant', out: { text: '{t} swaps news and small goods with the keepers and leaves with a heavier purse.', reefs: 6 } }
+      { label: 'Strike a trade', need: 'Syana Empire', out: { text: '{t} knows the customs of the Empire\'s roads, swaps news and small goods with the keepers, and leaves with a heavier purse.', reefs: 3 } }
     ]
   },
   bat_roost: {
@@ -443,6 +445,44 @@ const EVENTS = {
       { label: 'Finish the half-made mixture', need: 'Alchemist', out: { text: '{t} reads the notes, finishes the mixture, and bottles it for the road.', item: 'Acidic Concoction' } }
     ]
   },
+  loose_scree: {   // PLACEHOLDER text and rewards
+    title: 'Loose Scree', rarity: 'common',
+    cursedHurt: { choices: [0, 1], text: 'The stones give way under {c}, and nobody else.' },
+    text: 'A steep slope of broken brownish stone lies across the way, and every step sends pebbles skittering.',
+    choices: [
+      { label: 'Cross with care', out: { text: 'The team picks their way across, one at a time.' } },
+      { label: 'Search the fallen rock',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can shift the heavier stones' }],
+          ok:  { text: '{a} turns over the fallen rock and finds a seam of useful powders.', ing: 4 },
+          bad: { text: '{a} hauls stone after stone and finds nothing underneath.', cond: 'tired' } } },
+      { label: 'Find a way around', need: 'Cartographer', out: { text: '{t} finds a firm path around the slope. Not one stone shifts, even for the unlucky.' } }
+    ]
+  },
+  rasmali_merchant: {   // PLACEHOLDER text and rewards
+    title: 'Rasmali Merchant', rarity: 'uncommon',
+    text: 'A merchant in a heavy, dark cloak has spread their wares on a blanket: crocks of fermented fungi that can be smelled from far off, and jars of parts from monsters hunted in the chasms of Rasmali.',
+    choices: [
+      { label: 'Hold your breath and pass', out: { text: 'The merchant shrugs and goes back to tending the crocks.' } },
+      { label: 'Haggle for a bundle',
+        risk: { tier: 'difficult', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can keep the haggling friendly' }, { need: 'Rasmali', add: 0.25, note: 'knows what the goods are really worth' }],
+          ok:  { text: 'After much back and forth, the team walks away with a crock of fungi and a pouch of monster parts at a fair price.', reefs: -2, item: 'Fermented Fungi', ing: 6 },
+          bad: { text: 'The pouch turns out to be mostly grit and old shell. By the time {a} notices, the merchant is long gone.', reefs: -3 } } },
+      { label: 'Appraise the monster parts', need: 'Alchemist', out: { text: '{t} names each part before the merchant can. Impressed, the merchant hands over the best of the lot, with a crock of fungi besides.', item: 'Fermented Fungi', ing: 8 } }
+    ]
+  },
+  origin_shrine: {   // PLACEHOLDER text and rewards
+    title: 'Shrine of the Origin Gods', rarity: 'rare',
+    cursedHurt: { choices: [0, 1, 2], text: 'The shrine does not welcome the Cursed, and {c} is struck down with pain.' },
+    text: 'An old shrine of weathered stone stands alone on a rise. It honors Koh and Hara, the origin gods of chaos and order, and forgotten offerings lie at its foot.',
+    choices: [
+      { label: 'Bow and move on', out: { text: 'The team pays a quiet respect and walks on.' } },
+      { label: 'Take from the offerings',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Intelligence 5+', add: 0.15, note: 'can tell which offerings were long forgotten' }],
+          ok:  { text: 'Beneath the dust lies a violet and white stone, left long ago. Nothing stirs as {a} lifts it free.', item: 'Rare Mineral' },
+          bad: { text: 'As {a} touches the offerings, the air turns heavy and cold. Something has taken notice.', cond: 'cursed' } } },
+      { label: 'Read the worn inscriptions', need: 'Intelligence 6+', out: { text: '{t} traces the old words and pieces together a prayer for balance between chaos and order, then copies it down with care.', item: 'Lore Fragment', cond: 'inspired', who: 't' } }
+    ]
+  },
   mijinee_tree: {
     title: 'Mijinee Tree', rarity: 'rare',
     text: 'A short, wide tree spreads a thin canopy of olive leaves, and it hangs heavy with miji fruit, a sight seen only every few cycles.',
@@ -450,9 +490,9 @@ const EVENTS = {
       { label: 'Admire it and move on', out: { text: 'The team takes in the rare sight and moves on.' } },
       { label: 'Climb for the fruit',
         risk: { tier: 'difficult', mods: [{ need: 'Herbalist', add: 0.25, note: 'can tell which fruit is ripe' }, { need: 'Spear', add: 0.15, note: 'knocks fruit down with the spear shaft' }],
-          ok:  { text: '{a} comes down with an armful of sweet fruit that fetches a high price.', reefs: 8 },
+          ok:  { text: '{a} comes down with an armful of sweet fruit that fetches a high price.', reefs: 4 },
           bad: { text: 'A branch snaps, and {a} lands hard on the stony ground.', cond: 'injured' } } },
-      { label: 'Pick for a wealthy buyer', need: 'Merchant', out: { text: '{t} knows what the wealthy will pay for miji fruit, and wraps each one with care.', reefs: 12 } }
+      { label: 'Pick for the wealthy of Seneo', need: 'Seneo', out: { text: '{t} knows which wealthy families in Seneo will pay for miji fruit, and wraps each one with care.', reefs: 7 } }
     ]
   },
   shadow_lurker: {
@@ -487,7 +527,7 @@ const EVENTS = {
       { label: 'Gather the thick leaves',
         risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.2, note: 'knows how to cut without bruising' }],
           ok:  { text: '{a} bundles the leaves with care, and a passing farmer is glad to buy them.', reefs: 3 },
-          bad: { text: 'The leaves are guarded by hair-fine spines, and {a} spends a tiresome hour picking them out.', cond: 'tired' } } },
+          bad: { text: 'The leaves are guarded by hair-fine spines, and their sting leaves {a} dizzy and ill.', cond: 'poisoned' } } },
       { label: 'Share a meal among the colors', need: 'Average Charisma 4+', out: { text: 'The team spreads out a meal among the blooms, and the talk and laughter carry on well after the food is gone.', cond: 'cheered', who: 'all' } }
     ]
   },
@@ -512,7 +552,7 @@ const EVENTS = {
       { label: 'Lead it home',
         risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can coax a stubborn animal along' }],
           ok:  { text: 'The hoofprints end at a worried farmer, who gladly pays for the return of both donkey and pack.', reefs: 2 },
-          bad: { text: 'The donkey bolts, and everyone spends a hot hour chasing it for nothing.', cond: 'tired', who: 'all' } } },
+          bad: { text: 'The donkey bolts, and {a} spends a hot hour chasing it for nothing.', cond: 'tired' } } },
       { label: 'Find the owner by the trade mark', need: 'Merchant', out: { text: '{t} knows the mark stitched on the pack. Its owner pays a proper finder\'s fee, and throws in a pillow from the load.', reefs: 4, item: 'Pillow' } }
     ]
   },
@@ -535,9 +575,9 @@ const EVENTS = {
       { label: 'Leave the boat alone', out: { text: 'The team follows the bank and leaves the boat alone. Nothing gained, nothing lost.' } },
       { label: 'Search the crates',
         risk: { tier: 'difficult', mods: [],
-          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of Reefs.', reefs: 3 },
+          ok:  { text: 'Within the crates are valuable trade goods: rations, clothing, and herbs. They will trade for a decent amount of Reefs.', reefs: 2 },
           bad: { text: 'The merchant who was sailing the boat returns from collecting berries and catches {a} looting their goods. {a} feels ashamed and flees the scene.', cond: 'ashamed' } } },
-      { label: 'Pole the boat downriver', need: 'Highest Stamina 5+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 5 } }
+      { label: 'Pole the boat downriver', need: 'Highest Stamina 5+', out: { text: '{t} leans into the pole and does not tire. The boat glides miles down the Haven River, crates and all, to the nearest settlement. The team earns the carrying fee.', reefs: 3 } }
     ]
   },
   farming_village: {
@@ -560,7 +600,7 @@ const EVENTS = {
       { label: 'Investigate the animal',
         risk: { tier: 'hard', mods: [],
           ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'energetic', who: 'all' },
-          bad: { text: 'Something slips out of {a}\'s pack as they creep into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
+          bad: { text: 'Something slipped out of {a}\'s pack while they crept into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
       { label: 'Slay the animal', need: 'Highest Combat 4+', out: { text: 'The creature is a jackalope, and its paws are rumored to hold good luck. With a carefully planned ambush, {t} quickly captures and slays the beast.', item: 'Rabbit\'s Foot' } }
     ]
   },
@@ -584,13 +624,54 @@ const EVENTS = {
       { label: 'Help clear the irrigation channels',
         risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can haul out the thick silt' }, { need: 'Herbalist', add: 0.2, note: 'knows which weeds are choking the water' }],
           ok:  { text: 'The water runs freely again, and the grateful villagers pay the team for the work.', reefs: 3 },
-          bad: { text: 'The silt slides back as fast as it is dug, and {a} is worn out for nothing.', cond: 'tired' } } },
+          bad: { text: 'The silt bank gives way and floods a seed store, and the team pays for the damage.', reefs: -4 } } },
       { label: 'Recruit the alchemist', out: { text: 'The farmer introduces himself as Ronan. He has spent many cycles tending other people\'s fields, and the chance to hunt and experiment again is more than he can turn down. He packs his things to join the team.', recruit: 'ronan' } }
     ],
     after: {
       who: 'ronan',
       text: 'A small village rests on the bank of the Haven River. Behind one of the farmhouses stands an abandoned alchemy workshop.',
       special: { label: 'Explore the abandoned workshop', out: { text: 'Under a loose floorboard sits a forgotten store of dried monster parts and powders, still fit for alchemy.', ing: 8 } }
+    }
+  },
+  olive_farm: {   // PLACEHOLDER text and rewards
+    title: 'Olive Farm', rarity: 'common',
+    text: 'Rows of low, silvery olive trees climb the slope above the river, where pickers fill baskets and a farmer sorts the harvest in the shade.',
+    choices: [
+      { label: 'Walk past the trees', out: { text: 'A picker waves from among the branches, and the team walks on.' } },
+      { label: 'Help pick the olives',
+        risk: { tier: 'hard', mods: [{ need: 'Highest Stamina 5+', add: 0.15, note: 'can keep picking long after others tire' }, { need: 'Herbalist', add: 0.2, note: 'can tell which olives are ready' }],
+          ok:  { text: 'The baskets fill quickly, and the farmer sends the team off with a share of the harvest.', item: 'Olives' },
+          bad: { text: '{a} spends ages stretching for the high branches and comes away with sore arms and little else.', cond: 'tired' } } },
+      { label: 'Sell the harvest for the farmer', need: 'Merchant', out: { text: '{t} talks up the olives to a passing river trader and gets a far better price than the farmer hoped for. The farmer shares the profit and a jar of olives.', reefs: 4, item: 'Olives' } }
+    ]
+  },
+  family_meal: {   // PLACEHOLDER text and rewards
+    title: 'Riverside Meal', rarity: 'common',
+    text: 'A family sits around a low table outside their home by the river, and calls the team over to share a meal.',
+    choices: [
+      { label: 'Thank them and walk on', out: { text: 'The team thanks the family and carries on along the river.' } },
+      { label: 'Help catch the meal',
+        risk: { tier: 'hard', mods: [{ need: 'Fishing Net', add: 0.25, note: 'can sweep the shallows' }, { need: 'Anphian', add: 0.2, note: 'is at home in the water' }],
+          ok:  { text: 'The catch is plentiful. Everyone eats well, and the family wraps up a salted fish for the road.', item: 'Fish' },
+          bad: { text: '{a} splashes about for ages and catches nothing but a chill.', cond: 'tired' } } },
+      { label: 'Trade stories at the table', need: 'Average Charisma 4+', out: { text: 'The stories go around the table as freely as the food. When the team gets up to leave, the family presses a jar of olives on them.', item: 'Olives' } }
+    ]
+  },
+  grateful_town: {   // PLACEHOLDER text and rewards
+    title: 'Grateful Town', rarity: 'uncommon',
+    text: 'A town on the river is celebrating. Their water had turned foul, and an alchemist has just set it right.',
+    choices: [
+      { label: 'Offer your good wishes and move on', out: { text: 'The team shares in the good news for a moment and walks on.' } },
+      { label: 'Join the celebration',
+        risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'fits right into the revelry' }],
+          ok:  { text: 'The team is swept up in the music and dancing, and leaves grinning.', cond: 'cheered', who: 'all' },
+          bad: { text: '{a} joins one dance too many and can barely keep up on the road.', cond: 'tired' } } },
+      { label: 'Ask about the alchemist', need: 'Intelligence 5+', out: { text: '{t} asks around and learns that the alchemist farms near a village along the river. The team knows where to look.', lead: { id: 'village_alchemist', add: 0.4 } } }
+    ],
+    after: {
+      who: 'ronan',
+      text: 'A town on the river is celebrating. Their water had turned foul, and an alchemist has just set it right.',
+      special: { label: 'Ask about the alchemist', need: 'Intelligence 5+', out: { text: '{t} asks around and learns that the alchemist learned the craft in a village along the river, where an old workshop still stands. The team knows where to look.', lead: { id: 'village_alchemist', add: 0.4 } } }
     }
   }
 };
