@@ -127,6 +127,12 @@ h4 { font-family: var(--pixel); font-weight: 400; font-size: 18px; margin: 2px 0
 .pick b { font-family: var(--pixel); font-size: 15px; font-weight: 400; }
 .pick.on b { color: var(--amber); }
 .pick small { font-family: var(--pixel); font-size: 11px; line-height: 1.1; color: #c9a2ff; text-align: center; }
+/* Home Base tiles: the same, with the conditions under the name */
+.crew { align-items: stretch; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+.crew .pick { justify-content: flex-start; width: auto; }
+.crew .pick .tags { justify-content: center; margin: 0; }
+.crew .pick .tags:empty { display: none; }
+.crew .pick .cond { text-align: center; line-height: 1.15; padding: 1px 4px; }
 
 /* length choices */
 .lens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

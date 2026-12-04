@@ -138,6 +138,13 @@ const ITEMS = {
   'Vigor': { sell: 1, text: 'A few ingredients and some expertise in infusionism grants someone a temporary boost of energy. However, it seems to alter reality as a cost. Use it at the base on a character to give them Energetic and Unlucky. It does not stack.' },
   'Fin Transmutation': { sell: 2, text: 'Alchemy used to mimic the aquatic features of the Anphian people, the user grows a tail, small external gills, and webbing between their fingers. Like all magick, the transformation is only temporary. Use it at the base on a character to add the Anphian tag to their race until the start of a new day.' },
   'Scholar\'s Journal': { sell: 3, text: 'A bound journal for notes and findings. Carry it in a character\'s slot to give that character +2 Intelligence (up to 10) for the whole expedition.' },   // description PLACEHOLDER
+  // foods from The Narrows (and Speckled Fish from Seneo). The first sentences are the owner's; the "Carry"/"Use" sentences say what the item does.
+  'Highland Berries': { sell: 2, food: true, tech: 'narrows', text: 'A small red berry that grows at the ends of an evergreen tree native to the highlands of the Veiled Desert. Carry them on an expedition: it takes 10% less time. They are used up at the end of the expedition.' },
+  'Ghost Pepper': { sell: 1, food: true, text: 'Named after its appearance of a ghost, the pepper packs a punch when it comes to spice. Carry it in a character\'s slot to give that character +2 Combat (up to 10). It is used up at the end of the expedition, and that character gains Itching.' },
+  'Banjo Squash': { sell: 1, food: true, text: 'A long and hearty squash, the banjo squash is said to have a natural ability to lessen bodily toxins. Carry it in a character\'s slot to give that character +1 Stamina (up to 10) and a 50% chance to ignore Injured. It is used up at the end of the expedition.' },
+  'Pico Berry': { sell: 1, food: true, text: 'A small berry with a punch of sweet flavor, a rare profile in The Narrows. It is claimed that it temporarily heightens awareness. Carry it in a character\'s slot to give that character +1 Intelligence (up to 10). It is used up at the end of the expedition.' },
+  'Potato': { sell: 1, food: true, text: 'Throw it, eat it. A potato has many uses. Carry it in a character\'s slot: during an event, use it to give that character +5 Combat (up to 10) for that event. It is used up when used.' },
+  'Speckled Fish': { sell: 2, food: true, text: 'Salted cod topped with olives and clumped goat cheese. It is a favorite of Seneo citizens. Use it at the base: every character there gains Bonded.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
@@ -154,7 +161,7 @@ const CRAFTS = [
 ];
 const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }, { name: 'Speckled Fish', price: 4 }, { name: 'Banjo Squash', price: 3, tech: 'cuisine' }, { name: 'Ghost Pepper', price: 2, tech: 'cuisine' }, { name: 'Pico Berry', price: 2, tech: 'cuisine' }, { name: 'Potato', price: 2, tech: 'cuisine' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
@@ -206,7 +213,11 @@ const LOCATIONS = {
     difficulties: [
       { level: 1, name: 'Haven River', reefs: 1, river: true,
         blurb: 'The Haven River is the largest river of the continent, providing a small area of lush green land and fertile soil. It has the easiest travel through the desert, hosting many small farming settlements and river traveling merchants.',
-        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town', 'riverbank_bouts'] }
+        events: ['abandoned_boat', 'farming_village', 'jackalope_meadow', 'desert_rose', 'stray_donkey', 'river_crossing', 'village_alchemist', 'olive_farm', 'family_meal', 'grateful_town', 'riverbank_bouts'] },
+      // reefs = base pay multiplier (rounded up), scene = its own travel picture, tech = open once that Library research is done
+      { level: 2, name: 'The Narrows', reefs: 1.5, scene: 'narrows', tech: 'narrows',
+        blurb: 'Located in the western Veiled Desert, The Narrows are a region of trenches, canyons, and cliffs formed by ancient rivers. Only the Haven River still runs through the middle of it. The land is a dangerous maze of canyons, with horrid monsters hiding amongst the shadows.',
+        events: ['narrows_passage', 'narrows_skitterers', 'narrows_ledge', 'narrows_jackalopes', 'narrows_screech', 'narrows_evergreen', 'narrows_pelts', 'narrows_bats', 'narrows_stalker', 'narrows_voice', 'narrows_hollow', 'narrows_hunters', 'narrows_mammoth', 'narrows_chasm', 'narrows_flood', 'narrows_den', 'narrows_barge'] }
     ],
     lengths: [
       { id: 'short', name: 'Survey',    min: 3,  talks: 2, reefs: 1,  events: [1, 2] },
@@ -744,6 +755,211 @@ const EVENTS = {
       text: 'A town on the river is celebrating. Their water had turned foul, and an alchemist has just set it right.',
       special: { label: 'Ask about the alchemist', need: 'Intelligence 5+', out: { text: '{t} asks around and learns that the alchemist learned the craft in a village along the river, where an old workshop still stands. The team knows where to look.', lead: { id: 'village_alchemist', add: 0.4 } } }
     }
+  },
+  // ---------- The Narrows (second Region). PLACEHOLDER text drafted by Claude, numbers adjusted by the owner ----------
+  narrows_passage: {
+    title: 'Twisting Passage', rarity: 'common',
+    text: 'The canyon splits, then splits again. The walls climb so high that the sky is only a thin ribbon, and every fork looks like the last.',
+    choices: [
+      { label: 'Retrace your steps', out: { text: 'The team follows its own tracks back to a fork it knows. It is a long, grinding detour.' } },
+      { label: 'Gamble on the narrow fork',
+        risk: { tier: 'difficult', mods: [{ need: 'Cartographer', add: 0.25, note: 'keeps a count of every turn' }],
+          ok:  { text: 'The fork cuts straight through the maze and opens onto an old camp, long abandoned, with Reefs still tucked beneath a stone.', reefs: 2, extra: true },
+          bad: { text: '{a} rounds a bend a few steps ahead, and the canyon swallows every call that follows. They cannot be found.', cond: 'missing', soloText: '{a} takes one wrong turn after another, and only finds the way out long afterward.' } } },
+      { label: 'Read the old water marks', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the lines the ancient rivers cut into the walls and follows the way the water once ran, straight to a forgotten cache.', reefs: 6 } }
+    ]
+  },
+  narrows_skitterers: {
+    title: 'The Seething Crack', rarity: 'common',
+    text: 'The walls pinch close, and they move. Pale arthropods with far too many legs pour from the cracks, clicking as they come.',
+    choices: [
+      { label: 'Squeeze back the way you came', out: { text: 'The team scrambles back through the gap, and the swarm nips at the slowest of them.', cond: 'poisoned' } },
+      { label: 'Cut through the swarm',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 4+', add: 0.2, note: 'holds the front of the line' }],
+          ok:  { text: 'The swarm breaks and flees into the stone, leaving a carpet of shells worth gathering.', ing: 5 },
+          bad: { text: 'The swarm closes over {a}, and a dozen small bites begin to burn.', cond: 'itching' } } },
+      { label: 'Crush the mother of the brood', need: 'Highest Combat 6+', out: { text: '{t} wades to the deepest crack and crushes the bloated mother inside. The swarm scatters, and her remains are rich with Chaos.', ing: 8 } }
+    ]
+  },
+  narrows_ledge: {
+    title: 'Crumbling Ledge', rarity: 'common',
+    text: 'The only path is a lip of stone along a cliff face. Far below, on a shelf in the shadow, lies the pack of someone who did not make it across.',
+    choices: [
+      { label: 'Cross and leave the pack', out: { text: 'The team inches across with their backs to the wall, and does not look down for long.' } },
+      { label: 'Climb down for the pack',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Stamina 5+', add: 0.2, note: 'can manage the climb back up' }, { need: 'Dwarf', add: 0.2, note: 'is at ease on cliffs and ledges' }],
+          ok:  { text: 'The pack holds a pouch of Reefs and the owner\'s sketch of the canyons.', reefs: 6, item: 'Crude Map' },
+          bad: { text: 'The ledge breaks away, and {a} slams down onto the rocks. Reefs scatter into the gorge.', reefs: -2, cond: 'injured' } } },
+      { label: 'Cut handholds into the face', need: 'Miner Stamina 4+', out: { text: '{t} cuts a safe way down, and finds a violet and white seam in the rock beside the pack.', item: 'Rare Mineral' } }
+    ]
+  },
+  narrows_jackalopes: {
+    title: 'Twisted Jackalopes', rarity: 'common',
+    text: 'Hares the size of hounds block the gully, their antlers grown in crooked, branching tangles. Their huge eyes do not blink, and they do not run.',
+    choices: [
+      { label: 'Throw them your rations and back away', out: { text: 'The beasts fall on the food, and the team slips away. Replacing it will cost something.', reefs: -2 } },
+      { label: 'Drive them off',
+        risk: { tier: 'hard', mods: [{ need: 'Combat 4+', add: 0.1, note: 'meets the first charge' }, { need: 'Combat 6+', add: 0.2, note: 'brings down the largest one' }],
+          ok:  { text: 'The pack breaks and bounds away up the walls. The shed and broken antlers fetch a good price.', reefs: 6 },
+          bad: { text: 'A crooked antler rakes deep across {a}\'s side before the beasts lose interest.', cond: 'injured' } } },
+      { label: 'Take down the pack leader', need: 'Highest Combat 7+', out: { text: '{t} meets the leader head on and fells it. The rest flee, and its paw is worth keeping.', reefs: 3, item: 'Rabbit\'s Foot' } }
+    ]
+  },
+  narrows_screech: {
+    title: 'The Screech', rarity: 'common',
+    text: 'A screech tears down the canyon, high and wet, like no animal the team has heard. A second one answers it from somewhere much closer.',
+    choices: [
+      { label: 'Take cover and wait', out: { text: 'The team presses into a crevice and holds still until the calls move off.' } },
+      { label: 'Track down the caller',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 5+', add: 0.2, note: 'leads the way with a weapon drawn' }, { need: 'Highest Intelligence 5+', add: 0.15, note: 'works out where the echoes begin' }],
+          ok:  { text: 'The caller is a scrawny thing with a throat far too large for it. It is quickly dealt with, and its parts are worth keeping.', reefs: 2, ing: 5 },
+          bad: { text: 'The screech sounds right beside {a}, who bolts blindly into the dark and does not come back.', cond: 'missing', soloText: '{a} bolts blindly into the dark, and only finds the way back long after the screeching stops.' } } },
+      { label: 'Listen through the echoes', need: 'Umbral Human', out: { text: '{t} hears what the others cannot and guides the team between the callers, straight past a cache that some hunter never returned for.', reefs: 4 } }
+    ]
+  },
+  narrows_evergreen: {
+    title: 'Highland Evergreen', rarity: 'common',
+    text: 'A lone evergreen clings to the canyon wall, with rare highland berries at the tips of its branches. The ground beneath it is scratched and trampled.',
+    choices: [
+      { label: 'Leave the berries', out: { text: 'Whatever made those marks can keep its tree. The team walks on.' } },
+      { label: 'Pick the berries',
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'knows which berries are ripe' }, { need: 'Highest Combat 6+', add: 0.15, note: 'keeps watch on the shadows' }],
+          ok:  { text: '{a} fills a pouch with sweet berries, a rare treat that sells quickly.', reefs: 2, item: 'Highland Berries' },
+          bad: { text: 'The tree\'s other visitor returns, a rodent grown huge with a second row of eyes, and it sinks its teeth into {a}.', cond: 'injured' } } },
+      { label: 'Take cuttings along with the fruit', need: 'Herbalist Intelligence 5+', out: { text: '{t} wraps the cuttings with care, knowing a grower in a warmer place will pay to try raising them.', reefs: 5, item: 'Highland Berries' } }
+    ]
+  },
+  narrows_pelts: {
+    title: 'Stalled Pelt Sled', rarity: 'common',
+    text: 'A hunter strains at a sled piled high with pelts and meat, its runner jammed in the rocks. The smell is already drawing things out of the dark.',
+    choices: [
+      { label: 'Leave the hunter to it', out: { text: 'The hunter grunts and goes back to heaving at the sled as the team walks on.' } },
+      { label: 'Guard the load while it is freed',
+        risk: { tier: 'hard', mods: [{ need: 'Combat 5+', add: 0.2, note: 'meets whatever comes sniffing' }, { need: 'Merchant', add: 0.15, note: 'knows which bundles are worth saving first' }],
+          ok:  { text: 'The sled grinds free before the creatures grow bold, and the hunter pays the team for the watch.', reefs: 3 },
+          bad: { text: 'A lean, many-eyed thing darts in for the meat and takes a bite out of {a} on the way.', cond: 'injured' } } },
+      { label: 'Broker a sale for the hunter', need: 'Merchant', out: { text: '{t} knows what A\'Buradi hides fetch farther down the river, and strikes a deal with the hunter that leaves both of them richer.', reefs: 5 } }
+    ]
+  },
+  narrows_bats: {
+    title: 'Bloated Bats', rarity: 'uncommon',
+    text: 'Under a black overhang hang bats as large as dogs, their wings knotted with extra joints. The floor beneath is heaped with bones.',
+    choices: [
+      { label: 'Creep past in silence', out: { text: 'Step by careful step, the team passes beneath them.' } },
+      { label: 'Raid the bone heap',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Combat 5+', add: 0.2, note: 'stands guard under the overhang' }, { need: 'Umbral Human', add: 0.25, note: 'sees them stir by their warmth' }],
+          ok:  { text: '{a} fills a sack from the heap while the roost shifts overhead, and gets out before it wakes.', reefs: 1, ing: 10 },
+          bad: { text: 'The roost drops shrieking, a sound that rattles around inside {a}\'s skull and will not leave.', cond: 'cursed' } } },
+      { label: 'Hunt them in the dark', need: 'Umbral Human + Combat 5+', out: { text: '{t} calls out each bat by its warmth, and {u} cuts them down one by one before the roost knows what is happening.', ing: 15 } }
+    ]
+  },
+  narrows_stalker: {
+    title: 'The Wall Moves', rarity: 'uncommon',
+    text: 'A patch of the canyon wall unpeels itself. A lizard longer than a cart, its hide the color of the stone and its jaw split three ways, drops into the path.',
+    choices: [
+      { label: 'Run for it', out: { text: 'The team runs, but the long tail lashes out through the narrow space.', cond: 'tired' } },
+      { label: 'Fight the creature',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 5+', add: 0.2, note: 'pins down the lashing tail' }],
+          ok:  { text: 'The creature falls. Its last meal, a great shelled thing, spills a plate of carapace still worth taking.', reefs: 4, item: 'Arthropod Carapace', cond: 'energetic', who: 'tu' },
+          bad: { text: 'The three-part jaw closes on {t}.', cond: 'injured', who: 't' } } },
+      { label: 'Dissolve its hide', need: 'Alchemist holding Acidic Concoction (used up)', out: { text: '{t} shatters the flask against the stone-colored hide. The creature writhes, collapses, and does not rise.', item: 'Trophy' } }
+    ]
+  },
+  narrows_voice: {
+    title: 'A Voice in the Canyons', rarity: 'uncommon',
+    text: 'A cry for help bounces from wall to wall. It could come from anywhere, and it says the same words, in exactly the same way, every time.',
+    choices: [
+      { label: 'Ignore it and keep moving', out: { text: 'The cry follows the team for a long way. Leaving it behind does not sit well.', cond: 'ashamed' } },
+      { label: 'Follow the cry',
+        risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.2, note: 'can tell an echo from its source' }, { need: 'Highest Combat 5+', add: 0.2, note: 'goes in with a weapon ready' }],
+          ok:  { text: 'It is a lost scholar, too worn to say anything new. The team leads them out, and is paid with Reefs and a page of notes.', reefs: 5, item: 'Lore Fragment' },
+          bad: { text: 'There is no traveler. Something has learned the words, and it is waiting behind the bend for {a}.', cond: 'injured' } } },
+      { label: 'Wait and ambush the caller', need: 'Combat 5+ + Intelligence 5+', out: { text: '{t} and {u} lie in wait until the thing creeps out to call again, a long pale beast with a throat like a bellows. It never finishes the words.', reefs: 5, ing: 10 } }
+    ]
+  },
+  narrows_hollow: {
+    title: 'Warped Hollow', rarity: 'uncommon',
+    text: 'In a deep pocket of the canyon, nothing grows as it should. Cacti coil like rope, lichen gives off a faint glow, and a beetle with two heads wanders by.',
+    choices: [
+      { label: 'Give it a wide berth', out: { text: 'The team climbs over the rocks to avoid the hollow, a hard and tiring way round.' } },
+      { label: 'Harvest the strange growths',
+        risk: { tier: 'difficult', mods: [{ need: 'Alchemist', add: 0.25, note: 'knows how to handle unstable Chaos' }, { need: 'Herbalist', add: 0.2, note: 'can tell the growths apart' }],
+          ok:  { text: '{a} comes away with jars of growths that hum with Chaos.', ing: 12 },
+          bad: { text: 'A glowing pod bursts in {a}\'s hands, and something of the hollow clings to them.', cond: 'cursed' } } },
+      { label: 'Dig to the root of it', need: 'Alchemist Intelligence 6+', out: { text: '{t} traces the warping to its thickest point and lifts out a violet and white stone. A vein may run below, though nobody can say.', ing: 5, item: 'Rare Mineral' } }
+    ]
+  },
+  narrows_hunters: {
+    title: 'Hunting Party', rarity: 'uncommon',
+    text: 'A band of A\'Buradi hunters crouches at the mouth of a side canyon. Their quarry has six legs and is faster than they expected, and they could use more hands.',
+    choices: [
+      { label: 'Wish them luck and move on', out: { text: 'The hunters nod without taking their eyes off the canyon, and the team walks on.' } },
+      { label: 'Join the hunt',
+        risk: { tier: 'difficult', mods: [{ need: 'Combat 6+', add: 0.25, note: 'holds the line with the hunters' }, { need: 'Spear', add: 0.1, note: 'keeps the beast at a distance' }],
+          ok:  { text: 'The beast is brought down, and the hunters share the price of its hide and meat.', reefs: 5, cond: 'energetic' },
+          bad: { text: '{a} chases the beast down a side canyon and outruns everyone. The hunters search, but find only tracks.', cond: 'missing', soloText: '{a} chases the beast down a side canyon, and is long in finding the hunters again.' } } },
+      { label: 'Lead the final strike', need: 'Highest Combat 8+', out: { text: '{t} meets the beast mid-leap and ends the hunt in one blow. The hunters give up the best cuts without argument.', reefs: 5, ing: 5 } }
+    ]
+  },
+  narrows_mammoth: {
+    title: 'Mammoth in the Gorge', rarity: 'uncommon',
+    text: 'A woolly mammoth stands wedged in a narrow gorge, bellowing, while lean creatures with too many eyes circle its legs.',
+    choices: [
+      { label: 'Keep well clear', out: { text: 'The bellowing fades behind the team as they find another way.' } },
+      { label: 'Drive off the circling creatures',
+        risk: { tier: 'difficult', mods: [{ need: 'Cartographer Combat 5+', add: 0.25, note: 'knows the beast\'s territory and how they move within it' }],
+          ok:  { text: 'The creatures scatter, and the mammoth heaves itself free, leaving thick tufts of wool snagged on the rock.', reefs: 2, ing: 6 },
+          bad: { text: 'The mammoth swings its head in panic and flings {a} against the gorge wall.', cond: 'injured' } } },
+      { label: 'Clear the rocks that pin it', need: 'Miner', out: { text: '{t} knocks out the one stone that holds everything. The mammoth walks free, trampling its tormentors, and the team gathers what is left.', reefs: 3 } }
+    ]
+  },
+  narrows_chasm: {
+    title: 'Chasm Burrow', rarity: 'uncommon',
+    text: 'A burrow gapes in the floor of a deep chasm. Old kills lie around its mouth, and several pairs of eyes open in the dark below.',
+    choices: [
+      { label: 'Back away from the edge', out: { text: 'The eyes follow the team until the chasm is out of sight.' } },
+      { label: 'Pick over the old kills',
+        risk: { tier: 'difficult', mods: [{ need: 'Alchemist', add: 0.2, note: 'knows which remains still hold Chaos' }, { need: 'Combat 5+', add: 0.2, note: 'watches the mouth of the burrow' }],
+          ok:  { text: '{a} fills a sack with horns, teeth and stranger parts, and gets clear before the eyes come any closer.', ing: 6 },
+          bad: { text: 'A barbed limb lashes out of the burrow and catches {a} before they can pull away.', cond: 'poisoned' } } },
+      { label: 'Hunt it the Rasmali way', need: 'Ronan', out: { text: '{t} grew up in chasms like this one. A strip of meat on a line, a long wait, one clean strike, and the creature is dead before it is fully out of its hole. {t} takes it apart with practiced hands.', reefs: 2, ing: 12, item: 'Arthropod Carapace' } }
+    ]
+  },
+  narrows_flood: {
+    title: 'Flash Flood', rarity: 'rare',
+    text: 'A rare storm breaks somewhere up the canyons. The dry riverbed begins to tremble, and a roar is coming down it.',
+    choices: [
+      { label: 'Scramble for high ground', out: { text: 'The team claws up the rocks and watches the brown water tear past below.' } },
+      { label: 'Race for the far side',
+        risk: { tier: 'difficult', mods: [{ need: 'Average Stamina 5+', add: 0.2, note: 'can keep everyone running' }],
+          ok:  { text: 'The team makes it across with the water at their heels. The flood has torn a violet and white stone out of the bank.', item: 'Rare Mineral' },
+          bad: { text: 'The water takes {a} off their feet and batters them against the rocks.', reefs: -6, cond: 'injured', loseItem: true } } },
+      { label: 'Read the flood lines', need: 'Cartographer Intelligence 6+', out: { text: '{t} reads how high the water has ever reached, waits it out on the right shelf, and leads the team to the goods the flood leaves behind.', reefs: 10 } }
+    ]
+  },
+  narrows_den: {
+    title: 'Den in the Shadows', rarity: 'rare',
+    text: 'A cleft in the cliff opens into freezing dark, strewn with torn packs and gnawed bones. Deep inside, something with a wolf\'s ribs and a mantis\'s arms is folded up, breathing.',
+    choices: [
+      { label: 'Take the cliff path instead', out: { text: 'Nobody argues. The way over the top is steep, exposed and very long.', cond: 'tired', who: 'all' } },
+      { label: 'Strike while it rests',
+        risk: { tier: 'extreme', mods: [{ need: 'Combat 6+', add: 0.2, note: 'blocks the mouth of the den' }, { need: 'Combat 8+', add: 0.3, note: 'strikes the first blow where the hide is thin' }],
+          ok:  { text: 'The lurker never fully rises. Among the torn packs lies the pay of many unlucky travelers.', reefs: 5, item: 'Trophy' },
+          bad: { text: 'The lurker is awake before the first step lands. The team flees bleeding, dropping Reefs behind them.', reefs: -8, cond: 'injured', who: 'all' } } },
+      { label: 'Bring down the den mouth', need: 'Alchemist holding Blasting Brew (used up)', out: { text: '{t} gathers up what lies near the entrance, then throws the Blasting Brew. The cliff folds over the den, and the lurker with it.', reefs: 5 } }
+    ]
+  },
+  narrows_barge: {
+    title: 'The Torn Barge', rarity: 'rare',
+    text: 'An imperial barge in cream and emerald drifts against the bank of the cold Haven River. Its deck is gouged by claws, its crew is gone, and one hold is still sealed.',
+    choices: [
+      { label: 'Leave it to the Empire', out: { text: 'Rumors say the Empire hauls strange things out of these canyons. The team decides not to learn which.' } },
+      { label: 'Break into the hold',
+        risk: { tier: 'difficult', mods: [{ need: 'Highest Intelligence 7+', add: 0.15, note: 'finds the weak point in the seal' }, { need: 'Combat 6+', add: 0.2, note: 'stands guard over the water' }],
+          ok:  { text: 'The hold yields a bundle of the crew\'s notes and their unclaimed pay.', reefs: 3, item: 'Lore Fragment' },
+          bad: { text: 'Something long and pale rises beside the barge. The deck lurches, and {a} is swept off downriver.', cond: 'missing', soloText: '{a} is swept off downriver, and drags ashore far from the barge.' } } },
+      { label: 'Examine the sealed cargo', need: 'Alchemist Intelligence 5+', out: { text: '{t} opens the seal without disturbing what is inside: a crate of violet and white stone, packed with great care. One piece will not be missed.', item: 'Rare Mineral' } }
+    ]
   }
 };
 
@@ -957,9 +1173,10 @@ const TECH = [
     text: 'Studying the ways of other people unlocks new potential for the Wayfarers.' },
   { id: 'packs', name: 'Bigger Packs', cost: 1, needs: 'study', x: 124, y: 67, effect: 'Full Account expedition length.',
     text: 'Larger bags means further distance. Simple math.' },
-  // The Narrows region itself is not built yet: researching only records it (S.tech.narrows)
   { id: 'narrows', name: 'The Narrows', cost: 4, needs: 'packs', x: 124, y: 156, effect: 'The Narrows region of the Veiled Desert.',
     text: 'With greater experience and knowledge, the Wayfarers are ready to take on a new region for exploration, The Narrows.' },
+  { id: 'cuisine', name: 'Narrow Cuisine', cost: 2, needs: 'narrows', x: 124, y: 201, effect: 'The Shop can now sell Banjo Squash, Ghost Pepper, Pico Berries, and Potatoes.',
+    text: 'Time spent in the Narrows has taught which foods are good to eat and which merchants sell them.' },
   { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 220, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
   { id: 'store', name: 'Learned Storage', cost: 2, needs: 'yann', x: 172, y: 67, effect: 'Storage holds 1 more item.',
@@ -984,7 +1201,7 @@ const TECH = [
     text: 'The stories and legends of the world have given the Wayfarers even greater knowledge, and they intend to use it.' },
   { id: 'record', name: 'Recorded Discovery', cost: 1, needs: 'study', x: 76, y: 67, effect: 'Scholar\'s Journal is available in the Shop.',
     text: 'Any good scholar needs a place to write down their research and knowledge.' },
-  { id: 'growth', name: 'Character Growth', cost: 1, needs: null, x: 160, y: 205, effect: 'A second ability slot for characters.',
+  { id: 'growth', name: 'Character Growth', cost: 1, needs: null, x: 160, y: 250, effect: 'A second ability slot for characters.',
     text: 'Characters can learn more about themselves and enhance their abilities.' }
 ];
 // one node under Character Growth for each character's second ability (CHARACTERS[x].ability2).
@@ -1000,5 +1217,5 @@ const GROWTH_TEXT = {
 };
 for (const id of Object.keys(GROWTH_TEXT)) {
   const A = CHARACTERS[id].ability2;
-  TECH.push({ id: A.tech, name: A.name, cost: A.cost, needs: 'growth', of: id, x: 160, y: 255, effect: CHARACTERS[id].short + '\'s second ability. ' + A.text, text: GROWTH_TEXT[id] });
+  TECH.push({ id: A.tech, name: A.name, cost: A.cost, needs: 'growth', of: id, x: 160, y: 295, effect: CHARACTERS[id].short + '\'s second ability. ' + A.text, text: GROWTH_TEXT[id] });
 }

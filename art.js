@@ -578,6 +578,19 @@ const ICON_PIX = {
     rows: ['CCCCCc.', 'cCGGCcP', 'cCCCCcP', 'cCGGCGG', 'cCCCCcP', 'dccccdp', '.PPRPp.'] },
   'Transmuted Lore Fragment': { pal: { L: '#ecdcff', M: '#c4a8e8', D: '#9478c0', d: '#6a5092', c: '#fbf4ff' },   // the same tablet, glowing violet
     rows: ['LLLLM..', 'LcMcMcM', 'LcMcMcD', 'LMMMMMD', 'McMcMcD', 'McMcDD.', 'MDDd...'] },
+  // foods, from the owner's sketch
+  'Highland Berries': { pal: { s: '#7a5030', S: '#5a3822', H: '#ff9a8a', R: '#dc3a3a', r: '#a81e34', d: '#6e1230' },   // a bunch of crimson berries on a brown stem
+    rows: ['...s...', '..sSs..', '.HRsHR.', 'RRrsRrr', 'HRHRrHR', 'RrRrdRr', '.d.Rr..'] },
+  'Ghost Pepper': { pal: { G: '#4a7a48', g: '#2e5236', H: '#eef4fa', L: '#c4d0e0', M: '#9aaac4', D: '#7484a4', W: '#ffffff' },   // pale blue-grey, a big bulb over a small one, with two slit eyes
+    rows: ['...Gg..', '.HHLLM.', 'HLWLWMD', 'LLWLWMD', '.LLMMD.', '..HMD..', '..LMD..'] },
+  'Banjo Squash': { pal: { H: '#ffe890', Y: '#f0c440', y: '#c8922a', B: '#8a5a28', d: '#4a2e18' },   // striped, a fat bulb on the left and a long neck with a dark tip
+    rows: ['.......', '.HY....', 'HBYB...', 'YBYBHHd', 'YBYByyd', 'yByB...', '.yy....'] },
+  'Pico Berry': { pal: { s: '#7a5030', G: '#6aa84a', W: '#ffd8c8', H: '#ff7a60', R: '#e03830', r: '#a82028', d: '#701028' },   // one small round red fruit with a little stem
+    rows: ['....G..', '...sG..', '..HsR..', '.HWRRr.', '.HRRRr.', '.RRRrd.', '..rdd..'] },
+  'Potato': { pal: { H: '#e8c490', L: '#c89a62', M: '#a87844', D: '#7e542e', s: '#56361e' },   // a lumpy brown potato with dark eyes
+    rows: ['.......', '..HHL..', '.HLsLLM', 'HLLLLsM', 'LsLLMMD', '.MMsMD.', '..DD...'] },
+  'Speckled Fish': { pal: { W: '#fff8e8', F: '#e8d8b8', f: '#bca888', O: '#4a2a4a', o: '#7a9a3a', P: '#b4c4d0', p: '#7e8ea0' },   // salted cod with olives and clumps of cheese, on a plate
+    rows: ['.......', '...WW..', 'F.WOFWo', 'FFFWoFF', 'f.fFOWf', 'PPPPPPp', '.ppppp.'] },
 };
 const ICONS = {}, ICON_CV = {};
 function buildIcons() {
@@ -964,7 +977,8 @@ function paintPlain() {
   return p.done();
 }
 // The near ground: hard, cracked slabs of rust-red stone. A crack's lower-right lip catches the light. Pebbles cast tiny shadows left.
-function paintGround() {
+function paintGround(ramp) {
+  ramp = ramp || PAL.rust;
   const P = 960, Hh = H - DES.ground, p = painter(P, Hh), cw = 24, ch = 8, nx = P / cw;
   const pt = (i, j) => { const ii = ((i % nx) + nx) % nx; return [i * cw + hash(ii * 17 + j * 131 + 5) * cw, j * ch + hash(ii * 29 + j * 71 + 9) * ch, hash(ii * 13 + j * 37 + 3)]; };
   const E = new Float32Array(P * Hh), T = new Float32Array(P * Hh);
@@ -984,11 +998,11 @@ function paintGround() {
     if (y === 0) s += 0.15;
     if (crack(x, y)) s = 0.12 + (y > 0 && crack(x, y - 1) ? 0 : 0.05);
     else if (crack(x - 1, y - 1) || crack(x, y - 1)) s += 0.22;
-    p.set(x, y, rampPick(PAL.rust, s, x, y));
+    p.set(x, y, rampPick(ramp, s, x, y));
   }
   for (let i = 0; i < 260; i++) {   // pebbles
     const x = Math.floor(hash(i * 7 + 900) * P), y = 3 + Math.floor(hash(i * 7 + 901) * (Hh - 4)), big = hash(i * 7 + 902) < 0.3;
-    p.set(x - 1, y, PAL.rust[1]); p.set(x, y, PAL.rust[6]); if (big) { p.set(x + 1, y, PAL.rust[7]); p.set(x, y - 1, PAL.rust[6]); p.set(x - 2, y, PAL.rust[2]); }
+    p.set(x - 1, y, ramp[1]); p.set(x, y, ramp[6]); if (big) { p.set(x + 1, y, ramp[7]); p.set(x, y - 1, ramp[6]); p.set(x - 2, y, ramp[2]); }
   }
   return p.done();
 }
@@ -1145,6 +1159,7 @@ function drawReedBoat(c, x, y, t) {
 }
 // world x of the scroll (ground pixels walked). Props are placed in world coordinates.
 function drawDesert(c, t, scroll, fx, chars) {
+  if (fx && fx.scene === 'narrows') { drawNarrows(c, t, scroll, chars); return; }
   if (!DES_L) paintDesertBG();
   LIGHT_X = 1;
   const L = DES_L, hz = DES.horizon, gy = DES.ground;
@@ -1199,6 +1214,190 @@ function drawDesert(c, t, scroll, fx, chars) {
   for (const it of items) if (it.sh) it.sh();
   for (const it of items) it.fn();
   drawStrip(c, L.fore, scroll * 1.35, H - L.fore.height);   // dark scrub right in front of the viewer
+}
+// =====================================================================
+// THE NARROWS (second Region): a maze of canyons in the western desert. Shadowed cliffs whose tops alone catch the low sun,
+// side passages where eyes watch from the dark, the cold Haven River along the floor. Same layer idea as the desert above.
+// =====================================================================
+const NAR = {
+  far: ['#5a4670', '#6a5278', '#7c5e80', '#907086', '#a6828a', '#bc968e', '#d4ac92'],
+  mid: ['#1e1230', '#2c1a3a', '#3e2442', '#563046', '#704048', '#8e544a', '#ac6c50', '#c88a5c'],
+  near: ['#0e0818', '#180e24', '#24142e', '#321c36', '#46283c', '#60383e', '#8a5444'],
+  ground: ['#241624', '#38202e', '#4e2c36', '#66383c', '#7e4842', '#945a4c', '#aa705a', '#c08a6e'],
+  water: ['#c4a894', '#98949e', '#6e829c', '#54708e', '#425e7e', '#364e6e', '#2c4060', '#233452'],
+};
+let NAR_L = null;
+// A canyon wall: blocky tops cut by deep slots, vertical ribs, rock layers. Only the upper part catches the sun.
+// o = { P, h, lo, hi (range of the top edge, in picture rows), slot (rows the slots drop to), ramp, seed, glow, haze, hazeK }
+function paintWall(o) {
+  const P = o.P, top = new Int16Array(P), p = painter(P, o.h);
+  for (let x = 0, s = 0; x < P; s++) {
+    const hh = k => hash(o.seed + s * 11 + k), slot = s % 3 === 2, w = Math.min(P - x, Math.round(slot ? 5 + hh(1) * 9 : 26 + hh(1) * 52));
+    const t = slot ? o.slot - hh(2) * 14 : o.lo + hh(2) * (o.hi - o.lo);
+    for (let i = 0; i < w; i++, x++) top[x] = Math.round(t + (vnoise(x / 4, 0, o.seed + 3, P / 4) - 0.5) * 6 + (i < 2 || i > w - 3 ? 3 : 0));
+  }
+  const T = x => top[((x % P) + P) % P];
+  const rib = (x, y) => fbm(x / 8, y / 40, o.seed + 5, P / 8);
+  for (let x = 0; x < P; x++) for (let y = Math.max(0, T(x)); y < o.h; y++) {
+    const d = y - T(x), band = Math.floor((y + vnoise(x / 16, 0, o.seed + 7, P / 16) * 6) / 7), next = Math.floor((y + 1 + vnoise(x / 16, 0, o.seed + 7, P / 16) * 6) / 7);
+    let s = 0.46 + (rib(x, y) - rib(x + 2, y)) * 2.4 + (hash(band * 13 + o.seed) - 0.5) * 0.2;
+    if (next !== band) s -= 0.16;
+    s += Math.max(0, 1 - d / 30) * 0.24 - (y / o.h) * 0.2;
+    if (d === 0) s += 0.34;
+    if (T(x + 4) > T(x) + 12) s += 0.24;          // a face turned to the sun
+    if (T(x - 4) > T(x) + 12) s -= 0.2;           // and one turned away
+    s += (fbm(x / 4, y / 3, o.seed, P / 4) - 0.5) * 0.18;
+    let col = rampPick(o.ramp, s, x, y);
+    if (o.glow && d < 18 && bayer(x, y) < (1 - d / 18) * o.glow) col = mix(col, '#f29a58', 0.4);
+    const hz = Math.max(0, (y - (o.h - 56)) / 56);
+    if (o.hazeK) col = mix(col, o.haze, o.hazeK * Math.floor(hz * 5 + bayer(x, y)) / 5);
+    p.set(x, y, col);
+  }
+  return p;
+}
+// the middle wall with side passages cut into its foot; remembers where they are, so eyes can watch from them
+function paintPassages() {
+  const o = { P: 960, h: 146, lo: 34, hi: 80, slot: 112, ramp: NAR.mid, seed: 611, glow: 0.8, haze: '#7a5a80', hazeK: 0.4 };
+  const p = paintWall(o), holes = [];
+  for (let k = 0; k < 6; k++) {
+    const cx = Math.floor((k + 0.25 + hash(k + 640) * 0.5) * o.P / 6), w = 14 + Math.floor(hash(k + 641) * 12), h = 28 + Math.floor(hash(k + 642) * 20);
+    for (let y = o.h - h - 3; y < o.h; y++) for (let x = cx - w; x <= cx + w; x++) {
+      const up = (o.h - y) / h, half = w / 2 * Math.sqrt(Math.max(0, 1 - up * up * up)) + (vnoise(x / 3, y / 4, 650 + k, 0) - 0.5) * 4, dx = x - cx;
+      if (Math.abs(dx) > half) continue;
+      const wx = ((x % o.P) + o.P) % o.P;
+      p.set(wx, y, dx < -half + 2 ? '#563046' : dx > half - 2 ? '#0e0818' : bayer(x, y) < up * 0.6 ? '#1e1230' : '#140a1e');
+    }
+    holes.push({ x: cx, y: o.h - Math.round(h * 0.45), k });
+  }
+  return { cv: p.done(), holes };
+}
+// tall spurs of rock close by, that the team has to walk around
+function paintSpurs() {
+  const P = 1280, h = 146, p = painter(P, h);
+  for (let k = 0; k < 3; k++) {
+    const cx = Math.floor((k + 0.3 + hash(k + 700) * 0.4) * P / 3), base = 34 + hash(k + 701) * 24, peak = 34 + Math.floor(hash(k + 704) * 40);
+    for (let y = peak; y < h; y++) {
+      // a broad leaning buttress: narrow broken crown, wide foot
+      const f = (y - peak) / (h - peak), half = base / 2 * (0.3 + 0.45 * Math.sqrt(f) + 0.35 * f * f * f) + (vnoise(y / 18, k, 702, 0) - 0.5) * 6 + (vnoise(y / 3, k, 705, 0) - 0.5) * 2;
+      for (let x = Math.floor(cx - half); x <= cx + half; x++) {
+        const u = (x - cx + half) / (2 * half);
+        let s = 0.12 + u * u * 0.55 + (fbm(x / 4, y / 9, 703) - 0.5) * 0.4 + (Math.floor((y + (x >> 3)) / 9) % 2 ? -0.05 : 0.04);
+        if (x + 1 > cx + half) s = 0.95;
+        p.set(((x % P) + P) % P, y, rampPick(NAR.near, s, x, y));
+      }
+    }
+  }
+  return p.done();
+}
+// jagged dark rock right in front of the viewer, low enough never to hide anyone
+function paintCrags() {
+  const P = 1280, h = 18, p = painter(P, h);
+  for (let k = 0; k < 9; k++) {
+    const cx = Math.floor((k + 0.2 + hash(k + 720) * 0.6) * P / 9), wd = 14 + hash(k + 721) * 30, ht = 5 + hash(k + 722) * 11;
+    for (let x = Math.floor(cx - wd / 2); x < cx + wd / 2; x++) {
+      const top = h - Math.max(1, Math.round(ht * (1 - Math.abs(x - cx) / (wd / 2)) + (vnoise(x / 2, k, 723, 0) - 0.5) * 3));
+      for (let y = top; y < h; y++) p.set(((x % P) + P) % P, y, y === top && x > cx ? '#4a2c40' : y < top + 2 ? '#24142a' : '#140a1a');
+    }
+  }
+  return p.done();
+}
+function paintStoneBank(h, seed) {
+  const P = 960, p = painter(P, h);
+  for (let x = 0; x < P; x++) {
+    const ht = 1 + Math.floor(vnoise(x / 4, 0, seed, P / 4) * (h - 1));
+    for (let k = 0; k < ht; k++) p.set(x, h - 1 - k, k === ht - 1 ? NAR.ground[hash(x + seed) < 0.4 ? 7 : 5] : rampPick(NAR.ground, 0.2 + (vnoise(x / 3, k, seed + 1, P / 3) - 0.5) * 0.4, x, k));
+  }
+  return p.done();
+}
+function paintNarrows() {
+  LIGHT_X = 1;
+  const sky = painter(W, DES.ground + 2), stops = PAL.smooth([[0, '#1c2250'], [0.2, '#2e3c74'], [0.38, '#5a6296'], [0.5, '#a2869a'], [0.62, '#dc9e74'], [1, '#f0b872']], 2);
+  for (let y = 0; y < DES.ground + 2; y++) for (let x = 0; x < W; x++) sky.set(x, y, gradPick(stops, y / (DES.ground + 2), x, y));
+  const water = painter(W, 9);
+  for (let y = 0; y < 9; y++) for (let x = 0; x < W; x++) water.set(x, y, rampPick(NAR.water, y / 8 + (vnoise(x / 10, y, 761, 0) - 0.5) * 0.25, x, y));
+  NAR_L = {
+    sky: sky.done(),
+    far: paintWall({ P: 960, h: 146, lo: 14, hi: 58, slot: 92, ramp: NAR.far, seed: 601, glow: 0.7, haze: '#b49aae', hazeK: 0.6 }).done(),
+    mid: paintPassages(),
+    spurs: paintSpurs(),
+    ground: paintGround(NAR.ground),
+    water: water.done(),
+    bankFar: paintStoneBank(4, 771), bankNear: paintStoneBank(4, 772),
+    crags: paintCrags(),
+  };
+}
+// the lone evergreen of the highlands, with its red berries at the branch tips
+function drawEvergreen(c, x, y) {
+  const cv = sprite('evergreen', () => {
+    const w = 15, h = 20, cv = litSprite(w, h, (px, py) => {
+      if (py >= h - 3) return px >= 6 && px <= 8;
+      const half = 1 + (py % 5) * 0.9 + py * 0.22;
+      return Math.abs(px - 7) <= half;
+    }, ['#101e24', '#1a3034', '#244440', '#305a4a', '#427054', '#5c885e'], { grain: 0.6, seed: 781, top: 0.2 });
+    const k = cv.getContext('2d');
+    for (const [bx, by] of [[5, 6], [11, 9], [4, 12], [9, 14], [13, 15], [2, 16]]) { R(k, bx, by, 2, 1, '#dc3a3a'); R(k, bx, by + 1, 1, 1, '#a81e34'); }
+    return cv;
+  });
+  blitFoot(c, cv, x + 8, y);
+}
+function drawBones(c, x, y) {
+  drawParts(c, [[0, -1, 9, 1, '#d8ccb4'], [-1, -2, 2, 3, '#e8dcc4'], [9, -2, 2, 3, '#e8dcc4'], [12, -4, 5, 4, '#e8dcc4'], [13, -2, 1, 1, '#3a2430', 1], [15, -2, 1, 1, '#3a2430', 1]], x, y, 1);
+}
+// a warped growth that glows faintly (the Chaos of the place)
+function drawGrowth(c, x, y, t, k) {
+  const glow = 0.18 + 0.1 * Math.sin(t / 700 + k);
+  c.globalAlpha = glow; R(c, x - 2, y - 9, 11, 9, '#8ef0d8'); R(c, x, y - 11, 7, 13, '#8ef0d8'); c.globalAlpha = 1;
+  drawParts(c, [[1, -7, 1, 7, '#3a6a64'], [4, -5, 1, 5, '#3a6a64'], [6, -9, 1, 9, '#3a6a64'], [0, -9, 3, 3, '#8ef0d8'], [3, -7, 3, 2, '#5cc8bc'], [5, -11, 3, 3, '#b8ffe8']], x, y, 1);
+}
+function drawNarrows(c, t, scroll, chars) {
+  if (!NAR_L) paintNarrows();
+  LIGHT_X = 1;
+  const L = NAR_L, gy = DES.ground;
+  c.drawImage(L.sky, 0, 0);
+  // bats far overhead, now and then
+  for (let i = 0; i < 4; i++) {
+    const x = Math.round(W + 40 - ((t * (0.012 + i * 0.002) + i * 131) % (W + 160))), y = Math.round(10 + i * 7 + Math.sin(t / 400 + i * 2) * 4), up = Math.floor(t / 180 + i) % 2;
+    R(c, x, y, 2, 1, '#241436'); R(c, x - 2, y + (up ? -1 : 1), 2, 1, '#241436'); R(c, x + 2, y + (up ? -1 : 1), 2, 1, '#241436');
+  }
+  drawStrip(c, L.far, scroll * 0.06, 0);
+  const midOff = Math.floor(scroll * 0.2), P = L.mid.cv.width;
+  drawStrip(c, L.mid.cv, midOff, 0);
+  // eyes open in the dark of the passages, blink, and close again
+  for (const h of L.mid.holes) {
+    const x = ((h.x - midOff) % P + P) % P;
+    if (x < -10 || x > W + 10 || h.k % 3 === 1) continue;
+    const ph = (t + h.k * 2300) % 9000;
+    if (ph > 4200 || (ph > 2000 && ph < 2160)) continue;
+    const col = h.k % 2 ? '#ffd86b' : '#c8ff9a';
+    R(c, x - 3, h.y, 2, 1, col); R(c, x + 2, h.y, 2, 1, col);
+    if (h.k === 3) { R(c, x - 1, h.y - 4, 1, 1, col); R(c, x + 1, h.y - 4, 1, 1, col); }   // one of them has four
+  }
+  c.drawImage(hazeBand(gy - 4, 22, 8, '#b494a8', 0.42), 0, gy - 26);   // a pale mist at the foot of the walls, behind the walkers
+  drawStrip(c, L.spurs, scroll * 0.55, 0);
+  drawStrip(c, L.ground, scroll, gy);
+  const wy = gy + 4;
+  c.drawImage(L.water, 0, wy);
+  for (let i = 0; i < 18; i++) {
+    const x = Math.floor(((hash(i + 900) * W * 2 - scroll * 0.6 - t * 0.02 * (0.5 + hash(i + 950))) % W + W) % W), r = 1 + Math.floor(hash(i + 990) * 7);
+    R(c, x, wy + r, 3 + (i % 3), 1, r < 3 ? '#e4c4a8' : '#8aaac4');
+    R(c, x + 1, wy + r + 1, 2, 1, NAR.water[Math.min(7, r + 2)]);
+  }
+  drawStrip(c, L.bankFar, scroll, gy + 1);
+  drawStrip(c, L.bankNear, scroll, gy + 11);
+  const items = [];
+  const add = (y, fn, sh) => items.push({ y, fn, sh });
+  for (let seg = Math.floor(scroll / 34) - 1; seg < (scroll + W) / 34 + 1; seg++) {
+    const hs = hash(seg + 8000), x = seg * 34 - Math.floor(scroll) + Math.floor(hash(seg + 8100) * 18), y = gy + 19 + Math.floor(hash(seg + 8200) * 8);
+    if (hs < 0.22) { const v = hs < 0.08 ? 1 : 0; add(y, () => drawRock(c, x, y, v), () => castShadow(c, x + 4, y, 8 + v * 3, 8 + v * 4)); }
+    else if (hs < 0.28) add(y, () => drawEvergreen(c, x, y), () => castShadow(c, x + 8, y, 10, 20));
+    else if (hs < 0.33) add(y, () => drawBones(c, x, y));
+    else if (hs < 0.39) add(y, () => drawGrowth(c, x, y, t, seg));
+  }
+  for (const w of chars || []) items.push({ y: w.y + 0.5, fn: w.fn, sh: w.x === undefined ? null : () => castShadow(c, w.x, w.y, 10, 14) });
+  items.sort((a, b) => a.y - b.y);
+  for (const it of items) if (it.sh) it.sh();
+  for (const it of items) it.fn();
+  drawStrip(c, L.crags, scroll * 1.35, H - L.crags.height);
 }
 // weather overlays drawn over everything (veil dust or rain), strength 0..1
 function drawWeather(c, t, kind, k) {

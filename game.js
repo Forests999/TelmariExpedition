@@ -33,6 +33,13 @@ const soloist = team => learned('soloist') && team.length === 1 && team[0] === '
 const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
 const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
 const MAP_STAT = 1;           // Ashala's Map Enthusiast: +1 to all stats (up to 10) while she carries a Crude Map
+const BERRY_CUT = 0.1;         // Highland Berries: time off an expedition
+const PEPPER_COMBAT = 2;       // Ghost Pepper in a character's slot: +2 Combat (up to 10); eaten at the end, which leaves Itching
+const SQUASH_STAMINA = 1;      // Banjo Squash in a character's slot: +1 Stamina (up to 10)
+const SQUASH_CHANCE = 0.5;     // Banjo Squash: chance to ignore Injured
+const PICO_INT = 1;            // Pico Berry in a character's slot: +1 Intelligence (up to 10)
+const POTATO_COMBAT = 5;       // Potato used during an event: +5 Combat (up to 10) for that event
+const EATEN = ['Ghost Pepper', 'Banjo Squash', 'Pico Berry'];   // foods a character eats from their own slot over a trip
 const WINE_ODDS = 0.10;       // Bottle of Red Wine opened during an event: added to the risky option
 const PEAR_PAY = 3;           // Blue Pear: Reefs for trading it away when the third option is chosen
 const RESTOCK_COST = 5;       // Restock upgrade: what a restock of the Shop costs
@@ -56,12 +63,18 @@ function cutTrip(len, ms) {
   return cut ? Math.max(1, ms - cut) : ms;   // 1 ms = instant (0 would break the progress bar)
 }
 const soloCut = (team, ms) => soloist(team) ? Math.max(1, Math.round(ms / 2)) : ms;
-function tripMs(len, team) { return soloCut(team, cutTrip(len, Math.round(len.min * 60000 * timeFactor(team)))); }
+function tripMs(len, team, carry) { return soloCut(team, cutTrip(len, Math.round(len.min * 60000 * timeFactor(team) * berryFactor(team, carry)))); }
+// Highland Berries anywhere on the trip make it shorter (once, however many are carried). A Cursed character's leftmost item has no effect
+function berriesWork(team, carry) {
+  const n = Object.values(carry || {}).filter(x => x === 'Highland Berries').length;
+  return n > team.filter(id => conds(id).cursed && heldBy(carry, id)[0] === 'Highland Berries').length;
+}
+const berryFactor = (team, carry) => berriesWork(team, carry) ? 1 - BERRY_CUT : 1;
 // how many events a trip of this length can have for this team: [fewest, most]
 const eventRange = (len, team) => soloist(team) ? len.events.map(n => Math.ceil(n / 2)) : len.events;
 // base pay = length x difficulty, plus the travel upgrades
 function basePay(len, dif, solo) {
-  const n = Math.round(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0);
+  const n = Math.ceil(len.reefs * dif.reefs) + (len.id === 'long' && has('travel') ? 5 : 0) + (len.id === 'full' && has('advtravel') ? 15 : 0);
   return solo ? Math.ceil(n / 2) : n;
 }
 function durText(ms) {
@@ -128,7 +141,8 @@ function eventOf(ev) {
   if (!A || !(ev.met != null ? ev.met : CHAR_ORDER.includes(A.who))) return E;
   return Object.assign({}, E, { text: A.text, choices: [E.choices[0], E.choices[1], A.special] });
 }
-function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.level <= top); }
+// a Region with `tech` opens with that Library research; the others open up to S.diff
+function unlockedDiffs(locId) { const top = (S.diff && S.diff[locId]) || 1; return LOCATIONS[locId].difficulties.filter(d => d.tech ? learned(d.tech) : d.level <= top); }
 // put items into storage; whatever does not fit waits in S.pend until the player chooses what to throw away
 function addItems(list) { for (const n of list) { if (fits(n)) S.store.push(n); else S.pend.push(n); } }
 
@@ -232,6 +246,12 @@ function effStat(id, k) {
   const e = S.exp, on = onTrip(id), held = on ? activeHeld(e, id) : [];
   // Map Enthusiast: +1 to every stat while the character carries a Crude Map that is not used up
   if (on && held.includes('Crude Map') &&(CHARACTERS[id].ability || {}).name === 'Map Enthusiast' && usable(e, 'Crude Map') > 0) v = Math.min(10, v + MAP_STAT);
+  // foods from The Narrows, eaten from the character's own slot
+  if (k === 'combat' && held.includes('Ghost Pepper')) v = Math.min(10, v + PEPPER_COMBAT);
+  if (k === 'stamina' && held.includes('Banjo Squash')) v = Math.min(10, v + SQUASH_STAMINA);
+  if (k === 'intelligence' && held.includes('Pico Berry')) v = Math.min(10, v + PICO_INT);
+  // a Potato used on the event the team is facing now
+  if (k === 'combat' && on && (((e.end || []).find(x => x.c === null) || {}).potato || []).includes(id)) v = Math.min(10, v + POTATO_COMBAT);
   // a Spear in the slot gives +2 Combat (up to 10)
   if (k === 'combat' && held.includes('Spear')) v = Math.min(10, v + SPEAR_COMBAT);
   // a Mutated Desert Rose in a Herbalist's slot gives +3 Charisma (up to 10) on the trip
@@ -250,11 +270,11 @@ function effStat(id, k) {
   return loss ? Math.max(1, v - loss) : v;
 }
 function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
-function condsHTML(id) {
+function condsHTML(id, brief) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' From Burst of Energy, it is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow ? '' : condTime(k, c[k])}</i>`; }).join('')
-    + (hasTonic(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('+' + TONIC_STAT + ' Stamina and +' + TONIC_STAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow ? '' : ' · until tomorrow'}</i>` : '')
-    + (hasFin(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('Has the Anphian tag as well as their own race. Wears off at the start of a new day.')}">Fin Transmutation${awayNow ? '' : ' · until tomorrow'}</i>` : '');
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' From Burst of Energy, it is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow || (brief && ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k)) ? '' : condTime(k, c[k])}</i>`; }).join('')
+    + (hasTonic(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('+' + TONIC_STAT + ' Stamina and +' + TONIC_STAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '')
+    + (hasFin(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('Has the Anphian tag as well as their own race. Wears off at the start of a new day.')}">Fin Transmutation${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '');
 }
 function giveCond(id, kind) {
   const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
@@ -313,7 +333,8 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
   const factor = timeFactor(team);
   for (const id of team) if (S.cond[id]) delete S.cond[id].energetic;
   // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
-  const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor)));
+  const berry = berriesWork(team, carry);
+  const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor * (berry ? 1 - BERRY_CUT : 1))));
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -345,7 +366,7 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
     const t = Math.round(6000 + (dur - 6000) * j / len.talks + r() * 4000);
     if (t + span < dur - 2000 && !talk.some(k => Math.abs(k.t - t) < span + 2000)) talk.push({ t, set, i: order[j] });
   }
-  const e = { loc, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, factor, solo, explored };
+  const e = { loc, len: lenId, diff: diffLevel || 1, team, start: now(), dur, seed, end, talk, carry: carry || {}, done: false, factor, solo, explored, berry };
   // spare events: a Merchant-Caravan style result adds one of these right after itself
   e.bonus = pickEvents(pool.filter(x => !picks.includes(x)), 2, r).map(mk);
   return e;
@@ -385,6 +406,7 @@ function itemsLeft(e, name) {
     n += (ev.saved || []).filter(x => x === name).length;   // Conservation: spent below, but kept after all
     if (name === 'Crude Map' && ev.rerolled && !ev.byJournal) n--;
     if (name === 'Bottle of Red Wine' && ev.wine) n--;
+    if (name === 'Potato') n -= (ev.potato || []).length;
     if (ev.c === null) continue;
     if (ev.res && ev.res.lost === name) n--;   // an event made the team lose one of these
     if (name === 'Blue Pear' && ev.res && ev.res.pear) n--;
@@ -504,7 +526,8 @@ function resolve(e, ev, i) {
 
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const shrugged = [];   // negative conditions ignored by Resilient Traveler
-  const shrugs = (id, cond) => resists(id, cond) ? (shrugged.push({ id, cond }), true) : false;
+  const shrugs = (id, cond) => resists(id, cond) ? (shrugged.push({ id, cond }), true)
+    : cond === 'injured' && activeHeld(e, id).includes('Banjo Squash') && Math.random() < SQUASH_CHANCE ? (shrugged.push({ id, cond, by: 'Banjo Squash' }), true) : false;
   const targets = (!o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a]).filter(id => !shrugs(id, o.cond));
   // some events hurt anyone who is Cursed (including a curse picked up earlier on this expedition)
   let hurt = [], more = '';
@@ -554,6 +577,19 @@ function openWine(ev) {
   ev.tipsy = e.team[Math.floor(Math.random() * e.team.length)];
   ev.steady = resists(ev.tipsy, 'tired');
   if (!ev.steady) giveCond(ev.tipsy, 'tired');
+  save(); renderLive(true);
+  return true;
+}
+// A Potato: whoever holds it in their own slot can use it for +5 Combat on one event. It is used up (Conservation may keep it)
+function potatoReady(e, id) {
+  const used = e.end.reduce((n, x) => n + ((x.potato || []).includes(id) && !(x.potatoKept || []).includes(id) ? 1 : 0), 0);
+  return activeHeld(e, id).filter(n => n === 'Potato').length > used && usable(e, 'Potato') > 0;
+}
+function usePotato(ev, id) {
+  const e = S.exp; if (!e || ev.c !== null || (ev.potato || []).includes(id) || !potatoReady(e, id)) return false;
+  const keep = id === 'ronan' && conserves(e, 'Potato');
+  ev.potato = (ev.potato || []).concat(id);
+  if (keep) { ev.potatoKept = (ev.potatoKept || []).concat(id); ev.saved = (ev.saved || []).concat('Potato'); toast(savedText('Potato')); }
   save(); renderLive(true);
   return true;
 }
@@ -610,7 +646,7 @@ function lootText(o) {
   if (o.lost) bits.push(`${icon(o.lost)}-1 ${o.lost}`);
   if (o.pear) bits.push(`${icon('Blue Pear')}-1 Blue Pear (traded)`);
   if (o.cond && (!o.targets || o.targets.length)) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
-  for (const s of o.shrugged || []) bits.push(`${icon('rest')}${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name} (Resilient Traveler)`);
+  for (const s of o.shrugged || []) bits.push(`${icon('rest')}${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name} (${s.by || 'Resilient Traveler'})`);
   if (o.amber) bits.push(`${icon('ingredients')}-${o.amber} Alchemical Ingredients (Amber Mage)`);
   if (o.hurt && o.hurt.length) bits.push(`${icon('rest')}Injured (Cursed): ${names(o.hurt)}`);
   if (o.lead) bits.push(`${EVENTS[o.lead.id].title} is more likely on the next expedition`);
@@ -701,6 +737,16 @@ function finishTrip() {
   const olives = usable(e, 'Olives') > 0 ? back.indexOf('Olives') : -1, resisted = [];
   const kept = [];   // items Conservation saved at the very end
   if (olives >= 0) { if (conserves(e, 'Olives')) kept.push('Olives'); else back.splice(olives, 1); }
+  // Highland Berries are eaten if they shortened the trip
+  const berries = e.berry ? back.indexOf('Highland Berries') : -1;
+  if (berries >= 0) { if (conserves(e, 'Highland Berries')) kept.push('Highland Berries'); else back.splice(berries, 1); }
+  // foods in a character's own slot are eaten over the trip; a Ghost Pepper leaves them Itching
+  const itching = [];
+  for (const id of e.team) for (const n of EATEN) {
+    const p = activeHeld(e, id).includes(n) ? back.indexOf(n) : -1; if (p < 0) continue;
+    if (id === 'ronan' && conserves(e, n)) kept.push(n); else back.splice(p, 1);
+    if (n === 'Ghost Pepper' && !missing(id)) { if (resists(id, 'itching')) shrugged.push({ id, cond: 'itching' }); else itching.push(id); }
+  }
   if (!T.noTired) for (const id of e.team) {
     if (missing(id)) continue;
     if (olives >= 0 && !conds(id).cursed && tagList(id, 'origin').includes('Syana Empire') && Math.random() < 0.5) { resisted.push(id); continue; }
@@ -742,6 +788,7 @@ function finishTrip() {
   rep.olives = resisted;
   // the Tired from an opened Bottle of Red Wine was given at the time; it is listed here
   for (const ev of e.end) if (ev.wine && ev.tipsy && !ev.steady) rep.conds.push({ id: ev.tipsy, cond: 'tired' });
+  for (const id of itching) { giveCond(id, 'itching'); rep.conds.push({ id, cond: 'itching' }); }   // from a Ghost Pepper
   // anyone an event recruited joins now that the team is home
   rep.joined = [];
   for (const ev of e.end) { const id = ev.res && ev.res.recruit; if (id && !CHAR_ORDER.includes(id)) { recruit(id); rep.joined.push(id); } }
@@ -792,10 +839,14 @@ function openEvent(ev, idx) {
     amber = `<div class="amber"><span>Amber Mage: spend Alchemical Ingredients on the risky option (you have ${S.ing})</span>
       <button class="small" id="amberLess" aria-label="Spend 1 fewer"${ev.amber > 0 ? '' : ' disabled'}>-</button><b>${ev.amber} = +${ev.amber}%</b><button class="small" id="amberMore" aria-label="Spend 1 more"${ev.amber < max ? '' : ' disabled'}>+</button></div>`;
   }
-  // the extras that are not one of the 3 options (Amber Mage, wine, Journal, Crude Map): set apart under a line
+  // Potatoes: one button for each character who still has one, and a note for those used on this event
+  const spuds = e.team.map(id => (ev.potato || []).includes(id) ? `<p class="hint">${CHARACTERS[id].short} used a Potato: +${POTATO_COMBAT} Combat for this event.</p>`
+    : potatoReady(e, id) ? `<button class="ghost reroll" data-potato="${id}">${icon('Potato')}${CHARACTERS[id].short} uses a Potato: +${POTATO_COMBAT} Combat for this event</button>` : '').join('');
+  // the extras that are not one of the 3 options (Amber Mage, wine, Potatoes, Journal, Crude Map): set apart under a line
   const extras = `${amber}
     ${ev.wine ? `<p class="hint">The Bottle of Red Wine is open. ${CHARACTERS[ev.tipsy].short} ${ev.steady ? 'ignored Tired (Resilient Traveler)' : 'gained Tired'}.</p>`
       : wine > 0 ? `<button class="ghost reroll" id="wineBtn">${icon('Bottle of Red Wine')}Open a Bottle of Red Wine: +10% on this event, and someone gains Tired</button>` : ''}
+    ${spuds}
     ${ev.rerolled ? `<p class="hint">${ev.byJournal ? 'The Expedition Journal' : 'A Crude Map'} led the team here.</p>`
       : (journalReady(e) ? '<button class="ghost reroll" id="journalBtn">Use the Expedition Journal to find a different event (once each expedition)</button>' : '')
         + (maps > 0 ? `<button class="ghost reroll" id="rerollBtn">${icon('Crude Map')}Use a Crude Map to find a different event (${maps} left)</button>` : '')}`.trim();
@@ -810,6 +861,7 @@ function openEvent(ev, idx) {
   if ($('amberLess')) $('amberLess').onclick = () => spend(-1);
   if ($('amberMore')) $('amberMore').onclick = () => spend(1);
   if ($('wineBtn')) $('wineBtn').onclick = () => { if (openWine(ev)) openEvent(ev, idx); };
+  for (const b of document.querySelectorAll('#modal [data-potato]')) b.onclick = () => { if (usePotato(ev, b.dataset.potato)) openEvent(ev, idx); };
   if ($('rerollBtn')) $('rerollBtn').onclick = () => { if (rerollEvent(ev)) openEvent(ev, idx); };
   if ($('journalBtn')) $('journalBtn').onclick = () => { if (rerollEvent(ev, true)) openEvent(ev, idx); };
 }
@@ -830,7 +882,7 @@ function showReport(rep) {
   if (rep.ing) rows.push(`<li>${icon('ingredients')}<b>+${rep.ing} Alchemical Ingredients</b>${rep.harvest ? ` <small>${rep.harvest} from ${names(rep.harvesters)}'s Harvester</small>` : ''}</li>`);
   for (const id of rep.joined || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} has joined ${GROUP}!</b> <small>Ready at the home base.</small></li>`);
   for (const c of rep.conds) rows.push(`<li${CONDS[c.cond].good ? '' : ' class="bad"'}>${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
-  for (const s of rep.shrugged || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name}</b> <small>Resilient Traveler</small></li>`);
+  for (const s of rep.shrugged || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name}</b> <small>${s.by || 'Resilient Traveler'}</small></li>`);
   if (rep.amber) rows.push(`<li>${icon('ingredients')}<b>${ingText(rep.amber)} spent</b> <small>Amber Mage</small></li>`);
   for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
   for (const id of rep.pillowed || []) rows.push(`<li>${icon('Pillow')}<b>${CHARACTERS[id].short} slept well</b> <small>The Pillow kept ${CHARACTERS[id].short} from getting Tired.</small></li>`);
@@ -860,7 +912,7 @@ function reefText(n) { return n + (n === 1 ? ' Reef' : ' Reefs'); }
 function ensureContract() {
   if (!(S.tech || {}).contract || (S.contract && S.contract.day === todayKey())) return;
   const locked = SHOP_STOCK.filter(s => s.tech && !learned(s.tech)).map(s => s.name);
-  const pool = Object.keys(ITEMS).filter(n => ITEMS[n].sell != null && n !== TRANS && !locked.includes(n) && n !== (S.contract || {}).item);
+  const pool = Object.keys(ITEMS).filter(n => ITEMS[n].sell != null && n !== TRANS && !locked.includes(n) && (!ITEMS[n].tech || learned(ITEMS[n].tech)) && n !== (S.contract || {}).item);
   S.contract = { day: todayKey(), item: pool[Math.floor(Math.random() * pool.length)], done: false }; save();
 }
 const wanted = n => !!(S.tech || {}).contract && !!S.contract && S.contract.day === todayKey() && S.contract.item === n && !S.contract.done;
@@ -903,7 +955,7 @@ function openTrash() {
 }
 function showItem(i) {
   const name = S.store[i]; if (!name) return;
-  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Fermented Fungi': 'Use them…', 'Vigor': 'Use it…', 'Fin Transmutation': 'Use it…', 'Trophy': 'Give it to someone…' }[name];
+  const use = { 'Fishing Net': 'Cast the net (' + (NET_USES - netUses()) + ' left today)', 'Cactus Fruit': 'Eat it…', 'Herbal Remedy': 'Use it…', 'Hardiness': 'Use it…', 'Fermented Fungi': 'Use them…', 'Vigor': 'Use it…', 'Fin Transmutation': 'Use it…', 'Speckled Fish': 'Share it', 'Trophy': 'Give it to someone…' }[name];
   openModal(`<div class="prof"><span class="itemico">${icon(name)}</span><div><p class="kicker">Item · in storage</p><h2>${esc(name)}</h2>${(ITEMS[name] || {}).food ? '<span class="chip">Food</span>' : ''}</div></div>
     <p class="story">${esc((ITEMS[name] || {}).text || '')}</p>
     <p class="hint">${canSell(name) ? 'Sells for ' + reefText(sellPrice(name)) + ' at the Shop.' : 'Cannot be sold.'}</p>
@@ -911,7 +963,7 @@ function showItem(i) {
     ${use ? `<button class="big" id="useBtn">${use}</button>` : ''}
     <div class="row"><button class="ghost danger" id="trashBtn">Throw away</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('okBtn').onclick = closeModal;
-  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Hardiness': () => useTonic(i), 'Fermented Fungi': () => useFungi(i), 'Vigor': () => useVigor(i), 'Fin Transmutation': () => useFin(i), 'Trophy': () => useTrophy(i) }[name])();
+  if ($('useBtn')) $('useBtn').onclick = () => ({ 'Fishing Net': useNet, 'Cactus Fruit': () => useFruit(i), 'Herbal Remedy': () => useRemedy(i), 'Hardiness': () => useTonic(i), 'Fermented Fungi': () => useFungi(i), 'Vigor': () => useVigor(i), 'Fin Transmutation': () => useFin(i), 'Speckled Fish': () => useFeast(i), 'Trophy': () => useTrophy(i) }[name])();
   let armed = 0;
   $('trashBtn').onclick = () => {
     if (now() - armed < 4000) { S.store.splice(i, 1); save(); closeModal(); render(); return; }
@@ -1020,6 +1072,15 @@ function useFin(i) {
       return CHARACTERS[id].short + ' has the Anphian tag until a new day.';
     });
 }
+// Speckled Fish: shared at the base, everyone there gains Bonded
+function useFeast(i) {
+  const there = CHAR_ORDER.filter(id => status(id) !== 'away' && status(id) !== 'missing' && !conds(id).bonded);
+  if (S.store[i] !== 'Speckled Fish') return;
+  if (!there.length) { toast('Everyone at the base is already Bonded.'); return; }
+  for (const id of there) giveCond(id, 'bonded');
+  S.store.splice(i, 1); save(); closeModal(); render();
+  toast(names(there) + (there.length > 1 ? ' share' : ' enjoys') + ' the Speckled Fish and ' + (there.length > 1 ? 'gain' : 'gains') + ' Bonded.');
+}
 // Trophy: pick a character, then the stat to raise by 1 for good (up to 10)
 function useTrophy(i) {
   openModal(`<p class="kicker">${icon('Trophy')}Trophy</p><h2>Who gets it?</h2>
@@ -1059,7 +1120,7 @@ function showProfile(id) {
 }
 let resetArmed = 0;
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.44</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.46</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1080,12 +1141,12 @@ function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add
 let screen = 'hall';
 const plan = { team: [], loc: LOC_ID, len: 'short', diff: 1, bag: {} };   // diff = the Region picked. bag: slot ('satchel', a character id, or '<id>:2') -> index into S.store
 function fillPortraits() { for (const el of document.querySelectorAll('.pf')) if (!el.firstChild) el.appendChild(portrait(el.dataset.id, +(el.dataset.s || 2))); }
+// the tile on the Home Base: picture, name and conditions. Tapping it opens the character sheet
 function charCard(id) {
-  const C = CHARACTERS[id], st = status(id);
-  return `<button class="char" data-id="${id}">
-    <span class="pf" data-id="${id}"></span><span class="ci"><b>${esc(C.name)}</b><span class="tags">${tagsHTML(id)}</span>
-    ${condsHTML(id) ? `<span class="tags" data-cond="${id}">${condsHTML(id)}</span>` : ''}
-    <span class="status s-${st}" data-st="${id}">${statusText(id)}</span></span></button>`;
+  const st = status(id), gone = st === 'away' || st === 'missing';
+  return `<button class="char pick${gone ? ' off' : ''}" data-id="${id}">
+    <span class="pf" data-id="${id}"></span><b>${esc(CHARACTERS[id].short)}</b>${st === 'away' ? '<small>Away</small>' : ''}
+    <span class="tags" data-cond="${id}" data-brief="1">${condsHTML(id, true)}</span></button>`;
 }
 // the tile on the planning screen: picture and name only. A character who cannot go says why.
 // (Not `disabled`: a disabled button would not open the character sheet.)
@@ -1148,7 +1209,7 @@ function hallHTML() {
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
   return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan an expedition to the Veiled Desert. A Survey takes 3 min.</p></div>` : ''}
     ${expCard}
-    <h3>${GROUP}</h3><div class="roster">${CHAR_ORDER.map(id => charCard(id)).join('')}</div>
+    <h3>${GROUP}</h3><div class="picks crew">${CHAR_ORDER.map(id => charCard(id)).join('')}</div>
     ${!e ? `<button class="big" id="planBtn" ${anyReady ? '' : 'disabled'}>Plan an expedition</button>` : ''}
     ${storageHTML()}
     ${S.last ? '<button class="link" id="lastBtn">Read the last field report</button>' : ''}`;
@@ -1337,7 +1398,7 @@ function research(id) {
   if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'narrows' ? 'The Narrows can now be explored.' : id === 'cuisine' ? 'New foods can now turn up in the Shop.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -1570,6 +1631,8 @@ function cleanBag() {
   }
   plan.bag = nb;
 }
+// what each slot would carry, as { slot: item name }
+const bagged = () => Object.fromEntries(Object.entries(plan.bag).map(([k, i]) => [k, S.store[i]]));
 function bagHTML() {
   // one row per carrier: the satchel, then each character (Pack Man gives Lukas two boxes side by side)
   const rows = sharedSlots().map(k => [k]).concat(plan.team.map(slotsOf));
@@ -1605,13 +1668,14 @@ function planHTML() {
     <h3>4 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).cursed) ? '<p class="hint bad">A Cursed team member gets no benefit from tags, and their leftmost item has no effect.</p>' : ''}
-    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team))}</span><small>${basePay(l, dif, soloist(plan.team))} base ${basePay(l, dif, soloist(plan.team)) === 1 ? 'Reef' : 'Reefs'}<br>${eventsText(eventRange(l, plan.team))}</small></button>`).join('')}</div>
+    <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team, bagged()))}</span><small>${basePay(l, dif, soloist(plan.team))} base ${basePay(l, dif, soloist(plan.team)) === 1 ? 'Reef' : 'Reefs'}<br>${eventsText(eventRange(l, plan.team))}</small></button>`).join('')}</div>
+    ${berriesWork(plan.team, bagged()) ? '<p class="hint good">Highland Berries make this expedition ' + Math.round(BERRY_CUT * 100) + '% shorter.</p>' : ''}
     ${soloist(plan.team) ? '<p class="hint good">Soloist: half the time, base Reefs and events.</p>' : ''}
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
     <h3>5 · Bring along</h3>
     ${bagHTML()}
     <p class="hint">Items come out of storage and come back with the team (if the item isn't expended).</p>
-    <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len), plan.team)) : 'Pick at least one adventurer'}</button>`;
+    <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len), plan.team, bagged())) : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
 function pickItem(key) {
@@ -1704,7 +1768,7 @@ function renderLive(force) {
   $('purse').innerHTML = `${icon('reefs')}<b>${S.reefs}</b>`;
   $('ingPurse').innerHTML = `${icon('ingredients')}<b>${S.ing}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
-  for (const el of document.querySelectorAll('[data-cond]')) { const h = condsHTML(el.dataset.cond) || (el.dataset.none ? '<span class="hint">None</span>' : ''); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+  for (const el of document.querySelectorAll('[data-cond]')) { const h = condsHTML(el.dataset.cond, !!el.dataset.brief) || (el.dataset.none ? '<span class="hint">None</span>' : ''); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
   const e = S.exp;
   if (!e) return;
   const el = elapsed(e);
@@ -1792,7 +1856,7 @@ function drawExpedition(c, t) {
   const home = el >= e.dur;
   const xs = teamXs(e.team.length);
   const chars = e.team.map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(c, id, xs[n], DES.feet + n, { frame: home ? 0 : 1 + (Math.floor(el / 150) % 4), face: home ? -1 : 1, blink: blinkOf(id, t), t }) }));
-  drawDesert(c, t, scroll, { props: [], river: !!diffOf(e).river }, chars);
+  drawDesert(c, t, scroll, { props: [], river: !!diffOf(e).river, scene: diffOf(e).scene }, chars);
   drawDust(c, t);
 }
 // draws the walking expedition into the canvas in the panel (under the progress bar), if it is on screen
@@ -1821,7 +1885,7 @@ function drawExpView(t) {
 function drawPlanPreview(t) {
   const pd = LOCATIONS[plan.loc].difficulties.find(d => d.level === plan.diff);
   const xs = teamXs(plan.team.length);
-  const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: 1 + (Math.floor(t / 220) % 4), face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river) }, chars);
+  const chars = CHAR_ORDER.filter(id => plan.team.includes(id)).map((id, n) => ({ x: xs[n], y: DES.feet + n, fn: () => drawChar(cx, id, xs[n], DES.feet + n, { frame: 1 + (Math.floor(t / 220) % 4), face: 1, blink: blinkOf(id, t), t }) }));  drawDesert(cx, t, t * 0.012, { props: [], river: !!(pd && pd.river), scene: pd && pd.scene }, chars);
   drawDust(cx, t);
   bubbles = [];
 }
