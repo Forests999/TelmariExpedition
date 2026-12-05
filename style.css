@@ -135,6 +135,15 @@ h4 { font-family: var(--pixel); font-weight: 400; font-size: 18px; margin: 2px 0
 .crew .pick .tags:empty { display: none; }
 .crew .pick .cond { text-align: center; line-height: 1.15; padding: 1px 4px; }
 
+/* planning: a chosen character's item slots sit right under their tile */
+/* the tile and slot boxes share rows across the characters (subgrid), so the boxes line up even when one has two */
+.seat { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; min-width: 0; }
+.seat .bbox { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; padding: 4px; background: #160f24; border: 2px dashed var(--amber); font: inherit; font-size: 13px; line-height: 1.15; color: inherit; text-align: center; cursor: pointer; }
+.seat .bbox.full { border-style: solid; }
+.seat .bbox:hover { background: #3a2a4c; }
+.seat .bbox em { color: var(--muted); }
+.seat .bbox .ico { width: 28px; height: 28px; margin: 0; }
+
 /* length choices */
 .lens { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .lens.four { grid-template-columns: repeat(2, 1fr); }
@@ -270,7 +279,7 @@ button.slot.full:hover { box-shadow: inset 0 0 0 2px var(--amber); }
 .bagrow .bbox { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #160f24; border: 2px dashed #3a2b57; font-size: 14px; }
 .bagrow .bbox.full { border-style: solid; border-color: var(--line); }
 .bagrow .bbox .ico { width: 28px; height: 28px; }
-/* a character with two slots: two boxes side by side in the one row */.bagrow.two { cursor: default; }.bagrow.two:hover { box-shadow: none; }.bagrow.two .bbox { flex: 1 1 0; min-width: 0; flex-wrap: wrap; padding: 4px; font: inherit; font-size: 14px; color: inherit; cursor: pointer; text-align: center; }.bagrow.two button.bbox:hover { border-color: var(--amber); }
+
 .expcv { display: block; width: 100%; aspect-ratio: 16 / 9; image-rendering: pixelated; border: 2px solid var(--ink); box-shadow: inset 0 0 0 2px var(--line); background: #000; }
 
 /* conditions: hover (or focus) one to read what it does */

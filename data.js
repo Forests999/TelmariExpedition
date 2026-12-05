@@ -124,9 +124,9 @@ const ITEMS = {
   'Fishing Net': { sell: 3, text: 'A weighted net for the shallows. Use it at the base to catch 1 Fish, which goes into storage. You can use it up to 2 times each day. It is not used up.' },
   'Fish': { sell: 1, food: true, text: 'A seabass cleaned and cured with salt, hard and dry, the way it keeps on the road.' },
   'Arthropod Carapace': { sell: 5, text: 'A curved plate of shell from a giant arthropod, hard and ridged and pale as old bone.' },
-  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove 1 stack of Injured.' },
+  'Herbal Remedy': { sell: 1, text: 'A small bottle of herbs infused with magick, a little order brought to the Chaos of the body. Use it at the base on a character to remove all stacks of Injured.' },
   'Acidic Concoction': { sell: 1, text: 'A prepared alchemical liquid, corrosive to all it touches.' },
-  'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +1 Stamina and +1 Combat (up to 10) until the end of the day. It does not stack.' },
+  'Hardiness': { sell: 2, text: 'A pale blue potion that gives off a faint white glow. Use it at the base on a character to give them +2 Stamina and +1 Combat (up to 10) until the end of the day. It does not stack.' },
   'Pillow': { sell: 1, text:'A small, soft travel pillow. Carry it in a character\'s slot: when the expedition would leave that character Tired, it does not, and the pillow is used up.' },
   'Lute': { sell: 3, text: 'A small, well-worn stringed instrument. Carry it in a character\'s slot to give that character +1 Charisma (up to 10) for the whole expedition.' },   // sell price PLACEHOLDER
   'Blasting Brew': { sell: 7, text: 'A mixture of sulfur and other rare minerals. An alchemist can use it to send streams of explosive magick outward. Carry it in an Alchemist\'s slot to give that Alchemist +3 Combat (up to 10) for the whole expedition.' },
@@ -151,15 +151,15 @@ const ITEMS = {
 // ---- The Alchemy Lab: what the player can craft (more will come later). ing = Alchemical Ingredients, reefs = Reefs ----
 // items = storage items a recipe also uses up (name one twice to use two), tech = a Library research needed first. A recipe is not shown until unlocked; the shown ones are centered, in two rows if there are more than 4.
 const CRAFTS = [
-  { name: 'Vigor', ing: 5 },
-  { name: 'Acidic Concoction', ing: 10 },
-  { name: 'Herbal Remedy', ing: 20, reefs: 5 },
+  { name: 'Vigor', ing: 3 },
+  { name: 'Acidic Concoction', ing: 4 },
+  { name: 'Herbal Remedy', ing: 15, reefs: 5 },
   { name: 'Hardiness', ing: 20, reefs: 5 },
-  { name: 'Fin Transmutation', ing: 20, items: ['Fish', 'Fish'] },
-  { name: 'Blasting Brew', ing: 10, items: ['Rare Mineral'], tech: 'brew' },
-  { name: 'Transmuted Lore Fragment', ing: 30, items: ['Rare Mineral'], tech: 'transmute' }
+  { name: 'Fin Transmutation', ing: 10, items: ['Fish'] },
+  { name: 'Blasting Brew', ing: 5, items: ['Rare Mineral'], tech: 'brew' },
+  { name: 'Transmuted Lore Fragment', ing: 20, items: ['Rare Mineral'], tech: 'transmute' }
 ];
-const TONIC_STAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
+const TONIC_STAMINA = 2, TONIC_COMBAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
 const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }, { name: 'Speckled Fish', price: 4 }, { name: 'Banjo Squash', price: 3, tech: 'cuisine' }, { name: 'Ghost Pepper', price: 2, tech: 'cuisine' }, { name: 'Pico Berry', price: 2, tech: 'cuisine' }, { name: 'Potato', price: 2, tech: 'cuisine' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
@@ -1187,11 +1187,11 @@ const TECH = [
     text: 'Other settlements must learn to store their goods differently. The base could benefit from these practices.' },
   { id: 'mine', name: 'Crimson Connections', cost: 3, needs: 'yann', x: 268, y: 67, effect: 'The Cinnabar Mine (new tab).',
     text: "The connection with Yann has opened relationships with one of the mines of Rel'kalar. Yann has offered to help out the Wayfarers with its profits." },
-  { id: 'brew', name: 'Blasting Brew', cost: 2, needs: 'mine', x: 268, y: 112, effect: 'The Blasting Brew recipe.',
+  { id: 'brew', name: 'Blasting Brew', cost: 1, needs: 'mine', x: 268, y: 112, effect: 'The Blasting Brew recipe.',
     text: 'Combining explosive ingredients with rare materials, alchemists can channel streams of violent and explosive Chaos.' },
   { id: 'lukas', name: 'Pack Carrier', cost: 3, needs: ['packs', 'store'], x: 148, y: 112, effect: 'Lukas joins the Wayfarers.', joins: 'lukas',
     text: 'Rumors spread of a traveler from the distant continent of Umaer. Perhaps this individual would care to join the ranks of the Wayfarers.' },
-  { id: 'transmute', name: 'Transmute', cost: 1, needs: 'brew', x: 268, y: 156, effect: '30 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
+  { id: 'transmute', name: 'Transmute', cost: 1, needs: 'brew', x: 268, y: 156, effect: '20 Alchemical Ingredients and 1 Rare Mineral can be made into 1 Lore Fragment in the Alchemy Lab. It vanishes after 36 hr.',
     text: 'Advancing alchemical knowledge grants the ability to turn one material into another. While the alchemists of the lab only have a basic grasp of this capability, it can be used to some effect.' },
   { id: 'rare', name: 'Rare Extraction', cost: 4, needs: ['store', 'mine'], x: 220, y: 112, effect: 'The Cinnabar Mine also gives 1 Rare Mineral, every 48 hr.',
     text: 'New advancements in mining can be researched to increase the effectiveness of the Cinnabar Mine.' },
