@@ -190,6 +190,8 @@ b.who-ashala { color: #f2b66a; font-family: var(--pixel); }
 .chip { font-family: var(--pixel); font-size: 12px; padding: 1px 7px; border: 2px solid var(--ink); background: var(--deep); }
 .chip.risky { color: #f0a090; }
 .choice .note { flex-basis: 100%; font-size: 12px; color: var(--amber); }
+.choice .note em { display: block; font-style: normal; }
+.choice .note em.off { color: inherit; opacity: .5; }   /* a bonus the team does not meet */
 .choice:disabled, .choice.locked { opacity: .45; cursor: not-allowed; }
 .choice:disabled:hover { box-shadow: inset 0 0 0 2px var(--line); background: var(--surface2); }
 .rewards { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }

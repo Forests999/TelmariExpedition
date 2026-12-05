@@ -831,15 +831,17 @@ function openEvent(ev, idx) {
     if (ch.risk) {
       const ri = riskInfo(ch, tt, e, ev);
       chips = `<span class="chip risky">${Math.round(ri.chance * 100)}%</span>`;
-      const notes = ri.active.map(m => `${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.need}: ${m.note}`);
-      if (notes.length) notes.unshift(Math.round(ri.base * 100) + '% base');
-      note = notes.join(' · ');
+      // one line each: the base, then every bonus the event has (faint when the team does not meet it), then anything else that applies
+      const line = (m, off) => `<em${off ? ' class="off"' : ''}>${esc(`${m.add > 0 ? '+' : ''}${Math.round(m.add * 100)}% ${m.need}: ${m.note}`)}</em>`;
+      const lines = (ch.risk.mods || []).map(m => line(m, !ri.active.includes(m)))
+        .concat(ri.active.filter(m => !(ch.risk.mods || []).includes(m)).map(m => line(m)));
+      if (lines.length) note = `<em>${Math.round(ri.base * 100)}% base</em>` + lines.join('');
     }
     if (ch.need && !locked) chips = `<span class="chip tag-chip">${esc(ch.need)}</span>`;
     // a special option nobody can use yet is hidden behind ???, so it does not give away what it needs
     if (ch.need && locked && DEV) return `<button class="choice locked" data-i="${i}" disabled><span>${esc(ch.label)}</span><span class="chip tag-chip">${esc(ch.need)}</span><small class="note">Dev mode: shown, but nobody on the team meets it</small></button>`;
     if (ch.need && locked) return `<button class="choice locked" data-i="${i}" disabled><span>???</span></button>`;
-    return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${esc(note)}</small>` : ''}</button>`;
+    return `<button class="choice" data-i="${i}"><span>${esc(ch.label)}</span>${chips}${note ? `<small class="note">${note}</small>` : ''}</button>`;
   }).join('');
   // Amber Mage: one button to set the Alchemical Ingredients aside, or take them back (no use once the odds are at the 95% cap)
   let amber = '';
@@ -1165,7 +1167,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.56</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.57</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
