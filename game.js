@@ -1165,7 +1165,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.55</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.56</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
@@ -1705,22 +1705,22 @@ function planHTML() {
   return `<div class="row head"><h2>Plan an expedition</h2><button class="small ghost" id="backBtn">Back</button></div>
     <h3>1 · Who goes <span class="count">${plan.team.length} / ${MAX_TEAM}</span></h3><p class="hint">${matchMedia('(pointer: coarse)').matches ? 'Hold' : 'Right-click'} a character to see their sheet. A chosen character has an item slot underneath.</p>
     <div class="picks crew">${CHAR_ORDER.map(pickCard).join('')}</div>
-    <h3>2 · Where</h3>
+    <h3>2 · Team items</h3>
+    ${bagHTML()}
+    <p class="hint">Items come out of storage and come back with the team (if the item isn't expended).</p>
+    <h3>3 · Where</h3>
     <select id="locSel" class="locsel" aria-label="Location">${Object.values(LOCATIONS).map(l => `<option value="${l.id}"${l.id === plan.loc ? ' selected' : ''}>${esc(l.name)}</option>`).join('')}</select>
     <div class="card loc on"><p class="kicker">${esc(L.continent)}</p><h4>${esc(L.name)}</h4><p class="story">${esc(L.blurb)}</p></div>
-    <h3>3 · Region</h3>
+    <h3>4 · Region</h3>
     <div class="diffs">${diffs.map(d => `<button class="diff${plan.diff === d.level ? ' on' : ''}" data-diff="${d.level}">${esc(d.name)}</button>`).join('')}</div>
     <p class="hint">${esc(dif.blurb)}</p>
-    <h3>4 · How long</h3>
+    <h3>5 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
     ${plan.team.some(id => conds(id).cursed) ? '<p class="hint bad">A Cursed team member gets no benefit from tags, and their leftmost item has no effect.</p>' : ''}
     <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team, bagged()))}</span><small>${basePay(l, dif, soloist(plan.team))} base ${basePay(l, dif, soloist(plan.team)) === 1 ? 'Reef' : 'Reefs'}<br>${eventsText(eventRange(l, plan.team))}</small></button>`).join('')}</div>
     ${berriesWork(plan.team, bagged()) ? '<p class="hint good">Highland Berries make this expedition ' + Math.round(BERRY_CUT * 100) + '% shorter.</p>' : ''}
     ${soloist(plan.team) ? '<p class="hint good">Soloist: half the time, base Reefs and events.</p>' : ''}
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
-    <h3>5 · Team items</h3>
-    ${bagHTML()}
-    <p class="hint">Items come out of storage and come back with the team (if the item isn't expended).</p>
     <button class="big" id="goBtn" ${plan.team.length ? '' : 'disabled'}>${plan.team.length ? 'Set out · ' + durText(tripMs(L.lengths.find(l => l.id === plan.len), plan.team, bagged())) : 'Pick at least one adventurer'}</button>`;
 }
 // choose what goes in the satchel or a character's slot
@@ -1891,9 +1891,7 @@ function drawBathScene(t) {
 }
 function drawShopScene(t) {
   drawShop(cx, t);
-  bubbles = [];
-  const lines = DIALOGUE.shop, ph = t % 11000;
-  if (ph < 3600) bubbles.push({ x: SHOP.x + 70, y: SHOP.counter - 55, text: lines[Math.floor(t / 11000) % lines.length], who: 'merchant' });
+  bubbles = [];   // the shopkeeper says nothing (the owner removed the lines)
 }
 function teamXs(n) { return n > 2 ? [150, 126, 102] : n > 1 ? [150, 126] : [140]; }
 // draws the walking expedition onto the given canvas context

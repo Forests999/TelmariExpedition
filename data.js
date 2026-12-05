@@ -1147,8 +1147,6 @@ const DIALOGUE = {
       [['ashala', 'If something up ahead can eat a surveyor, I would like it noted. In detail.']]
     ]
   },
-  // the Seneo shopkeeper
-  shop: ['Found something on the road? I buy all sorts.', 'The counter is bare today, but not for long.', 'Charms, maps, minerals. I buy all sorts.', 'Mind the step. And the herbs.'],
   // short lines said around the hall while waiting
   hall: {
     coreek: ['Tk. So warm in here.', 'It is good, to hear others in the room.', 'I opened the window. It became warmer. Tk.', 'Ask me to go out. I like the walking.'],   // PLACEHOLDER lines
