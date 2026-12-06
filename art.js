@@ -586,6 +586,15 @@ const ICON_PIX = {
     rows: ['..H.L..', '...S...', '..HLM..', '.HLLLM.', 'HLLGLMD', 'LLLLMMD', '.MMMDD.'] },
   'Padded Armor': { pal: { H: '#e8d4a8', L: '#c8ac78', M: '#a48654', s: '#6e5430', B: '#6a3e24', G: '#f2c84a' },   // a quilted vest with a belt
     rows: ['HL...LM', 'HLL.LLM', 'HsLsLsM', 'LLsLsLM', '.sLsLs.', '.BBGBB.', '.LMsMM.'] },
+  // trail finds (not items): what sparkles in the expedition picture
+  'find herb': { pal: { L: '#b8e078', G: '#7ac04a', g: '#4a8a3a', d: '#2e5a30', F: '#f4ecd8' },
+    rows: ['...F...', '.L.G.L.', '.GLgLG.', '..GgG..', 'LG.g.GL', '.GGgGG.', '..ddd..'] },
+  'find mineral': { pal: { W: '#f0fbff', H: '#b8e4f4', M: '#78bcd8', D: '#4a88b0', r: '#6a5a58' },
+    rows: ['...H...', '..WHM..', '..HHMH.', '.WHMMHM', '.HMDMMD', 'rrMDMDr', '.rrrrr.'] },
+  'find glint': { pal: { W: '#ffffff', Y: '#fff0a0', O: '#f2c84a' },
+    rows: ['...O...', '...Y...', '..YWY..', 'OYWWWYO', '..YWY..', '...Y...', '...O...'] },
+  'find page': { pal: { P: '#f8efd4', p: '#dcc694', q: '#b89a68', k: '#6a5a4a' },
+    rows: ['PPPPP..', 'PkkkPp.', 'PPPPPPp', 'PkkkkPp', 'PPPPPPp', 'PkkPPPq', '.PpqPq.'] },
   // foods, from the owner's sketch
   'Highland Berries': { pal: { s: '#7a5030', S: '#5a3822', H: '#ff9a8a', R: '#dc3a3a', r: '#a81e34', d: '#6e1230' },   // a bunch of crimson berries on a brown stem
     rows: ['...s...', '..sSs..', '.HRsHR.', 'RRrsRrr', 'HRHRrHR', 'RrRrdRr', '.d.Rr..'] },

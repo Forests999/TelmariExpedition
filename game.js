@@ -17,7 +17,7 @@ const fits = (name, list = S.store) => used(list.concat(name)) <= storeMax();
 function shelfSpots() { return S.store.map((n, i) => i).filter(i => isLore(S.store[i])).sort((a, b) => (S.store[a] === TRANS) - (S.store[b] === TRANS)).slice(0, shelved(S.store)); }
 function mainSpots() { const on = shelfSpots(); return S.store.map((n, i) => i).filter(i => !on.includes(i)); }
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has('shelf') ? 1 : 0); }
-const START_ITEMS = ['Crude Map'];   // PLACEHOLDER: a new game starts with these, until the owner decides where Crude Maps come from
+const START_ITEMS = ['Crude Map', 'Lore Fragment', 'Lore Fragment'];   // a new game starts with these (the Crude Map is PLACEHOLDER, until the owner decides where Crude Maps come from)
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 10) for the trip
 const JOURNAL_INT = 2;        // Scholar's Journal in a character's slot: +2 Intelligence (up to 10) for the trip
@@ -100,14 +100,14 @@ function names(team) { return team.map(id => CHARACTERS[id].short).join(' & '); 
 // diff[loc] = the highest Difficulty unlocked at that location (only Difficulty 1 exists so far)
 // cond[id] = when each condition ends (see CONDS). rest is no longer used.
 // store = the items in storage (a list of names, at most storeMax()). pend = items waiting for room in storage.
-function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 }, ing: 0, lab: { last: 0 }, tonic: {}, fade: [], contract: { day: '', item: '', done: false }, restock: '', cnames: 1, visit: { day: todayKey(), who: null } }; }   // visit: nobody comes to the door the day a save is started
+function fresh() { return { v: 3, reefs: 0, rest: {}, cond: {}, store: START_ITEMS.slice(), pend: [], exp: null, trips: 0, last: null, diff: { [LOC_ID]: 1 }, bath: { day: '', n: 0 }, net: { day: '', n: 0 }, shop: { day: '', stock: [], sold: [] }, daily: '', boost: {}, tech: {}, up: {}, hardy: {}, mine: { last: 0 }, lib: { last: 0 }, ing: 0, lab: { last: 0 }, tonic: {}, rumor: 0, finds: { day: '', n: 0 }, fade: [], contract: { day: '', item: '', done: false }, restock: '', cnames: 1, visit: { day: todayKey(), who: null } }; }   // visit: nobody comes to the door the day a save is started
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY));
     if (s && (s.v === 2 || s.v === 3)) {
       if (s.v === 2) {   // an older save: items were counted by name, and a trip in progress was laid out the old way (it is dropped)
         const store = []; for (const k in (s.items || {})) for (let i = 0; i < s.items[k]; i++) store.push(k);
-        s.store = store.concat(START_ITEMS).slice(0, STORE_BASE); s.pend = []; delete s.items; s.exp = null; s.v = 3;
+        s.store = store.concat('Crude Map').slice(0, STORE_BASE); s.pend = []; delete s.items; s.exp = null; s.v = 3;
       }
       if (!s.cnames) renameEnergetic(s);
       if ((s.up || {}).packs) { s.tech = Object.assign({}, s.tech, { packs: true }); delete s.up.packs; }   // Bigger Packs was an upgrade before it moved to the Library
@@ -1192,8 +1192,8 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.59</p>
-    <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.60</p>
+    <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
     <div class="row"><button class="ghost danger" id="resetBtn">Reset save</button><button class="big" id="okBtn">Close</button></div>`, 'info');
@@ -1279,7 +1279,8 @@ function hallHTML() {
       ? `<div class="card exp done"><p><b>${names(e.team)}</b> ${e.team.length > 1 ? 'are' : 'is'} back from the ${LOCATIONS[e.loc].name}!</p><p class="hint">${e.end.length === 1 ? 'An event' : e.end.length + ' events'} waited for you on the way.</p><button class="big" id="homeBtn">${started ? 'Carry on with the report' : 'Hear their report'}</button></div>`
       : `<div class="card exp"><p class="kicker">On expedition · ${esc(diffOf(e).name)} · ${esc(len.name)}</p><p><b>${names(e.team)}</b> · ${LOCATIONS[e.loc].name}</p>
          <div class="bar"><i data-bar></i></div><div class="row"><span data-left></span><span class="hint" data-pct></span></div>
-         <div class="expwrap"><canvas id="expCv" class="expcv" width="320" height="180"></canvas><div id="expBub" class="expbub"></div></div></div>`;
+         <div class="expwrap"><canvas id="expCv" class="expcv" width="320" height="180"></canvas><div id="expBub" class="expbub"></div><div id="expFind" class="expfind"></div></div>
+         <p class="hint">Tap anything that sparkles along the trail to collect it.</p><p class="hint" data-finds>${findText()}</p></div>`;
   }
   const anyReady = CHAR_ORDER.some(id => status(id) === 'ready');
   return `${S.trips === 0 && !e ? `<div class="card intro"><p class="story">Welcome to ${GROUP}. Two members are ready to go. Plan an expedition to the Veiled Desert. A Survey takes 3 min.</p></div>` : ''}
@@ -1425,6 +1426,7 @@ function libraryHTML() {
   return `<div class="row head"><div><p class="kicker">Seneo</p><h2>The Great Hall Library</h2></div></div>
     ${LIBRARY_TEXT.map(x => `<p class="story">${esc(x)}</p>`).join('')}
     <button class="big" id="libGo"${libWait() ? ' disabled' : ''}>Collect · 1 Lore Fragment</button>
+    <p class="hint" style="text-align:center">${rumorText()}. Rumors are picked up along the trail, and ${RUMOR_NEED} make a Lore Fragment.</p>
     <p class="hint" id="libInfo" style="text-align:center">${libWait() ? 'A new piece of lore will be available in ' + fmt(libWait()) + '.' : ''}</p>
     <p class="hint">Utilize the library's knowledge by researching pieces of lore picked up during expeditions. Select a node and spend Lore Fragments to unlock permanent characters, locations, upgrades, and more.</p>
     ${storageHTML()}`;
@@ -1850,12 +1852,85 @@ function renderLive(force) {
   $('ingPurse').innerHTML = `${icon('ingredients')}<b>${S.ing}</b>`;
   for (const el of document.querySelectorAll('[data-st]')) { const id = el.dataset.st; el.textContent = statusText(id); el.className = 'status s-' + status(id); }
   for (const el of document.querySelectorAll('[data-cond]')) { const h = condsHTML(el.dataset.cond, !!el.dataset.brief) || (el.dataset.none ? '<span class="hint">None</span>' : ''); if (el._h !== h) { el.innerHTML = h; el._h = h; } }
+  for (const s of document.querySelectorAll('[data-finds]')) s.textContent = findText();
   const e = S.exp;
   if (!e) return;
   const el = elapsed(e);
   for (const b of document.querySelectorAll('[data-bar]')) b.style.width = (el / e.dur * 100) + '%';
   for (const s of document.querySelectorAll('[data-left]')) s.textContent = e.done || el >= e.dur ? 'Arrived home' : fmt(e.dur - el) + ' left';
   for (const s of document.querySelectorAll('[data-pct]')) s.textContent = Math.floor(el / e.dur * 100) + '%';
+}
+
+// =====================================================================
+// TRAIL FINDS: while a team is out, something now and then turns up in the expedition picture, to be tapped.
+// Only one waits at a time, and it is gone once the expedition is over. S.exp.find = { at: when the next may appear,
+// kind, look (what is waiting), n: how many were collected this expedition }
+// =====================================================================
+// gap = seconds before a find appears (from setting out, then from each one collected), max = most per expedition
+const FINDS = { short: { gap: [60, 120], max: 1 }, mid: { gap: [150, 210], max: 3 }, long: { gap: [480, 600], max: 6 }, full: { gap: [1800, 2700], max: 8 } };
+const FIND_DAY = 15;      // most finds collected each day
+const RUMOR_NEED = 10;    // Rumors that make 1 Lore Fragment
+// what turns up: its chance, and the two ways it can look
+const FIND_KINDS = [{ kind: 'ing', p: 0.4, looks: ['herb', 'mineral'] }, { kind: 'reefs', p: 0.4, looks: ['glint'] }, { kind: 'rumor', p: 0.2, looks: ['page', 'traveler'] }];
+const FIND_NAMES = { herb: 'an herb', mineral: 'a mineral', glint: 'a glint', page: 'a torn page', traveler: 'a passing traveler' };
+const findsToday = () => (S.finds && S.finds.day === todayKey() ? S.finds.n : 0);
+const findGap = e => { const [a, b] = (FINDS[e.len] || FINDS.mid).gap; return (a + Math.random() * (b - a)) * 1000; };
+const tripOver = e => e.done || now() - e.start >= e.dur;
+function updateFind() {
+  const e = S.exp; if (!e || e.devTest || tripOver(e)) return;
+  if (!e.find) { e.find = { at: e.start + findGap(e), n: 0, kind: null }; save(); }
+  const f = e.find;
+  if (f.kind || f.n >= (FINDS[e.len] || FINDS.mid).max || findsToday() >= FIND_DAY || now() < f.at) return;
+  let x = Math.random(), k = FIND_KINDS[0];
+  for (const t of FIND_KINDS) { k = t; x -= t.p; if (x < 0) break; }
+  f.kind = k.kind; f.look = k.looks[Math.floor(Math.random() * k.looks.length)];
+  save();
+}
+function collectFind() {
+  const e = S.exp; if (!e || tripOver(e) || !e.find || !e.find.kind) return;
+  const f = e.find;
+  let msg;
+  if (f.kind === 'ing') { S.ing += 1; msg = '+1 Alchemical Ingredient'; }
+  else if (f.kind === 'reefs') { const n = Math.random() < 0.5 ? 1 : 2; S.reefs += n; msg = '+' + reefText(n); }
+  else { S.rumor = (S.rumor || 0) + 1; msg = '+1 Rumor'; }
+  S.finds = { day: todayKey(), n: findsToday() + 1 };
+  f.n++; f.kind = f.look = null; f.at = now() + findGap(e);
+  save(); toast(msg); renderLive(false); convertRumors();
+}
+// 25 Rumors become a Lore Fragment as soon as storage has room for one
+function convertRumors() {
+  if ((S.rumor || 0) < RUMOR_NEED || !fits('Lore Fragment')) return;
+  S.rumor -= RUMOR_NEED; S.store.push('Lore Fragment'); save(); render();
+  toast(RUMOR_NEED + ' Rumors came together into a Lore Fragment.');
+}
+const rumorText = () => 'Rumors: ' + Math.min(S.rumor || 0, RUMOR_NEED) + ' / ' + RUMOR_NEED + ((S.rumor || 0) >= RUMOR_NEED ? ' (make room in storage)' : '');
+const findText = () => 'Trail finds today: ' + findsToday() + ' / ' + FIND_DAY + ' · ' + rumorText();
+// draws the waiting find into the expedition picture, and keeps a button over it
+function drawFind(c, t) {
+  const box = document.getElementById('expFind'); if (!box) return;
+  const e = S.exp, f = e && e.find;
+  if (!f || !f.kind || tripOver(e)) { if (box.firstChild) box.textContent = ''; return; }
+  let x = 238, y = DES.feet - 4, h = 18;
+  // a soft pulsing glow behind it, so it stands out from the plants and rocks
+  const glow = (gx, gy) => { c.fillStyle = '#fff0b0'; for (const r of [13, 10, 7]) { c.globalAlpha = 0.12 + 0.06 * Math.sin(t / 300); c.beginPath(); c.arc(gx, gy, r, 0, Math.PI * 2); c.fill(); } c.globalAlpha = 1; };
+  if (f.look === 'traveler') {   // strolls back and forth ahead of the team
+    const ph = (t / 9000) % 2, face = ph < 1 ? 1 : -1;
+    x = Math.round(200 + 80 * (ph < 1 ? ph : 2 - ph)); y = DES.feet + 4; h = 24;
+    glow(x, y - 11);
+    drawParts(c, LOOKS.caravaner(0, (t % 3000) < 150, t), x, y - (Math.floor(t / 220) % 2), face, 1, CHAR_INK);
+  } else {
+    y += Math.round(Math.sin(t / 350) * 2);
+    glow(x, y);
+    c.drawImage(ICON_CV['find ' + f.look], x - 9, y - 9, 18, 18);
+    y += 9;
+  }
+  // a twinkle, so it catches the eye
+  const s = Math.floor(t / 260) % 4, sx = x + [9, -10, 7, -8][s], sy = y - h + [2, 6, -3, 0][s];
+  c.fillStyle = '#fff6c8'; c.fillRect(sx - 2, sy, 5, 1); c.fillRect(sx, sy - 2, 1, 5);
+  let b = box.firstChild;
+  if (!b) { b = document.createElement('button'); b.type = 'button'; b.onclick = collectFind; box.appendChild(b); }
+  b.setAttribute('aria-label', 'Collect ' + FIND_NAMES[f.look]);
+  b.style.left = (x / W * 100) + '%'; b.style.top = ((y - h / 2) / H * 100) + '%';
 }
 
 // =====================================================================
@@ -1873,6 +1948,7 @@ function tick() {
     toast(`${names(e.team)} ${e.team.length > 1 ? 'are' : 'is'} back in Seneo!`);
     render();
   }
+  updateFind(); convertRumors();
   renderLive(false);
 }
 
@@ -1944,6 +2020,7 @@ function drawExpView(t) {
   if (!el || !S.exp || S.exp.done) return;
   if (!el._cx) { el._cx = el.getContext('2d'); el._cx.imageSmoothingEnabled = false; }
   drawExpedition(el._cx, t);
+  drawFind(el._cx, t);
   // whoever is talking right now gets a speech bubble over their head
   const box = document.getElementById('expBub'); if (!box) return;
   const e = S.exp, elp = elapsed(e); let say = null;

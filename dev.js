@@ -21,6 +21,14 @@ if (DEV) (function () {
     e.start = now() - e.dur - 1; closeModal(); tick();
   }
 
+  // ---- trail finds: make one appear now (the daily limit and the most per trip are skipped) ----
+  function findNow(look) {
+    const e = S.exp; if (!e || e.done) return;
+    updateFind();
+    const k = FIND_KINDS.find(x => x.looks.includes(look));
+    e.find.kind = k.kind; e.find.look = look; screen = 'hall'; done('A find is waiting: ' + FIND_NAMES[look] + '.');
+  }
+
   // ---- event tester: a pretend trip with just the chosen event, ready at once ----
   function testEvent() {
     if (S.exp) { toast('Finish the current trip first.'); return; }
@@ -77,7 +85,7 @@ if (DEV) (function () {
   // ---- days and timers ----
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
-    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.fin = {}; S.haggle = ''; S.firstTrip = ''; S.herb = '';
+    S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.fin = {}; S.haggle = ''; S.firstTrip = ''; S.herb = ''; S.finds = { day: '', n: 0 };
     for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; delete S.cond[id].cursed; delete S.cond[id].unlucky; if (S.cond[id].n) delete S.cond[id].n.tired; }
     S.visit = { day: '', who: null };
     dailyBonus(); ensureVisitor(); ensureShop();
@@ -92,7 +100,8 @@ if (DEV) (function () {
     const carry = ['satchel', 'rations'].concat(...allChars().map(slotsOf)).map(k => `<label class="devsel">${k === 'satchel' ? 'Satchel' : k === 'rations' ? 'Food slot' : esc(CHARACTERS[slotOwner(k)].short) + (k.includes(':') ? "'s second slot" : "'s slot")}<select data-dvcarry="${k}">${itemOpts(dv.carry[k] || '')}</select></label>`).join('');
     openModal(`<p class="kicker">Dev mode · separate save</p><h2>Dev tools</h2>
       <h3>Current trip</h3>
-      ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button></div>`
+      ${e ? `<div class="devrow"><button class="ghost small" id="dvFinish"${e.done ? ' disabled' : ''}>Finish trip now</button></div>
+        <p class="hint">Make a trail find appear:</p><div class="devrow">${Object.keys(FIND_NAMES).map(k => `<button class="ghost small" data-dvfind="${k}"${e.done ? ' disabled' : ''}>${k}</button>`).join('')}</div>`
         : '<p class="hint">No trip running. Plan one, then come back here to finish it at once.</p>'}
       <h3>Test an event</h3>
       <label class="devsel">Event <select id="dvEv">${evOpts}</select></label>
@@ -133,6 +142,7 @@ if (DEV) (function () {
     };
     for (const s of document.querySelectorAll('[data-dvcarry]')) s.onchange = () => { dv.carry[s.dataset.dvcarry] = s.value; };
     on('dvFinish', finishNow); on('dvTest', testEvent);
+    for (const b of document.querySelectorAll('[data-dvfind]')) b.onclick = () => findNow(b.dataset.dvfind);
     on('dvUnlock', unlockAll); on('dvLock', lockAll);
     on('dvAddRonan', addRonan); on('dvNoRonan', removeRonan);
     on('dvDoor', doorUlnora); on('dvNoUlnora', removeUlnora);
