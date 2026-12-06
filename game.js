@@ -7,17 +7,18 @@ const LOC_ID = 'veiled_edge';
 const MAX_TEAM = 3;           // most characters on one expedition
 const STORE_BASE = 5;         // items the storage holds; the research "Learned Storage" and the upgrade "Extra Shelf" add 1 each
 const has = id => !!(S.up || {})[id];   // has this upgrade been bought
-// ---- storage room. The Bookshelf upgrade holds up to 2 Lore Fragments outside storage: they stay in S.store but take no room ----
-const TRANS = 'Transmuted Lore Fragment', SHELF_SIZE = 2, FADE_MS = 36 * 3600 * 1000;
+// ---- storage room. The Bookshelf holds 1 Lore Fragment outside storage (the Wider Shelf upgrade adds 2 more): they stay in S.store but take no room ----
+const TRANS = 'Transmuted Lore Fragment', SHELF_BASE = 1, SHELF_WIDER = 2, FADE_MS = 36 * 3600 * 1000;
 const isLore = n => n === 'Lore Fragment' || n === TRANS;
-const shelved = list => has('bookshelf') ? Math.min(SHELF_SIZE, list.filter(isLore).length) : 0;
+const shelfMax = () => SHELF_BASE + (has('bookshelf') ? SHELF_WIDER : 0);   // the upgrade id stays 'bookshelf' so old saves keep it (it is now named Wider Shelf)
+const shelved = list => Math.min(shelfMax(), list.filter(isLore).length);
 const used = (list = S.store) => list.length - shelved(list);
 const fits = (name, list = S.store) => used(list.concat(name)) <= storeMax();
 // which places in S.store sit on the Bookshelf (the ones that vanish go there last, so they are easy to see)
 function shelfSpots() { return S.store.map((n, i) => i).filter(i => isLore(S.store[i])).sort((a, b) => (S.store[a] === TRANS) - (S.store[b] === TRANS)).slice(0, shelved(S.store)); }
 function mainSpots() { const on = shelfSpots(); return S.store.map((n, i) => i).filter(i => !on.includes(i)); }
 function storeMax() { return STORE_BASE + ((S.tech || {}).store ? 1 : 0) + (has('shelf') ? 1 : 0); }
-const START_ITEMS = ['Crude Map', 'Lore Fragment', 'Lore Fragment'];   // a new game starts with these (the Crude Map is PLACEHOLDER, until the owner decides where Crude Maps come from)
+const START_ITEMS = ['Crude Map', 'Lore Fragment'];   // a new game starts with these (the Crude Map is PLACEHOLDER, until the owner decides where Crude Maps come from)
 const SPEAR_COMBAT = 2;       // Spear in a character's slot: +2 Combat (up to 10) for the trip
 const LUTE_CHARISMA = 1;      // Lute in a character's slot: +1 Charisma (up to 10) for the trip
 const JOURNAL_INT = 2;        // Scholar's Journal in a character's slot: +2 Intelligence (up to 10) for the trip
@@ -1220,7 +1221,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.64</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.65</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
@@ -1296,7 +1297,7 @@ function storageHTML() {
   };
   const main = mainSpots(), shelf = shelfSpots();
   return `<h3>Storage <span class="count">${main.length} / ${storeMax()}</span></h3><div class="slots" style="--n:${storeMax()}">${grid(main, storeMax())}</div>`
-    + (has('bookshelf') ? `<h3>Bookshelf <span class="count">${shelf.length} / ${SHELF_SIZE}</span></h3><div class="slots" style="--n:5">${grid(shelf, SHELF_SIZE)}</div>` : '');
+    + `<h3>Bookshelf <span class="count">${shelf.length} / ${shelfMax()}</span></h3><div class="slots" style="--n:5">${grid(shelf, shelfMax())}</div>`;
 }
 function hallHTML() {
   const e = S.exp;
@@ -1394,7 +1395,7 @@ function sellItem(i) {
   toast(msg);
 }
 // ---- Upgrades: bought with Reefs, from the button at the bottom left of the Home Base picture ----
-const tierOpen = t => !!S.tech[TIER_TECH[t]];
+const tierOpen = t => t === 1 || !!S.tech[TIER_TECH[t]];   // Tier I is open from the start
 const upgradeOpen = u => tierOpen(u.tier) && (!u.needs || !!S.tech[u.needs]) && (!u.needsUp || has(u.needsUp));
 let upTier = 1;   // the tier tab that is showing
 function openUpgrades() {
@@ -1505,7 +1506,7 @@ function research(id) {
   if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'narrows' ? 'The Narrows can now be explored.' : id === 'cuisine' ? 'New foods can now turn up in the Shop.' : id === 'armor' ? 'Padded Armor can now be worn on expeditions.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'narrows' ? 'The Narrows can now be explored.' : id === 'cuisine' ? 'New foods can now turn up in the Shop.' : id === 'armor' ? 'Padded Armor can now be worn on expeditions.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
