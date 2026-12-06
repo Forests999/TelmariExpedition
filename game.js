@@ -233,17 +233,17 @@ const CONDS = {
 const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'unlucky', 'ashamed', 'itching', 'tired', 'energetic', 'lucky', 'bonded', 'cheered'];
 function condDesc(id, k) {
   return {
-    tired: `Each completed expedition other than a Survey makes a character Tired (up to ${MAX_TIRED} stacks). Every Tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
+    tired: `Each stack on anyone in the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Up to ${MAX_TIRED} stacks per character. Finishing an expedition (excluding Surveys) gives 1 stack. Ends at the start of a new day.`,
     injured: `Cannot go on an expedition. Each stack adds ${has('salves') ? '57 min' : '1 hr'} of recovery (up to ${MAX_STACKS} stacks).`,
     poisoned: `Loses ${POISON_LOSS} Combat (never below 1). Wears off after ${poisonMs(id) / 60000} min (based on Stamina).`,
-    ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
-    energetic: `Each stack makes the next expedition this character goes on take ${Math.round(ENERGY_STEP * 100)}% less time (up to ${MAX_STACKS} stacks). Every Energetic stack on the team adds to this. All used up when the expedition sets out.`,
-    lucky: `+${Math.round(LUCKY_ODDS * 100)}% to the risky option of events for each stack (up to ${MAX_STACKS} stacks). Every Lucky stack on the team adds to this. Wears off at the start of a new day.`,
+    ashamed: `-${ASHAMED_LOSS} Charisma (never below 1). Does not stack. Ends at the start of a new day.`,
+    energetic: `Each stack on anyone in the team makes the next expedition ${Math.round(ENERGY_STEP * 100)}% shorter. Up to ${MAX_STACKS} stacks per character. All stacks are used up when the expedition sets out.`,
+    lucky: `Each stack on anyone in the team adds ${Math.round(LUCKY_ODDS * 100)}% to the risky option of events. Up to ${MAX_STACKS} stacks per character. Ends at the start of a new day.`,
     bonded: `With ${BONDED_NEEDED} or more Bonded characters on a team, the first failed risky option of the expedition is tried once more. Wears off when the expedition ends. Gained at the last event, it lasts through the next expedition.`,
-    cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
+    cheered: `+${CHEER_CHARISMA} Charisma (never above 10). Does not stack. Ends at the start of a new day.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
-    cursed: 'Tags give no benefit, and the top item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
-    unlucky: `-${Math.round(UNLUCKY_ODDS * 100)}% to the risky option of events for each stack (up to ${MAX_STACKS} stacks). Every Unlucky stack on the team adds to this. Wears off at the start of a new day.`,
+    cursed: 'Tags give no benefit, and the top item carried has no effect. Some events also hurt the Cursed. Ends at the start of a new day.',
+    unlucky: `Each stack on anyone in the team takes ${Math.round(UNLUCKY_ODDS * 100)}% off the risky option of events. Up to ${MAX_STACKS} stacks per character. Ends at the start of a new day.`,
     missing: `Lost somewhere out there. Rescued after the next Chronicle${(S.tech || {}).packs ? ' or Full Account' : ''} expedition.`,
   }[k];
 }
@@ -1197,17 +1197,17 @@ function conditionGuide() {
         'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min.'],
       ['cursed', 'Tags give no benefit, and the top item the character carries has no effect. Some events also injure the Cursed.',
         'Ends at the start of a new day.'],
-      ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks end at the start of a new day.'],
-      ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1).`, 'Ends at the start of a new day.'],
+      ['unlucky', `Each stack on anyone in the team takes ${pct(UNLUCKY_ODDS)} off the risky option of events. Up to ${MAX_STACKS} stacks per character.`, 'Ends at the start of a new day.'],
+      ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1). Does not stack.`, 'Ends at the start of a new day.'],
       ['itching', `-${ITCH_LOSS} Charisma (never below 1).`, 'Lasts until a Bath House soak.'],
       ['missing', 'Away and cannot be used. A character travelling alone never goes Missing.',
         `Comes back when another team finishes a ${rescuers} expedition. Surveys and Campaigns do not find anyone.${has('sketch') ? ' With your Sketched Map, each Missing character has a 15% chance to return after a Campaign.' : ''}`]
     ]],
     ['Helpful', [
-      ['energetic', `The next expedition takes ${pct(ENERGY_STEP)} less time, for each Energetic stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks are used up when the expedition sets out.'],
-      ['lucky', `+${pct(LUCKY_ODDS)} to the risky option of events, for each Lucky stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks end at the start of a new day.'],
+      ['energetic', `Each stack on anyone in the team makes the next expedition ${pct(ENERGY_STEP)} shorter. Up to ${MAX_STACKS} stacks per character.`, 'All stacks are used up when the expedition sets out.'],
+      ['lucky', `Each stack on anyone in the team adds ${pct(LUCKY_ODDS)} to the risky option of events. Up to ${MAX_STACKS} stacks per character.`, 'Ends at the start of a new day.'],
       ['bonded', `With ${BONDED_NEEDED} or more Bonded characters on a team, the first failed risky option of the expedition is tried once more. Does not stack.`, 'Ends when the expedition ends. If gained at the last event, it is kept for the next expedition.'],
-      ['cheered', `+${CHEER_CHARISMA} Charisma (up to 10). Does not stack.`, 'Ends at the start of a new day.']
+      ['cheered', `+${CHEER_CHARISMA} Charisma (never above 10). Does not stack.`, 'Ends at the start of a new day.']
     ]]
   ];
 }
@@ -1220,7 +1220,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.62</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.63</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
