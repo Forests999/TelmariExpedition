@@ -108,7 +108,7 @@ if (DEV) (function () {
       <h3>Reefs and items</h3>
       <div class="devrow"><button class="ghost small" data-dvreefs="10">+10 Reefs</button><button class="ghost small" data-dvreefs="100">+100 Reefs</button><button class="ghost small" id="dvZero">0 Reefs</button></div>
       <div class="devrow"><button class="ghost small" id="dvIng">+20 Ingredients</button><button class="ghost small" id="dvLab">Lab ready</button></div>
-      <label class="devsel">Item <select id="dvItem">${Object.keys(ITEMS).map(n => opt(n, n, dv.item)).join('')}</select></label>
+      <label class="devsel">Item <select id="dvItem">${Object.keys(ITEMS).filter(n => !ITEMS[n].gear).map(n => opt(n, n, dv.item)).join('')}</select></label>
       <div class="devrow"><button class="ghost small" id="dvAdd">Add to storage</button><button class="ghost small" id="dvEmpty">Empty storage</button></div>
       <h3>Conditions</h3>
       <label class="devsel">Character <select id="dvWho">${allChars().map(id => opt(id, CHARACTERS[id].short, dv.who)).join('')}</select></label>

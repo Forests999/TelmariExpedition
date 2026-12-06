@@ -30,6 +30,13 @@ const CONSERVE_CHANCE = 0.5;  // Conservation: an item Ronan holds is not used u
 const WARD_COST = 15;         // Ward: Alchemical Ingredients to cancel a failed event
 const learned = tech => !!(S.tech || {})[tech];
 const soloist = team => learned('soloist') && team.length === 1 && team[0] === 'coreek';
+const CHARM = 'Mystic Charm', CHARM_ODDS = 0.06, CHARM_LOSS = 3;   // held: better odds on the risky option, less Charisma
+const COMPASS = 'Sun Compass';          // held: cannot go Missing
+const TBAG = "Trader's Bag", TBAG_PER = 2;   // anywhere on the team: 1 Reef per this many events, once per expedition
+const ARMOR = 'Padded Armor', ARMOR_COMBAT = 3, ARMOR_SLOW = 0.1;   // research gear: never in storage, never sold or lost
+// there is one suit: it is unavailable while the character who wore it is Missing (S.armorLost)
+const armorFree = () => learned('armor') && !(S.armorLost && conds(S.armorLost).missing);
+const armorFactor = carry => Object.values(carry || {}).includes(ARMOR) ? 1 + ARMOR_SLOW : 1;
 const BREW_COMBAT = 3;        // Blasting Brew in an Alchemist's slot: +3 Combat (up to 10) for the trip
 const CART_CUT = 5 * 60000;   // Expanded Cartography: time off the first expedition of the day
 const CAMP_CUT = 5 * 60000;   // Campsite: time off a Chronicle
@@ -66,8 +73,8 @@ function cutTrip(len, ms) {
   return cut ? Math.max(1, ms - cut) : ms;   // 1 ms = instant (0 would break the progress bar)
 }
 const soloCut = (team, ms) => soloist(team) ? Math.max(1, Math.round(ms / 2)) : ms;
-function tripMs(len, team, carry) { return soloCut(team, cutTrip(len, Math.round(len.min * 60000 * timeFactor(team) * berryFactor(team, carry)))); }
-// Highland Berries anywhere on the trip make it shorter (once, however many are carried). A Cursed character's leftmost item has no effect
+function tripMs(len, team, carry) { return soloCut(team, cutTrip(len, Math.round(len.min * 60000 * timeFactor(team) * berryFactor(team, carry) * armorFactor(carry)))); }
+// Highland Berries anywhere on the trip make it shorter (once, however many are carried). A Cursed character's top item has no effect
 function berriesWork(team, carry) {
   const n = Object.values(carry || {}).filter(x => x === 'Highland Berries').length;
   return n > team.filter(id => conds(id).cursed && heldBy(carry, id)[0] === 'Highland Berries').length;
@@ -227,7 +234,7 @@ function condDesc(id, k) {
     bonded: `Adds ${Math.round(BONDED_ODDS * 100)}% to the risky option of every event on an expedition. Every Bonded character on the team adds to this. Wears off when the expedition ends. Gained at the last event, it lasts through the next expedition.`,
     cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
-    cursed: 'Tags give no benefit, and the leftmost item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
+    cursed: 'Tags give no benefit, and the top item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
     unlucky: `-${Math.round(UNLUCKY_ODDS * 100)}% to the risky option of events. Every Unlucky character on the team adds to this. Wears off at the start of a new day.`,
     missing: `Lost somewhere out there. Rescued after the next Chronicle${(S.tech || {}).packs ? ' or Full Account' : ''} expedition.`,
   }[k];
@@ -266,13 +273,14 @@ function effStat(id, k) {
   if (k === 'intelligence' && held.includes('Scholar\'s Journal')) v = Math.min(10, v + JOURNAL_INT);
   // a Blasting Brew in an Alchemist's slot gives +3 Combat (up to 10)
   if (k === 'combat' && held.includes('Blasting Brew') && !conds(id).cursed && tagHolder([id], 'Alchemist')) v = Math.min(10, v + BREW_COMBAT);
+  if (k === 'combat' && held.includes(ARMOR)) v = Math.min(10, v + ARMOR_COMBAT);
   // a Lute in the slot gives +1 Charisma (up to 10)
   if (k === 'charisma' && held.includes('Lute')) v = Math.min(10, v + LUTE_CHARISMA);
   const c = conds(id);
   if (k === 'combat' && c.poisoned) return Math.max(1, v - POISON_LOSS);
   if (k !== 'charisma') return v;
   if (c.cheered) v = Math.min(10, v + CHEER_CHARISMA);
-  const loss = (c.ashamed ? ASHAMED_LOSS : 0) + (c.itching ? ITCH_LOSS : 0);
+  const loss = (c.ashamed ? ASHAMED_LOSS : 0) + (c.itching ? ITCH_LOSS : 0) + (held.includes(CHARM) ? CHARM_LOSS : 0);
   return loss ? Math.max(1, v - loss) : v;
 }
 function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
@@ -317,8 +325,10 @@ function carriedNames(e) { return Object.values(e.carry || {}).filter(Boolean); 
 const slotsOf = id => (CHARACTERS[id].ability || {}).name === 'Pack Man' ? [id, id + ':2'] : [id];
 const slotOwner = key => key.split(':')[0];
 const heldBy = (carry, id) => slotsOf(id).map(k => (carry || {})[k]).filter(Boolean);   // what one character carries
-// what a character carries that works: a Cursed character's leftmost item has no effect
-const activeHeld = (e, id) => heldBy(e.carry, id).slice(conds(id).cursed ? 1 : 0);
+// what a character carries that works: a Cursed character's top item has no effect.
+// Research gear (ITEMS[x].gear, such as the Padded Armor) is never changed or taken by events, a curse included.
+const isGear = n => !!(ITEMS[n] || {}).gear;
+const activeHeld = (e, id) => heldBy(e.carry, id).filter((n, i) => i > 0 || isGear(n) || !conds(id).cursed);
 // items of one kind the team can still use: what is left, minus any that a curse has switched off
 const usable = (e, name) => Math.max(0, itemsLeft(e, name) - e.team.filter(id => conds(id).cursed && heldBy(e.carry, id)[0] === name).length);
 // draw n different events from a list, rarer ones less often
@@ -340,7 +350,7 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
   for (const id of team) if (S.cond[id]) delete S.cond[id].energetic;
   // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
   const berry = berriesWork(team, carry);
-  const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor * (berry ? 1 - BERRY_CUT : 1))));
+  const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor * (berry ? 1 - BERRY_CUT : 1) * armorFactor(carry))));
   // events: the general ones for the location plus the ones for the chosen difficulty
   const dif = L.difficulties.find(d => d.level === (diffLevel || 1)) || L.difficulties[0];
   const pool = L.events.concat(dif.events || []);
@@ -488,6 +498,8 @@ function riskInfo(ch, team, e, ev) {
     const lucky = tagged.find(id => activeHeld(e || S.exp, id).includes("Rabbit's Foot"));
     if (lucky) { chance += FOOT_BONUS; active.push({ add: FOOT_BONUS, need: "Rabbit's Foot", note: CHARACTERS[lucky].short + "'s lucky charm" }); }
   }
+  // each character holding a Mystic Charm adds to the odds
+  for (const id of (e || S.exp).team) if (activeHeld(e || S.exp, id).includes(CHARM)) { chance += CHARM_ODDS; active.push({ add: CHARM_ODDS, need: CHARM, note: 'alters ' + CHARACTERS[id].short + "'s luck" }); }
   // Inspired characters add to the next event's odds. It is not a tag, so the whole trip team counts (Cursed or not).
   for (const id of (e || S.exp).team) if (conds(id).inspired) { chance += INSPIRED_ODDS; active.push({ add: INSPIRED_ODDS, need: 'Inspired', note: CHARACTERS[id].short + ' is fired up' }); }
   // Bonded characters add to every event of the expedition (not a tag either)
@@ -502,7 +514,7 @@ function riskInfo(ch, team, e, ev) {
   return { chance: Math.min(0.95, Math.max(0.05, chance)), base: tier.chance, active, tier, tags };
 }
 // what a character loses to an event: what they carry, or else what is in the satchel (null if there is nothing left to lose)
-function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel, (e.carry || {}).rations).find(n => n && itemsLeft(e, n) > 0) || null; }
+function lostItem(e, ev) { return heldBy(e.carry, ev.a).concat((e.carry || {}).satchel, (e.carry || {}).rations).find(n => n && !isGear(n) && itemsLeft(e, n) > 0) || null; }
 // ---- Coreek's Resilient Traveler: a 50% chance to ignore any negative condition she would gain ----
 const resists = (id, cond) => !!CONDS[cond] && !CONDS[cond].good && (CHARACTERS[id].ability || {}).name === 'Resilient Traveler' && Math.random() < 0.5;
 // ---- Ulnora's Amber Mage: Alchemical Ingredients spent on an event add to its risky option (once per event) ----
@@ -529,14 +541,18 @@ function resolve(e, ev, i) {
 
   const a = CHARACTERS[ev.a].short, other = e.team.find(id => id !== ev.a), b = other ? CHARACTERS[other].short : a;
   const name = n => hs[n] ? CHARACTERS[hs[n]].short : (ch.risk && n === 1 ? b : a);
-  const text = (o.text || '').replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{t\}/g, name(0)).replace(/\{u\}/g, name(1));
+  const fill = s => (s || '').replace(/\{a\}/g, a).replace(/\{b\}/g, b).replace(/\{t\}/g, name(0)).replace(/\{u\}/g, name(1));
+  let text = fill(o.text);
 
   const order = hs.concat([ev.a], e.team.filter(id => id !== ev.a)).filter((id, n, arr) => arr.indexOf(id) === n);
   const shrugged = [];   // negative conditions ignored by Resilient Traveler
-  const shrugs = (id, cond) => resists(id, cond) ? (shrugged.push({ id, cond }), true)
+  const shrugs = (id, cond) => cond === 'missing' && activeHeld(e, id).includes(COMPASS) ? (shrugged.push({ id, cond, by: COMPASS }), true)
+    : resists(id, cond) ? (shrugged.push({ id, cond }), true)
     : cond === 'injured' && activeHeld(e, id).includes('Banjo Squash') && Math.random() < SQUASH_CHANCE ? (shrugged.push({ id, cond, by: 'Banjo Squash' }), true)
     : cond === 'injured' && has('padding') && Math.random() < PADDING_CHANCE ? (shrugged.push({ id, cond, by: 'Leather Padding' }), true) : false;
   const targets = (!o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a]).filter(id => !shrugs(id, o.cond));
+  // nobody ends up Missing (a Sun Compass): tell it the way a lone traveler's story goes, which ends with them back
+  if (o.cond === 'missing' && !targets.length && o.soloText) text = fill(o.soloText);
   // some events hurt anyone who is Cursed (including a curse picked up earlier on this expedition)
   let hurt = [], more = '';
   const CH = eventOf(ev).cursedHurt;
@@ -731,12 +747,15 @@ function finishTrip() {
   });
 
   // base pay = what the team earns if nobody ever chooses (see basePay); choices add or remove whole reefs, so it can be lost too
-  const base = basePay(len, dif, e.solo), total = Math.max(0, base + T.reefs);
+  const base = basePay(len, dif, e.solo);
+  // Trader's Bag: Reefs for the events faced. Only one bag counts, however many are carried
+  const trader = usable(e, TBAG) > 0 ? Math.floor(e.end.length / TBAG_PER) : 0;
+  const total = Math.max(0, base + T.reefs) + trader;
   // carried items come home with the team, except the ones that were used up (a Crude Map that gave a choice of two events, or was used by an event)
   const spentNames = {};
   for (const n of new Set(carriedNames(e))) spentNames[n] = carriedNames(e).filter(x => x === n).length - itemsLeft(e, n);
   const back = [];
-  for (const n of carriedNames(e)) { if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
+  for (const n of carriedNames(e)) { if (n === ARMOR) continue; if (spentNames[n] > 0) { spentNames[n]--; continue; } back.push(n); }
   // who comes home Tired. A Pillow in a character's slot takes the Tired away and is used up.
   const missing = id => T.conds.some(c => c.id === id && c.cond === 'missing'), tired = [], pillowed = [], steady = [];
   // everything Resilient Traveler ignored on this trip, for the report
@@ -764,7 +783,7 @@ function finishTrip() {
   }
   // Harvester: 1 Alchemical Ingredient for every 10 Reefs the expedition paid, rounded down (not if that character went missing)
   const harvesters = e.team.filter(id => (CHARACTERS[id].ability || {}).name === 'Harvester' && !missing(id)), harvest = harvesters.length * Math.floor(total / HARVEST_PER);
-  const rep = { harvest, harvesters, ing: T.ing + harvest, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: total, conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
+  const rep = { trader, harvest, harvesters, ing: T.ing + harvest, pillowed, loc: e.loc, len: e.len, diff: e.diff, team: e.team, base, evReefs: T.reefs, reefs: total, conds: T.conds, items: T.items, log: buildLog(e, 1e9), hardy };
   rep.shrugged = shrugged.concat(steady.map(id => ({ id, cond: 'tired' })));
   rep.kept = e.end.reduce((l, ev) => l.concat(ev.saved || [], ((ev.res && ev.res.kept) || []).filter(n => !(ev.saved || []).includes(n))), []).concat(kept);
   rep.wards = e.end.filter(ev => ev.res && ev.res.warded).length;
@@ -774,7 +793,7 @@ function finishTrip() {
   // Extra Ink: a Full Account may bring back a Lore Fragment
   if (len.id === 'full' && has('ink') && Math.random() < INK_CHANCE) { rep.ink = true; T.items['Lore Fragment'] = (T.items['Lore Fragment'] || 0) + 1; }
   rep.amber = e.end.reduce((s, ev) => s + ((ev.res && ev.res.amber) || 0), 0);
-  rep.spent = {}; for (const n of new Set(carriedNames(e))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
+  rep.spent = {}; for (const n of new Set(carriedNames(e).filter(x => x !== ARMOR))) { const k = carriedNames(e).filter(x => x === n).length - back.filter(x => x === n).length; if (k > 0) rep.spent[n] = k; }
   if (e.devTest) { back.length = 0; rep.spent = {}; }   // dev mode event test: its items were never taken from storage, so they do not come home
   // items an event made the team lose are not "used up": list them as lost
   rep.lost = {};
@@ -791,6 +810,9 @@ function finishTrip() {
   for (const id of tired) giveCond(id, 'tired');
   for (const c of T.conds) if (!NOW_CONDS.includes(c.cond)) giveCond(c.id, c.cond);   // the others were already given when the choice was made
   rep.conds = T.conds.filter(c => !NOW_CONDS.includes(c.cond) || conds(c.id)[c.cond]);   // one that a later event used up is not listed
+  // the armor goes missing with whoever was wearing it
+  const wearer = e.team.find(id => heldBy(e.carry, id).includes(ARMOR));
+  if (wearer && !e.devTest && conds(wearer).missing) { S.armorLost = wearer; rep.armorLost = wearer; }
   // a Chronicle or a Full Account finds anyone who is missing
   const rescued = len.rescues ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id)) : [];
   for (const id of rescued) delete S.cond[id].missing;
@@ -798,6 +820,7 @@ function finishTrip() {
   // Sketched Map: after a Campaign, someone missing may find their own way back
   rep.wandered = has('sketch') && len.id === 'mid' ? CHAR_ORDER.filter(id => conds(id).missing && !e.team.includes(id) && Math.random() < 0.15) : [];
   for (const id of rep.wandered) delete S.cond[id].missing;
+  if (rescued.concat(rep.wandered).includes(S.armorLost)) delete S.armorLost;
   rep.olives = resisted;
   // the Tired from an opened Bottle of Red Wine was given at the time; it is listed here
   for (const ev of e.end) if (ev.wine && ev.tipsy && !ev.steady) rep.conds.push({ id: ev.tipsy, cond: 'tired' });
@@ -868,7 +891,7 @@ function openEvent(ev, idx) {
     <p class="sub">Event ${idx + 1} of ${e.end.length}</p>
     <p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
-    ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the leftmost item carried has no effect.</p>` : ''}
+    ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the top item carried has no effect.</p>` : ''}
     ${extras ? `<div class="extras">${extras}</div>` : ''}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
   if ($('amberBtn')) $('amberBtn').onclick = () => { ev.amber = !ev.amber; save(); openEvent(ev, idx); };
@@ -901,6 +924,8 @@ function showReport(rep) {
   for (const id of rep.wandered || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} found the way back!</b> <small>Sketched Map: back at the base.</small></li>`);
   for (const id of rep.olives || []) rows.push(`<li>${icon('Olives')}<b>${CHARACTERS[id].short} resisted Tired</b> <small>The Olives kept ${CHARACTERS[id].short} going.</small></li>`);
   for (const id of rep.rescued || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} was rescued!</b> <small>Found on the way, and back at the base.</small></li>`);
+  if (rep.trader) rows.push(`<li>${icon(TBAG)}<b>+${reefText(rep.trader)} from trading</b> <small>${TBAG}</small></li>`);
+  if (rep.armorLost) rows.push(`<li class="bad">${icon(ARMOR)}<b>The ${ARMOR} is missing too</b> <small>It returns when ${CHARACTERS[rep.armorLost].short} does.</small></li>`);
   if (rep.eye) rows.push(`<li>${icon('Rare Mineral')}<b>Yann spotted a Rare Mineral</b> <small>Merchant's Eye</small></li>`);
   if (rep.ink) rows.push(`<li>${icon('Lore Fragment')}<b>The team wrote down a Lore Fragment</b> <small>Extra Ink</small></li>`);
   if (rep.explored) rows.push(`<li>${icon('rest')}<b>Lukas led the team to an extra event</b> <small>Explorer</small></li>`);
@@ -1142,7 +1167,7 @@ function conditionGuide() {
         `Each stack takes ${has('salves') ? '57 min' : '1 hr'} to recover.`],
       ['poisoned', `-${POISON_LOSS} Combat (never below 1).`,
         'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min.'],
-      ['cursed', 'Tags give no benefit, and the leftmost item the character carries has no effect. Some events also injure the Cursed.',
+      ['cursed', 'Tags give no benefit, and the top item the character carries has no effect. Some events also injure the Cursed.',
         'Ends at the start of a new day.'],
       ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky character on the team.`, 'Ends at the start of a new day.'],
       ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1).`, 'Ends at the start of a new day.'],
@@ -1167,7 +1192,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.57</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.58</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
@@ -1448,7 +1473,7 @@ function research(id) {
   if (t.joins && !CHAR_ORDER.includes(t.joins)) { CHAR_ORDER.push(t.joins); initHW(t.joins); }
   if (id === 'mine') S.mine = S.mine || { last: 0 };
   save(); render();
-  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'narrows' ? 'The Narrows can now be explored.' : id === 'cuisine' ? 'New foods can now turn up in the Shop.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
+  toast(t.joins ? CHARACTERS[t.joins].short + ' has joined the Wayfarers!' :id === 'store' ? 'Storage now holds ' + storeMax() + ' items.' : id === 'mine' ? 'The Cinnabar Mine tab is open.' : id === 'study' ? 'You gained 1 Lore Fragment.' : id === 'advance' ? 'Tier I upgrades are open.' : id === 'brew' ? 'The Alchemy Lab can now make Blasting Brew.' : id === 'packs' ? 'The Full Account expedition is open.' : id === 'tier2' ? 'Tier II upgrades are open.' : id === 'tier3' ? 'Tier III upgrades are open.' : id === 'record' ? 'The Scholar\'s Journal can now turn up in the Shop.' : id === 'narrows' ? 'The Narrows can now be explored.' : id === 'cuisine' ? 'New foods can now turn up in the Shop.' : id === 'armor' ? 'Padded Armor can now be worn on expeditions.' : id === 'growth' ? 'Characters now have a second ability slot.' : t.of ? CHARACTERS[t.of].short + ' learned ' + t.name + '.' : t.name + ' researched.');
 }
 
 // ---- the Cinnabar Mine (opened by the Mine Access research): every 4 hours, 2 Reefs can be collected; they do not pile up ----
@@ -1672,20 +1697,23 @@ function bathHTML() {
 const sharedSlots = () => has('rations') ? ['satchel', 'rations'] : ['satchel'];
 const isShared = k => k === 'satchel' || k === 'rations';
 const canCarry = (k, n) => k === 'rations' ? !!(ITEMS[n] || {}).food : k === 'satchel' || !(ITEMS[n] || {}).only || ITEMS[n].only === slotOwner(k);
+const ARMOR_SPOT = -1;   // the place in plan.bag of the Padded Armor, which is not in storage
+const bagName = i => i === ARMOR_SPOT ? ARMOR : S.store[i];
 // make sure the satchel and slot choices still point at real, different items
 function cleanBag() {
   const seen = new Set(), nb = {};
   for (const k of sharedSlots().concat(...plan.team.map(slotsOf))) {
-    const i = plan.bag[k], n = S.store[i];
+    const i = plan.bag[k], n = bagName(i);
+    if (i === ARMOR_SPOT && (isShared(k) || !armorFree())) continue;
     if (i != null && n && !seen.has(i) && canCarry(k, n)) { nb[k] = i; seen.add(i); }
   }
   plan.bag = nb;
 }
 // what each slot would carry, as { slot: item name }
-const bagged = () => Object.fromEntries(Object.entries(plan.bag).map(([k, i]) => [k, S.store[i]]));
+const bagged = () => Object.fromEntries(Object.entries(plan.bag).map(([k, i]) => [k, bagName(i)]));
 // one item slot under a character's tile (Pack Man gives Lukas two)
 function slotBox(k) {
-  const i = plan.bag[k], n = i != null ? S.store[i] : null;
+  const i = plan.bag[k], n = i != null ? bagName(i) : null;
   return `<button class="bbox${n ? ' full' : ''}" data-bag="${k}" aria-label="${esc(CHARACTERS[slotOwner(k)].short)}: ${n ? esc(n) : 'empty slot'}">${n ? icon(n) + '<span>' + esc(n) + '</span>' : '<em>+ Item</em>'}</button>`;
 }
 // the rows for what the whole team shares: the satchel, and the food slot
@@ -1718,8 +1746,9 @@ function planHTML() {
     <p class="hint">${esc(dif.blurb)}</p>
     <h3>5 · How long</h3>
     ${(() => { const f = timeFactor(plan.team); return f > 1 ? '<p class="hint bad">Tired team members make this expedition ' + Math.round((f - 1) * 100) + '% longer.</p>' : f < 1 ? '<p class="hint good">Energetic team members make this expedition ' + Math.round((1 - f) * 100) + '% shorter.</p>' : ''; })()}
-    ${plan.team.some(id => conds(id).cursed) ? '<p class="hint bad">A Cursed team member gets no benefit from tags, and their leftmost item has no effect.</p>' : ''}
+    ${plan.team.some(id => conds(id).cursed) ? '<p class="hint bad">A Cursed team member gets no benefit from tags, and their top item has no effect.</p>' : ''}
     <div class="lens${lens.length > 3 ? ' four' : ''}">${lens.map(l => `<button class="len${plan.len === l.id ? ' on' : ''}" data-len="${l.id}"><b>${l.name}</b><span>${durText(tripMs(l, plan.team, bagged()))}</span><small>${basePay(l, dif, soloist(plan.team))} base ${basePay(l, dif, soloist(plan.team)) === 1 ? 'Reef' : 'Reefs'}<br>${eventsText(eventRange(l, plan.team))}</small></button>`).join('')}</div>
+    ${armorFactor(bagged()) > 1 ? '<p class="hint bad">Padded Armor makes this expedition ' + Math.round(ARMOR_SLOW * 100) + '% longer.</p>' : ''}
     ${berriesWork(plan.team, bagged()) ? '<p class="hint good">Highland Berries make this expedition ' + Math.round(BERRY_CUT * 100) + '% shorter.</p>' : ''}
     ${soloist(plan.team) ? '<p class="hint good">Soloist: half the time, base Reefs and events.</p>' : ''}
     ${cartReady() ? '<p class="hint good">Expanded Cartography shortens the first expedition today.</p>' : ''}
@@ -1729,6 +1758,8 @@ function planHTML() {
 function pickItem(key) {
   const taken = new Set(Object.entries(plan.bag).filter(([k]) => k !== key).map(([, i]) => i));
   const opts = S.store.map((n, i) => ({ n, i })).filter(({ n, i }) => !taken.has(i) && canCarry(key, n));
+  // the Padded Armor is offered to one character at a time, alongside what is in storage
+  if (!isShared(key) && armorFree() && !taken.has(ARMOR_SPOT)) opts.push({ n: ARMOR, i: ARMOR_SPOT });
   const label = key === 'satchel' ? 'the satchel' : key === 'rations' ? 'the food slot' : CHARACTERS[slotOwner(key)].short + '\'s slot';
   openModal(`<p class="kicker">Bring along</p><h2>${key === 'satchel' ? 'The satchel' : key === 'rations' ? 'The food slot' : esc(label)}</h2>
     <p class="story">${opts.length ? 'Pick one item from storage for ' + label + '.' : 'Nothing in storage to bring.'}</p>
@@ -1747,8 +1778,8 @@ function wire() {
   on('goBtn', () => {
     if (!plan.team.length || S.exp) return;
     cleanBag();
-    const carry = {}; for (const k in plan.bag) carry[k] = S.store[plan.bag[k]];
-    Object.values(plan.bag).sort((a, b) => b - a).forEach(i => S.store.splice(i, 1));   // the carried items leave storage until the team is home
+    const carry = {}; for (const k in plan.bag) carry[k] = bagName(plan.bag[k]);
+    Object.values(plan.bag).filter(i => i !== ARMOR_SPOT).sort((a, b) => b - a).forEach(i => S.store.splice(i, 1));   // the carried items leave storage until the team is home
     S.exp = makeExp(plan.team, plan.len, plan.diff, carry, plan.loc); S.firstTrip = todayKey(); plan.bag = {}; save();
     screen = 'hall'; render();
   });

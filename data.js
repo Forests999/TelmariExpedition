@@ -145,6 +145,11 @@ const ITEMS = {
   'Pico Berry': { sell: 1, food: true, text: 'A small berry with a punch of sweet flavor, a rare profile in The Narrows. It is claimed that it temporarily heightens awareness. Carry it in a character\'s slot to give that character +1 Intelligence (up to 10). It is used up at the end of the expedition.' },
   'Potato': { sell: 1, food: true, text: 'Throw it, eat it. A potato has many uses. Carry it in a character\'s slot: during an event, use it to give that character +5 Combat (up to 10) for that event. It is used up when used.' },
   'Speckled Fish': { sell: 2, food: true, text: 'Salted cod topped with olives and clumped goat cheese. It is a favorite of Seneo citizens. Use it at the base: every character there gains Bonded.' },
+  'Mystic Charm': { sell: 7, text: 'Using the discipline of mysticism, alchemists can infuse an ordinary charm with luck-altering capabilities. However, such magick weighs on one\'s sense of self. Carry it in a character\'s slot to add 6% to the risky option of events, but that character loses 3 Charisma (never below 1).' },
+  'Sun Compass': { sell: 4, text: 'Few have the mechanical and alchemical knowledge to build one. A sun compass always points sunward, allowing someone to gauge their direction in the wilderness. Carry it in a character\'s slot: that character cannot go Missing.' },
+  'Trader\'s Bag': { sell: 1, text: 'A small bag that allows for extra storage. Handy when meeting traveling merchants. Carry it on an expedition to gain 1 Reef for every 2 events at the end of the expedition. An expedition can only benefit from this item once.' },
+  // gear = comes from research: never in storage, never sold or lost
+  'Padded Armor': { sell: null, gear: true, text: 'A piece of armor designed to aid against the dangers of the wilderness. Carry it in a character\'s slot to give that character +3 Combat (up to 10), but the expedition takes 10% longer. It cannot be sold, and events cannot take it or change it.' },
   // sell: null = cannot be sold, only thrown away
   'Trophy': { sell: null, text: 'A brass trophy, polished and heavy. Give it to a character at the base to permanently raise one of their stats by 1 (up to 10). Cannot be sold.' }
 };
@@ -155,13 +160,14 @@ const CRAFTS = [
   { name: 'Acidic Concoction', ing: 4 },
   { name: 'Herbal Remedy', ing: 15, reefs: 5 },
   { name: 'Hardiness', ing: 20, reefs: 5 },
+  { name: 'Mystic Charm', ing: 20, reefs: 10 },
   { name: 'Fin Transmutation', ing: 10, items: ['Fish'] },
   { name: 'Blasting Brew', ing: 5, items: ['Rare Mineral'], tech: 'brew' },
   { name: 'Transmuted Lore Fragment', ing: 20, items: ['Rare Mineral'], tech: 'transmute' }
 ];
 const TONIC_STAMINA = 2, TONIC_COMBAT = 1;   // Hardiness: how much Stamina and Combat go up for the rest of the day
 // ---- The Shop: it puts 3 of these on the counter each day (a different mix each day), one of each. price = what the Shop charges in Reefs. ----
-const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }, { name: 'Speckled Fish', price: 4 }, { name: 'Banjo Squash', price: 3, tech: 'cuisine' }, { name: 'Ghost Pepper', price: 2, tech: 'cuisine' }, { name: 'Pico Berry', price: 2, tech: 'cuisine' }, { name: 'Potato', price: 2, tech: 'cuisine' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
+const SHOP_STOCK = [{ name: 'Crude Map', price: 1 }, { name: 'Cactus Fruit', price: 3 }, { name: 'Fishing Net', price: 6 }, { name: 'Spear', price: 5 }, { name: 'Pillow', price: 3 }, { name: 'Lute', price: 6 }, { name: 'Bottle of Red Wine', price: 2 }, { name: 'Blue Pear', price: 1 }, { name: 'Scholar\'s Journal', price: 7, tech: 'record' }, { name: 'Speckled Fish', price: 4 }, { name: 'Sun Compass', price: 8 }, { name: 'Trader\'s Bag', price: 10 }, { name: 'Banjo Squash', price: 3, tech: 'cuisine' }, { name: 'Ghost Pepper', price: 2, tech: 'cuisine' }, { name: 'Pico Berry', price: 2, tech: 'cuisine' }, { name: 'Potato', price: 2, tech: 'cuisine' }];   // Lute price PLACEHOLDER. tech = only sold once that Library research is done
 const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 
 // ---- Upgrades: bought with Reefs from the Upgrades button in the Home Base. Each is bought once.
@@ -1179,6 +1185,8 @@ const TECH = [
     text: 'With greater experience and knowledge, the Wayfarers are ready to take on a new region for exploration, The Narrows.' },
   { id: 'cuisine', name: 'Narrow Cuisine', cost: 2, needs: 'narrows', x: 124, y: 201, effect: 'The Shop can now sell Banjo Squash, Ghost Pepper, Pico Berries, and Potatoes.',
     text: 'Time spent in the Narrows has taught which foods are good to eat and which merchants sell them.' },
+  { id: 'armor', name: 'Armor Up', cost: 2, needs: 'narrows', x: 76, y: 201, effect: 'Padded Armor.',
+    text: 'As the Wayfarers travel further from home, more dangers arise. Knowing the right people, the group can have a suit of padded armor made, available for any adventure.' },
   { id: 'yann', name: 'New Recruit', cost: 3, needs: null, x: 220, y: 22, effect: 'Yann joins the Wayfarers.', joins: 'yann',
     text: "Among the expeditions, rumors of a great merchant from the neighboring nation of Skor'mezen. With enough sources, he can be located and recruited." },
   { id: 'store', name: 'Learned Storage', cost: 2, needs: 'yann', x: 172, y: 67, effect: 'Storage holds 1 more item.',

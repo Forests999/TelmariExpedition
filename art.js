@@ -578,6 +578,14 @@ const ICON_PIX = {
     rows: ['CCCCCc.', 'cCGGCcP', 'cCCCCcP', 'cCGGCGG', 'cCCCCcP', 'dccccdp', '.PPRPp.'] },
   'Transmuted Lore Fragment': { pal: { L: '#ecdcff', M: '#c4a8e8', D: '#9478c0', d: '#6a5092', c: '#fbf4ff' },   // the same tablet, glowing violet
     rows: ['LLLLM..', 'LcMcMcM', 'LcMcMcD', 'LMMMMMD', 'McMcMcD', 'McMcDD.', 'MDDd...'] },
+  'Mystic Charm': { pal: { c: '#c08a5a', H: '#fff0b0', Y: '#ffc850', O: '#f08a3c', R: '#c8503c', V: '#8a6ab0', v: '#5a4088' },   // a low sun over the horizon, hung on a cord
+    rows: ['..ccc..', '...c...', '..HYY..', '.HYYOO.', 'HYYOORR', 'VVVVVVv', '.vvvvv.'] },
+  'Sun Compass': { pal: { Y: '#ffd860', G: '#e0a83c', g: '#a87428', F: '#fbf4dc', R: '#d0443c', B: '#4a5a8a' },   // a brass dial with sun rays and a two-colored needle
+    rows: ['Y..Y..Y', '.GGGGg.', '.GFRFg.', 'YGFRFgY', '.GFBFg.', '.ggggg.', 'Y..Y..Y'] },
+  'Trader\'s Bag': { pal: { H: '#d8b078', L: '#b8864e', M: '#966636', D: '#6e4624', S: '#4a2e18', G: '#f2c84a' },   // a tied leather pouch with a coin clasp
+    rows: ['..H.L..', '...S...', '..HLM..', '.HLLLM.', 'HLLGLMD', 'LLLLMMD', '.MMMDD.'] },
+  'Padded Armor': { pal: { H: '#e8d4a8', L: '#c8ac78', M: '#a48654', s: '#6e5430', B: '#6a3e24', G: '#f2c84a' },   // a quilted vest with a belt
+    rows: ['HL...LM', 'HLL.LLM', 'HsLsLsM', 'LLsLsLM', '.sLsLs.', '.BBGBB.', '.LMsMM.'] },
   // foods, from the owner's sketch
   'Highland Berries': { pal: { s: '#7a5030', S: '#5a3822', H: '#ff9a8a', R: '#dc3a3a', r: '#a81e34', d: '#6e1230' },   // a bunch of crimson berries on a brown stem
     rows: ['...s...', '..sSs..', '.HRsHR.', 'RRrsRrr', 'HRHRrHR', 'RrRrdRr', '.d.Rr..'] },
