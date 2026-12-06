@@ -181,10 +181,11 @@ const FOREVER = 8e15;
 for (const id in S.cond) if (S.cond[id].cursed >= FOREVER) S.cond[id].cursed = nextMidnight();   // curses used to last until removed
 const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition. Each stack adds this much recovery time
 const injuryMs = () => INJURY_MS * (has('salves') ? 0.95 : 1);   // Herbal Salves: 5% sooner
-const MAX_STACKS = 5;          // most stacks of Injured one character can have
+const MAX_STACKS = 3;          // most stacks of Injured, Energetic or Unlucky one character can have
 const MAX_TIRED = 3;           // most stacks of Tired one character can have
+const STACKING = ['tired', 'injured', 'energetic', 'unlucky'];
 const TIRED_STEP = 0.05;       // each Tired stack (on anyone on the team) makes an expedition 5% longer
-const ENERGY_STEP = 0.10;      // each Energetic character on the team makes the next expedition 10% shorter
+const ENERGY_STEP = 0.05;      // each Energetic stack on the team makes the next expedition 5% shorter
 const INSPIRED_ODDS = 0.10;    // each Inspired character on the team adds this to the risky option of the next event
 const BONDED_ODDS = 0.03;      // each Bonded character on the team adds this to the risky option of every event until the expedition ends
 const CHEER_CHARISMA = 1;      // Cheerful: +1 Charisma (up to 10) until the day ends
@@ -192,7 +193,7 @@ const ITCH_LOSS = 1;           // Itching: lose this much Charisma (never below 
 // conditions an event gives the moment the choice is made, so they count for the events still to come on that trip
 const NOW_CONDS = ['inspired', 'bonded', 'cheered', 'poisoned', 'cursed', 'unlucky'];
 const POISON_LOSS = 2;        // Poisoned: lose this much Combat (never below 1)
-const UNLUCKY_ODDS = 0.05;    // each Unlucky character on the team takes this off the risky option
+const UNLUCKY_ODDS = 0.03;    // each Unlucky stack on the team takes this off the risky option
 const ASHAMED_LOSS = 2;       // Ashamed: lose this much Charisma (never below 1)
 const ROSE_CHARISMA = 3;       // Mutated Desert Rose held by a Herbalist: +3 Charisma (up to 10)
 const FOOT_BONUS = 0.05;       // Rabbit's Foot: a tag bonus for the holder is this much bigger
@@ -229,13 +230,13 @@ function condDesc(id, k) {
     injured: `Cannot go on an expedition. Each stack adds ${has('salves') ? '57 min' : '1 hr'} of recovery (up to ${MAX_STACKS} stacks).`,
     poisoned: `Loses ${POISON_LOSS} Combat (never below 1). Wears off after ${poisonMs(id) / 60000} min (based on Stamina).`,
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
-    energetic: `The next expedition this character goes on takes ${Math.round(ENERGY_STEP * 100)}% less time. Every Energetic character on the team adds to this. Used up when the expedition sets out.`,
+    energetic: `Each stack makes the next expedition this character goes on take ${Math.round(ENERGY_STEP * 100)}% less time (up to ${MAX_STACKS} stacks). Every Energetic stack on the team adds to this. All used up when the expedition sets out.`,
     inspired: `Adds ${Math.round(INSPIRED_ODDS * 100)}% to the risky option of the next event. Every Inspired character on the team adds to this. Used up by that event, whatever is chosen.`,
     bonded: `Adds ${Math.round(BONDED_ODDS * 100)}% to the risky option of every event on an expedition. Every Bonded character on the team adds to this. Wears off when the expedition ends. Gained at the last event, it lasts through the next expedition.`,
     cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
     cursed: 'Tags give no benefit, and the top item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
-    unlucky: `-${Math.round(UNLUCKY_ODDS * 100)}% to the risky option of events. Every Unlucky character on the team adds to this. Wears off at the start of a new day.`,
+    unlucky: `-${Math.round(UNLUCKY_ODDS * 100)}% to the risky option of events for each stack (up to ${MAX_STACKS} stacks). Every Unlucky stack on the team adds to this. Wears off at the start of a new day.`,
     missing: `Lost somewhere out there. Rescued after the next Chronicle${(S.tech || {}).packs ? ' or Full Account' : ''} expedition.`,
   }[k];
 }
@@ -251,8 +252,14 @@ function conds(id) {
 // how many stacks of a condition a character has (0 if none)
 function stacks(id, k) {
   if (!conds(id)[k]) return 0;
-  return k === 'tired' || k === 'injured' ? Math.min(k === 'tired' ? MAX_TIRED : MAX_STACKS, ((S.cond[id].n || {})[k]) || 1) : 1;
+  if (!STACKING.includes(k)) return 1;
+  const c = S.cond[id] || {}, max = k === 'tired' ? MAX_TIRED : MAX_STACKS;
+  let n = (c.n || {})[k] || 1;
+  // Burst of Energy is one stack of its own, on top of any gained the usual way
+  if (k === 'energetic' && hasBurst(id)) n = 1 + (c.energetic ? (c.n || {}).energetic || 1 : 0);
+  return Math.min(max, n);
 }
+function hasBurst(id) { return id === 'ashala' && learned('burst') && stacks(id, 'tired') <= BURST_TIRED; }
 // a stat as it counts right now (Ashamed lowers Charisma)
 function effStat(id, k) {
   let v = Math.min(10, baseStat(id, k) + tonicBonus(id, k));
@@ -286,22 +293,25 @@ function effStat(id, k) {
 function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id, brief) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' From Burst of Energy, it is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow || (brief && ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k)) ? '' : condTime(k, c[k])}</i>`; }).join('')
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' The stack from Burst of Energy is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow || (brief && ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k)) ? '' : condTime(k, c[k])}</i>`; }).join('')
     + (hasTonic(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('+' + TONIC_STAMINA + ' Stamina and +' + TONIC_COMBAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '')
     + (hasFin(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('Has the Anphian tag as well as their own race. Wears off at the start of a new day.')}">Fin Transmutation${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '');
 }
 function giveCond(id, kind) {
   const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
-  const active = (c[kind] || 0) > now();
+  // Unlucky that is only still going because of an expedition counts too, so a new stack adds to it
+  const active = (c[kind] || 0) > now() || (kind === 'unlucky' && onTrip(id) && !!conds(id).unlucky);
   if (kind === 'tired') { c.n.tired = active ? Math.min(MAX_TIRED, (c.n.tired || 1) + 1) : 1; c.tired = nextMidnight(); }
   else if (kind === 'injured') { c.n.injured = active ? Math.min(MAX_STACKS, (c.n.injured || 1) + 1) : 1; c.injured = Math.min(now() + MAX_STACKS * injuryMs(), (active ? c.injured : now()) + injuryMs()); }
   else if (kind === 'poisoned') c.poisoned = now() + poisonMs(id);
-  else if (['ashamed', 'cheered', 'cursed', 'unlucky'].includes(kind)) c[kind] = nextMidnight();
-  else c[kind] = FOREVER;   // energetic, inspired, bonded, itching, missing
+  else if (kind === 'unlucky') { c.n.unlucky = active ? Math.min(MAX_STACKS, (c.n.unlucky || 1) + 1) : 1; c.unlucky = nextMidnight(); }
+  else if (kind === 'energetic') { c.n.energetic = active ? Math.min(MAX_STACKS, (c.n.energetic || 1) + 1) : 1; c.energetic = FOREVER; }
+  else if (['ashamed', 'cheered', 'cursed'].includes(kind)) c[kind] = nextMidnight();
+  else c[kind] = FOREVER;   // inspired, bonded, itching, missing
 }
 // how much longer (+) or shorter (-) a team makes a trip, as a fraction: Tired stacks add, Energetic characters subtract
 function timeFactor(team) {
-  const t = team.reduce((s, id) => s + stacks(id, 'tired'), 0), i = team.filter(id => conds(id).energetic).length;
+  const t = team.reduce((s, id) => s + stacks(id, 'tired'), 0), i = team.reduce((s, id) => s + stacks(id, 'energetic'), 0);
   return Math.max(0.5, 1 + TIRED_STEP * t - ENERGY_STEP * i);
 }
 function tagHTML(k, v, hover) { return `<i class="tag t-${k}"${hover && k === 'race' && RACE_DESC[v] ?` tabindex="0" data-tip="${esc(RACE_DESC[v])}"` : ''}>${esc(v)}</i>`; }
@@ -347,7 +357,7 @@ function makeExp(team, lenId, diffLevel, carry, locId, test) {
   team = CHAR_ORDER.filter(id => team.includes(id));
   // conditions the team carries out: Tired stacks make the trip longer, Energetic characters make it shorter (and are used up)
   const factor = timeFactor(team);
-  for (const id of team) if (S.cond[id]) delete S.cond[id].energetic;
+  for (const id of team) if (S.cond[id]) { delete S.cond[id].energetic; if (S.cond[id].n) delete S.cond[id].n.energetic; }
   // the same number the Set out button showed (Energetic is used up above, so the factor from before is used)
   const berry = berriesWork(team, carry);
   const solo = soloist(team), dur = soloCut(team, cutTrip(len, Math.round(len.min * 60000 * factor * (berry ? 1 - BERRY_CUT : 1) * armorFactor(carry))));
@@ -505,7 +515,7 @@ function riskInfo(ch, team, e, ev) {
   // Bonded characters add to every event of the expedition (not a tag either)
   for (const id of (e || S.exp).team) if (conds(id).bonded) { chance += BONDED_ODDS; active.push({ add: BONDED_ODDS, need: 'Bonded', note: CHARACTERS[id].short + ' is in step' }); }
   // each Unlucky character takes some off
-  for (const id of (e || S.exp).team) if (conds(id).unlucky) { chance -= UNLUCKY_ODDS; active.push({ add: -UNLUCKY_ODDS, need: 'Unlucky', note: CHARACTERS[id].short + ' is having no luck' }); }
+  for (const id of (e || S.exp).team) { const n = stacks(id, 'unlucky'); if (n) { chance -= UNLUCKY_ODDS * n; active.push({ add: -UNLUCKY_ODDS * n, need: n > 1 ? 'Unlucky ×' + n : 'Unlucky', note: CHARACTERS[id].short + ' is having no luck' }); } }
   // Lucky Charm: Lukas helps with the first event of the expedition
   const E = e || S.exp;
   if (has('charm') && E.team.includes('lukas') && E.end && E.end.every(x => x.c === null)) { chance += 0.05; active.push({ add: 0.05, need: 'Lucky Charm', note: 'Lukas brought his charm' }); }
@@ -1088,13 +1098,11 @@ function useOn(i, name, title, story, none, opts, apply) {
     toast(msg);
   };
 }
-// Vigor: Energetic and Unlucky together; not for someone who is still Energetic. Unlucky does not stack,
-// so someone who already has it (a second drink the same day) only gains Energetic.
+// Vigor: a stack of Energetic and a stack of Unlucky together; not for someone whose Energetic is already full
 function useVigor(i) {
-  useOn(i, 'Vigor', 'Who drinks it?', 'It gives Energetic and Unlucky to a character who is at the base. Someone who is already Unlucky only gains Energetic.', 'Everyone at the base is already Energetic. It does not stack.',
-    CHAR_ORDER.filter(id => status(id) !== 'away' && !conds(id).energetic), id => {
+  useOn(i, 'Vigor', 'Who drinks it?', 'It gives Energetic and Unlucky to a character who is at the base. Both stack up to ' + MAX_STACKS + ' times.', 'Everyone at the base already has ' + MAX_STACKS + ' stacks of Energetic.',
+    CHAR_ORDER.filter(id => status(id) !== 'away' && stacks(id, 'energetic') < MAX_STACKS), id => {
       giveCond(id, 'energetic');
-      if (conds(id).unlucky) return CHARACTERS[id].short + ' is Energetic again.';
       if (resists(id, 'unlucky')) return CHARACTERS[id].short + ' is Energetic, and ignored Unlucky (Resilient Traveler).';
       giveCond(id, 'unlucky');
       return CHARACTERS[id].short + ' is Energetic and Unlucky.';
@@ -1169,14 +1177,14 @@ function conditionGuide() {
         'Lasts (10 - Stamina) x 10 min, and at least 5 min. For example, 4 Stamina means 60 min and 6 Stamina means 40 min.'],
       ['cursed', 'Tags give no benefit, and the top item the character carries has no effect. Some events also injure the Cursed.',
         'Ends at the start of a new day.'],
-      ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky character on the team.`, 'Ends at the start of a new day.'],
+      ['unlucky', `-${pct(UNLUCKY_ODDS)} to the risky option of events, for each Unlucky stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks end at the start of a new day.'],
       ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1).`, 'Ends at the start of a new day.'],
       ['itching', `-${ITCH_LOSS} Charisma (never below 1).`, 'Lasts until a Bath House soak.'],
       ['missing', 'Away and cannot be used. A character travelling alone never goes Missing.',
         `Comes back when another team finishes a ${rescuers} expedition. Surveys and Campaigns do not find anyone.${has('sketch') ? ' With your Sketched Map, each Missing character has a 15% chance to return after a Campaign.' : ''}`]
     ]],
     ['Helpful', [
-      ['energetic', `The next expedition takes ${pct(ENERGY_STEP)} less time, for each Energetic character on the team.`, 'Used up when the expedition sets out.'],
+      ['energetic', `The next expedition takes ${pct(ENERGY_STEP)} less time, for each Energetic stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks are used up when the expedition sets out.'],
       ['inspired', `+${pct(INSPIRED_ODDS)} to the risky option of the next event, for each Inspired character on the team.`, 'Used up by that event, whichever option you choose.'],
       ['bonded', `+${pct(BONDED_ODDS)} to the risky option of every event, for each Bonded character on the team.`, 'Ends when the expedition ends. If gained at the last event, it is kept for the next expedition.'],
       ['cheered', `+${CHEER_CHARISMA} Charisma (up to 10). Does not stack.`, 'Ends at the start of a new day.']
@@ -1192,7 +1200,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.60</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.61</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
