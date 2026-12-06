@@ -27,12 +27,12 @@ Repo: https://github.com/Forests999/TelmariExpedition · Live site: https://fore
 - The owner is a beginner. Make small changes, test each one, and explain changes in plain language.
 - Keep this file up to date as one current reference (not a change log).
 - Commit as Forests999 with the GitHub noreply email (set in this repo's git config). Never use the owner's real name or email.
-- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.63).
+- Ask before pushing, since pushing publishes to the public site. Before every push, raise `?v=` on the CSS and JS links in `index.html` (all the same number) and the version in `<title>` and the menu in `game.js` (`v0.N`; currently v0.64).
 - Content (characters, events, dialogue) lives in `data.js`. Keep rules out of it.
 - Telmari is tidally locked and its sun never moves: it has no morning, afternoon, evening, night, sunrise or sunset, so no story text or dialogue may use them (or meal names tied to them, such as lunch or supper).
 - Telmari canon comes from the owner. Do not invent major lore. Invented content is marked PLACEHOLDER. Write "magick" for the phenomenon, "alchemy" for its study, "cycle" for a year.
 
-## Current scope (prototype v0.63)
+## Current scope (prototype v0.64)
 Kept small on purpose so the owner can give feedback:
 - **Upgrades** (`UPGRADES` in `data.js`, `S.up`, `has(id)`, `openUpgrades`, `buyUpgrade`): an **Upgrades** button at the bottom left of the Home Base picture opens the menu: one tab per tier (`UPGRADE_TIERS`: Tier I, II, III), inside each the headers Expeditions, Characters and Base (`UPGRADE_GROUPS`; give every new upgrade a `group`), upgrades listed alphabetically under each, each bought once with Reefs. An upgrade that is still locked (its tier or its research is not open) is not shown at all (`upgradeOpen`). Tiers open through Library research (`TIER_TECH`): Tier I needs the **Advance** node; Tier II has no node yet, so it shows as locked; Tier III is empty. Already bought upgrades keep working. **Extra Shelf** (30; storage +1; PLACEHOLDER name; the 7th item sits on top of the shelf), **Green Thumbs** (15; Johr's Plant Seller gives 3 Reefs a day), **Larger Stall** (40; the Shop shows 4 goods; today's counter gains one at once), **Platinum Tipped Axes** (45, PLACEHOLDER cost; locked until Crimson Connections; the mine pays 5 instead of 2).
 - **More upgrades** (v0.33). Tier I: **Expanded Cartography** (55; first expedition each day 5 min shorter, so a Survey is instant; `cartReady`, `S.firstTrip`), **Membership Pass** (55; 2 free soaks), **Favored Travel** (60; Chronicle +5 base Reefs, `basePay`), **Haggler** (25; first sale each day +2 Reefs, `sellPrice`, `S.haggle`), **Herbal Salves** (25; Injured 5% shorter, `injuryMs`), **Well-studied** (15; library every 22 hr). Tier II: **Expedition Journal** (150; one free event swap each expedition, `e.journalUsed`), **Advanced Travel** (135; Full Account +15 base Reefs; needs the Bigger Packs research first).
@@ -122,7 +122,7 @@ Kept small on purpose so the owner can give feedback:
 - Seneo facts live in the memory note `seneo-canon` (from the owner's Seneo.pdf). Known mismatch: the hall art puts the Lumino Palace dome on the shore, but it is on a small island east of the city.
 
 ## Standard wording (game and planner)
-- Opposite conditions (Tired/Energetic, Lucky/Unlucky, Ashamed/Cheerful) are worded as mirror images, in Tired's shape: "Each stack on anyone in the team makes an expedition 5% longer. Up to 3 stacks per character." / "...the next expedition 5% shorter." Same in the hover text (`condDesc`) and the Conditions page.
+- Opposite conditions (Tired/Energetic, Lucky/Unlucky, Ashamed/Cheerful) are worded as mirror images, in Tired's shape: "Each stack on anyone in the team makes an expedition 5% longer. Up to 3 stacks per character." / "...the next expedition 5% shorter." Same in the hover text (`condDesc`) and the Conditions page. Stat limits are worded as on items: "(up to 10)" for a gain, "(never below 1)" for a loss.
 - Effects: "{a} gains Tired.", "{t} gains Energetic.", "All characters gain Bonded." (not "1 stack of" or "becomes"; "Injured", not "Injury"). Capitalize Reefs, Alchemical Ingredients and condition names.
 - Story text calls the player's people "the team". Odds-bonus notes are verb phrases ("strikes at the bug's soft tissue"). Choice labels have no period.
 - Planner sources read like "Given by: Event (risky success)." for conditions and "Event, special; Shop (sometimes on the counter)" for items.
