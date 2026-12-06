@@ -555,7 +555,7 @@ function resolve(e, ev, i) {
     o = Object.assign({ ok: true }, ch.out);
     if (ch.need) hs = needHolders(team, ch.need, e) || [];
   }
-  // a character travelling alone cannot go missing
+  // a character traveling alone cannot go missing
   if (o.cond === 'missing' && e.team.length === 1) { delete o.cond; o.text = o.soloText || o.text; }
   if (o.perChar && o.reefs) o.reefs *= e.team.length;   // paid once for every character on the trip
   if (o.loseItem) { const lost = lostItem(e, ev); if (lost) { o.lost = lost; delete o.reefs; } }   // the reefs only apply when there is nothing to lose
@@ -1201,7 +1201,7 @@ function conditionGuide() {
       ['unlucky', `Each stack on anyone in the team takes ${pct(UNLUCKY_ODDS)} off the risky option of events. Up to ${MAX_STACKS} stacks per character.`, 'Ends at the start of a new day.'],
       ['ashamed', `-${ASHAMED_LOSS} Charisma (never below 1). Does not stack.`, 'Ends at the start of a new day.'],
       ['itching', `-${ITCH_LOSS} Charisma (never below 1).`, 'Lasts until a Bath House soak.'],
-      ['missing', 'Away and cannot be used. A character travelling alone never goes Missing.',
+      ['missing', 'Away and cannot be used. A character traveling alone never goes Missing.',
         `Comes back when another team finishes a ${rescuers} expedition. Surveys and Campaigns do not find anyone.${has('sketch') ? ' With your Sketched Map, each Missing character has a 15% chance to return after a Campaign.' : ''}`]
     ]],
     ['Helpful', [
@@ -1221,7 +1221,7 @@ function showConditions() {
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.65</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.66</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
@@ -1463,7 +1463,7 @@ function libraryHTML() {
 // a node: its name always, with a lock until it can be researched and a check once done
 function techNodeHTML(t, H2) {
   const done = !!S.tech[t.id], open = techOpen(t), r = 12;
-  const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<span class="lockico"></span>';
+  const face = done ? '<span class="tick"></span>' : open ? '<span class="gem"></span>' : '<svg class="lockico" viewBox="0 0 10 12" shape-rendering="crispEdges" aria-hidden="true"><path d="M3 5V3.5a2 2 0 0 1 4 0V5" fill="none" stroke="currentColor" stroke-width="1.4"/><rect x="1" y="5" width="8" height="6" fill="currentColor"/><rect x="4.4" y="7" width="1.2" height="2.2" fill="#2a2018"/></svg>';
   return `<button class="node${done ? ' done' : ''}${open ? '' : ' locked'}" data-node="${t.id}" style="left:${(t.x - r) / W * 100}%;top:${(t.y - r) / H2 * 100}%;width:${r * 2 / W * 100}%;height:${r * 2 / H2 * 100}%" aria-label="${esc(t.name)}${open ? '' : ' (locked)'}">${face}<span class="nlabel">${esc(t.name)}</span></button>`;
 }
 // The nodes that are showing, where they sit. A character's node appears once they are in the group; those that

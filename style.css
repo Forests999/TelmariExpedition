@@ -366,8 +366,7 @@ b.who-lukas { color: #8ad8d0; font-family: var(--pixel); }
 .nlabel { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 4px; white-space: nowrap; font-family: var(--pixel); font-size: 14px; color: var(--cream); background: #1d1610cc; padding: 2px 6px; pointer-events: none; }
 .node .gem { width: 36%; height: 36%; background: var(--amber); transform: rotate(45deg); }
 .node .tick { width: 38%; height: 20%; border-left: 3px solid #8fe0c4; border-bottom: 3px solid #8fe0c4; transform: rotate(-45deg) translate(1px, -2px); }
-.node .lockico { position: relative; width: 34%; height: 26%; margin-top: 16%; background: #8a7a64; }
-.node .lockico::before { content: ''; position: absolute; left: 18%; bottom: 100%; width: 64%; height: 90%; border: 3px solid #8a7a64; border-bottom: 0; border-radius: 40% 40% 0 0; box-sizing: border-box; }
+.node .lockico { width: 52%; height: auto; color: #8a7a64; }   /* a small SVG, so the shackle stays clear at any node size */
 /* on a small picture the node names get smaller and wrap, so neighbors do not overlap */
 .nlabel { white-space: normal; width: max-content; max-width: calc(var(--s, 2) * 90px); text-align: center; line-height: 1.15; font-size: clamp(11px, calc(var(--s, 2) * 7px), 14px); }
 .cost { font-family: var(--pixel); font-size: 13px; color: var(--muted); }

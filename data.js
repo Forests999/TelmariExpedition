@@ -1,6 +1,6 @@
 // ---------- data: everything that is content (characters, places, events, dialogue) ----------
 // Text marked PLACEHOLDER was invented for the prototype and is waiting for the owner's approval.
-// Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when travelling alone),
+// Tokens in event text: {a} = a team member picked for that event, {b} = the other one (or {a} again when traveling alone),
 // {t} = the team member whose tag a special option needs (falls back to {a}).
 
 const GROUP = 'The Wayfarers';   // PLACEHOLDER name of the adventuring group
@@ -692,7 +692,7 @@ const EVENTS = {
     choices: [
       { label: 'Enjoy the moment', out: { text: 'The team takes in the moment of peace and beauty before continuing onward.' } },
       { label: 'Investigate the animal',
-        risk: { tier: 'hard', mods: [],
+        risk: { tier: 'hard', mods: [{ need: 'Herbalist', add: 0.25, note: 'lures the animal out with the right blooms' }],
           ok:  { text: 'Upon closer inspection, the animal is revealed to be a jackalope, an antler-bearing rabbit that is not too uncommon in these parts. The team takes the chance to rest blissfully in the meadow, and picks a ripe cactus fruit on the way out.', item: 'Cactus Fruit', cond: 'energetic', who: 'all' },
           bad: { text: 'Something slipped out of {a}\'s pack while they crept into the meadow. It is long gone now.', loseItem: true, reefs: -2 } } },
       { label: 'Slay the animal', need: 'Highest Combat 4+', out: { text: 'The creature is a jackalope, and its paws are rumored to hold good luck. With a carefully planned ambush, {t} quickly captures and slays the beast.', item: 'Rabbit\'s Foot' } }
