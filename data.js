@@ -174,37 +174,39 @@ const SHOP_SLOTS = 3;   // how many goods are on the counter at once
 // needs = a Library research (a TECH id) that must be done first. needsUp = another upgrade that must be bought first.
 // Each tier has its own tab in the menu, and each tab lists its upgrades in alphabetical order. Tier III is empty for now.
 const UPGRADE_TIERS = ['I', 'II', 'III'];   // tier: 1, 2, 3
+// the headers inside each tier, in this order. group: one of these ids
+const UPGRADE_GROUPS = [['exp', 'Expeditions'], ['char', 'Characters'], ['base', 'Base']];
 // the Library research that opens each tier
 const TIER_TECH = { 1: 'advance', 2: 'tier2', 3: 'tier3' };
 const UPGRADES = [
-  { id: 'shelf', tier: 1, name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
-  { id: 'thumbs', tier: 1, name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 2 more Reefs each day.' },
-  { id: 'stall', tier: 1, name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
-  { id: 'axes', tier: 1, name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 3 more Reefs each collection.' },   // PLACEHOLDER cost
-  { id: 'cartography', tier: 1, name: 'Expanded Cartography', cost: 35, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
-  { id: 'pass', tier: 1, name: 'Membership Pass', cost: 35, text: 'The Bath House gives 1 more free soak each day.' },
-  { id: 'travel', tier: 1, name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
-  { id: 'haggler', tier: 1, name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
-  { id: 'salves', tier: 1, name: 'Herbal Salves', cost: 15, text: 'Injured wears off 5% sooner.' },
-  { id: 'studied', tier: 1, name: 'Well-studied', cost: 10, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
-  { id: 'journal', tier: 2, name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
-  { id: 'advtravel', tier: 2, name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
-  { id: 'snack', tier: 1, name: 'Snack Pack', cost: 15, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
-  { id: 'bookshelf', tier: 1, name: 'Bookshelf', cost: 80, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
-  { id: 'shrine', tier: 1, name: 'Shrine', cost: 30, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
-  { id: 'boots', tier: 1, name: 'All-terrain Boots', cost: 30, text: 'Survey expeditions take 20 s less.' },
-  { id: 'rations', tier: 1, name: 'Pack Rations', cost: 40, text: 'The team gains an extra satchel slot for food only.' },
-  { id: 'charm', tier: 1, name: 'Lucky Charm', cost: 40, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
-  { id: 'restock', tier: 1, name: 'Restock', cost: 20, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
-  { id: 'luckycatch', tier: 1, name: 'Lucky Catch', cost: 10, text: 'Each Fish has a 50% chance to sell for 2 Reefs.' },
-  { id: 'rarecatch', tier: 2, name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
-  { id: 'piles', tier: 1, name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
-  { id: 'excess', tier: 1, name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
-  { id: 'sketch', tier: 1, name: 'Sketched Map', cost: 10, text: 'After a Campaign, each Missing character has a 15% chance to return.' },
-  { id: 'ink', tier: 1, name: 'Extra Ink', cost: 75, needs: 'packs', text: 'A completed Full Account has a 50% chance to bring back a Lore Fragment.' },
-  { id: 'padding', tier: 1, name: 'Leather Padding', cost: 10, text: 'Each character has a 5% chance to avoid Injured when they would get it.' },
-  { id: 'tales', tier: 1, name: 'Merchant Tales', cost: 40, text: 'Campaigns have 1 more event.' },
-  { id: 'campsite', tier: 1, name: 'Campsite', cost: 30, text: 'Chronicle expeditions take 5 min less.' }
+  { id: 'shelf', tier: 1, group: 'base', name: 'Extra Shelf', cost: 20, text: 'Storage holds 1 more item.' },   // PLACEHOLDER name
+  { id: 'thumbs', tier: 1, group: 'char', name: 'Green Thumbs', cost: 10, text: 'Johr\'s Plant Seller gives 2 more Reefs each day.' },
+  { id: 'stall', tier: 1, group: 'base', name: 'Larger Stall', cost: 25, text: 'The Shop puts 1 more item on the counter each day.' },
+  { id: 'axes', tier: 1, group: 'base', name: 'Platinum Tipped Axes', cost: 30, needs: 'mine', text: 'The Cinnabar Mine pays 3 more Reefs each collection.' },   // PLACEHOLDER cost
+  { id: 'cartography', tier: 1, group: 'exp', name: 'Expanded Cartography', cost: 35, text: 'The first expedition each day takes 5 min less, which can make it instant.' },
+  { id: 'pass', tier: 1, group: 'base', name: 'Membership Pass', cost: 35, text: 'The Bath House gives 1 more free soak each day.' },
+  { id: 'travel', tier: 1, group: 'exp', name: 'Favored Travel', cost: 40, text: 'The Chronicle pays 5 more base Reefs.' },
+  { id: 'haggler', tier: 1, group: 'base', name: 'Haggler', cost: 15, text: 'The first item sold to the Shop each day pays 2 more Reefs.' },
+  { id: 'salves', tier: 1, group: 'base', name: 'Herbal Salves', cost: 15, text: 'Injured wears off 5% sooner.' },
+  { id: 'studied', tier: 1, group: 'base', name: 'Well-studied', cost: 10, text: 'The Library gives its Lore Fragment 2 hr sooner.' },
+  { id: 'journal', tier: 2, group: 'exp', name: 'Expedition Journal', cost: 100, text: 'Once each expedition, you can swap an event without a Crude Map.' },
+  { id: 'advtravel', tier: 2, group: 'exp', name: 'Advanced Travel', cost: 90, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
+  { id: 'snack', tier: 1, group: 'char', name: 'Snack Pack', cost: 15, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
+  { id: 'bookshelf', tier: 1, group: 'base', name: 'Bookshelf', cost: 80, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
+  { id: 'shrine', tier: 1, group: 'base', name: 'Shrine', cost: 30, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
+  { id: 'boots', tier: 1, group: 'exp', name: 'All-terrain Boots', cost: 30, text: 'Survey expeditions take 20 s less.' },
+  { id: 'rations', tier: 1, group: 'exp', name: 'Pack Rations', cost: 40, text: 'The team gains an extra satchel slot for food only.' },
+  { id: 'charm', tier: 1, group: 'char', name: 'Lucky Charm', cost: 40, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
+  { id: 'restock', tier: 1, group: 'base', name: 'Restock', cost: 20, text: 'Once each day, pay 5 Reefs to restock the Shop with 2 new goods.' },
+  { id: 'luckycatch', tier: 1, group: 'base', name: 'Lucky Catch', cost: 10, text: 'Each Fish has a 50% chance to sell for 2 Reefs.' },
+  { id: 'rarecatch', tier: 2, group: 'base', name: 'Rare Catch', cost: 50, text: 'Each Fish sold has a 25% chance to also give 5 Alchemical Ingredients.' },
+  { id: 'piles', tier: 1, group: 'base', name: 'Bigger Piles', cost: 40, needs: 'mine', text: 'The Cinnabar Mine can store 1 more collection.' },
+  { id: 'excess', tier: 1, group: 'base', name: 'Excess Materials', cost: 60, text: 'The Alchemy Lab collection gives 2 more Alchemical Ingredients.' },
+  { id: 'sketch', tier: 1, group: 'exp', name: 'Sketched Map', cost: 10, text: 'After a Campaign, each Missing character has a 15% chance to return.' },
+  { id: 'ink', tier: 1, group: 'exp', name: 'Extra Ink', cost: 75, needs: 'packs', text: 'A completed Full Account has a 50% chance to bring back a Lore Fragment.' },
+  { id: 'padding', tier: 1, group: 'exp', name: 'Leather Padding', cost: 10, text: 'Each character has a 5% chance to avoid Injured when they would get it.' },
+  { id: 'tales', tier: 1, group: 'exp', name: 'Merchant Tales', cost: 40, text: 'Campaigns have 1 more event.' },
+  { id: 'campsite', tier: 1, group: 'exp', name: 'Campsite', cost: 30, text: 'Chronicle expeditions take 5 min less.' }
 ];
 
 // ---- Locations ----
