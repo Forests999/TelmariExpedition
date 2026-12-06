@@ -65,7 +65,7 @@ const CHARACTERS = {
     tags: { race: 'Umbral Human', origin: [], occupation: 'Miner' },
     stats: { stamina: 6, intelligence: 3, combat: 4, charisma: 1 },
     bio: 'Coreek was a nomad of the dark, Umbral Side of the world, never having a place to call home. After a disaster on the ice killed her family, Coreek traveled sunwards, hoping for a fresh start. She was eventually recruited by the Kingdom of Chol, utilizing her ability to work in dark conditions to mine vein amber for the Amber Mages. After some time, she realized she was being exploited and underpaid. Fleeing the amber mines, Coreek found herself in Seneo, wishing for a more fulfilling job.',
-    ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any negative condition she would gain.' },
+    ability: { name: 'Resilient Traveler', text: 'Coreek has a 50% chance to ignore any harmful condition she would gain.' },
     ability2: { tech: 'soloist', name: 'Soloist', cost: 3, text: 'When Coreek goes on an expedition alone, it takes half the time, with half the base Reefs (rounded down) and half the events (rounded up).' },
     look: 'Wears rusty orange and brown clothes, her head shaven short, and carries a wooden staff.',
     floor: 1
@@ -156,9 +156,9 @@ const ITEMS = {
 // ---- The Alchemy Lab: what the player can craft (more will come later). ing = Alchemical Ingredients, reefs = Reefs ----
 // items = storage items a recipe also uses up (name one twice to use two), tech = a Library research needed first. A recipe is not shown until unlocked; the shown ones are centered, in two rows if there are more than 4.
 const CRAFTS = [
-  { name: 'Vigor', ing: 3 },
+  { name: 'Vigor', ing: 2 },
   { name: 'Acidic Concoction', ing: 4 },
-  { name: 'Herbal Remedy', ing: 15, reefs: 5 },
+  { name: 'Herbal Remedy', ing: 15, reefs: 2 },
   { name: 'Hardiness', ing: 20, reefs: 5 },
   { name: 'Mystic Charm', ing: 20, reefs: 10 },
   { name: 'Fin Transmutation', ing: 10, items: ['Fish'] },
@@ -193,7 +193,7 @@ const UPGRADES = [
   { id: 'advtravel', tier: 2, group: 'exp', name: 'Advanced Travel', cost: 135, needs: 'packs', text: 'The Full Account pays 15 more base Reefs.' },
   { id: 'snack', tier: 1, group: 'char', name: 'Snack Pack', cost: 25, needs: 'lukas', text: 'Lukas gains +1 Stamina (up to 10).' },
   { id: 'bookshelf', tier: 1, group: 'base', name: 'Bookshelf', cost: 120, text: 'A shelf outside storage holds up to 2 Lore Fragments.' },
-  { id: 'shrine', tier: 1, group: 'base', name: 'Shrine', cost: 45, text: 'At the start of each day, one random character from the Syana Empire gains Inspired.' },
+  { id: 'shrine', tier: 1, group: 'base', name: 'Shrine', cost: 45, text: 'At the start of each day, one random character from the Syana Empire gains Lucky.' },
   { id: 'boots', tier: 1, group: 'exp', name: 'All-terrain Boots', cost: 45, text: 'Survey expeditions take 20 s less.' },
   { id: 'rations', tier: 1, group: 'exp', name: 'Pack Rations', cost: 60, text: 'The team gains an extra satchel slot for food only.' },
   { id: 'charm', tier: 1, group: 'char', name: 'Lucky Charm', cost: 60, needs: 'lukas', text: 'Adds to Lukas\' ability: the first event of each expedition he is on has 5% better odds.' },
@@ -342,7 +342,7 @@ const EVENTS = {
       { label: 'Walk around it', out: { text: 'Though it takes extra time, the team finds a way around the shadow. The long detour wears on {a}.', cond: 'tired' } },
       { label: 'Walk through it',
         risk: { tier: 'difficult', mods: [{ need: 'Umbral Human', add: 0.3, note: 'withstands the tundra-like conditions' }],
-          ok:  { text: 'The land is successfully traversed, and {a} comes out the far side emboldened.', cond: 'inspired' },
+          ok:  { text: 'The land is successfully traversed, and {a} comes out the far side feeling that fortune is with them.', cond: 'lucky' },
           bad: { text: 'The frigid conditions get to {a}, as frostbite covers their exposed skin.', cond: 'injured' } } },
       { label: 'Chart a safe way along the edge', need: 'Cartographer Intelligence 5+', out: { text: '{t} reads the slope and the low sun, and picks a line where the cold is mild and the footing is sure. The route is worth keeping, so {t} sketches it on the way.', item: 'Crude Map' } }
     ]
@@ -438,7 +438,7 @@ const EVENTS = {
       { label: 'Return the greeting', out: { text: 'The team waves back and carries on.' } },
       { label: 'Share a meal and trade news',
         risk: { tier: 'hard', mods: [{ need: 'Average Charisma 4+', add: 0.2, note: 'can keep the talk flowing' }],
-          ok:  { text: 'The talk is lively, and {a} walks away full of ideas for the road.', cond: 'inspired' },
+          ok:  { text: 'The talk is lively, and {a} walks away with a traveler\'s good-luck wish for the road.', cond: 'lucky' },
           bad: { text: 'The meal turns into a game of dice, and the traveler is much better at it than they let on.', reefs: -3 } } },
       { label: 'Compare routes', need: 'Cartographer', out: { text: '{t} lays the routes side by side with the traveler and spots a shortcut neither had seen.', extra: true } }
     ]
@@ -538,7 +538,7 @@ const EVENTS = {
         risk: { tier: 'difficult', mods: [{ need: 'Highest Intelligence 5+', add: 0.15, note: 'can tell which offerings were long forgotten' }],
           ok:  { text: 'Beneath the dust lies a violet and white stone, left long ago. Nothing stirs as {a} lifts it free.', item: 'Rare Mineral' },
           bad: { text: 'As {a} touches the offerings, the air turns heavy and cold. Something has taken notice.', cond: 'cursed' } } },
-      { label: 'Read the worn inscriptions', need: 'Intelligence 8+', out: { text: '{t} traces the old words and pieces together a prayer for balance between chaos and order, then copies it down with care.', item: 'Lore Fragment', cond: 'inspired', who: 't' } }
+      { label: 'Read the worn inscriptions', need: 'Intelligence 8+', out: { text: '{t} traces the old words and pieces together a prayer for balance between chaos and order, then copies it down with care. Fortune seems to turn in their favor.', item: 'Lore Fragment', cond: 'lucky', who: 't' } }
     ]
   },
   mijinee_tree: {
@@ -957,7 +957,7 @@ const EVENTS = {
       { label: 'Strike while it rests',
         risk: { tier: 'extreme', mods: [{ need: 'Combat 6+', add: 0.2, note: 'blocks the mouth of the den' }, { need: 'Combat 8+', add: 0.3, note: 'strikes the first blow where the hide is thin' }],
           ok:  { text: 'The lurker never fully rises. Among the torn packs lies the pay of many unlucky travelers.', reefs: 5, item: 'Trophy' },
-          bad: { text: 'The lurker is awake before the first step lands. The team flees bleeding, dropping Reefs behind them.', reefs: -8, cond: 'injured', who: 'all' } } },
+          bad: { text: 'The lurker is awake before the first step lands. The team flees bleeding, dropping Reefs behind them.', reefs: -8, cond: 'injured', who: 'all', times: 2 } } },
       { label: 'Bring down the den mouth', need: 'Alchemist holding Blasting Brew (used up)', out: { text: '{t} gathers up what lies near the entrance, then throws the Blasting Brew. The cliff folds over the den, and the lurker with it.', reefs: 5 } }
     ]
   },

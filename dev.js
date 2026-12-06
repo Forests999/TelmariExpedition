@@ -38,6 +38,7 @@ if (DEV) (function () {
     const e = makeExp(team, 'short', 1, carry, undefined, true);
     const roll = dv.force === 'win' ? 0 : dv.force === 'lose' ? 0.9999 : Math.random();
     const ev = { id: dv.ev, roll, a: team[Math.floor(Math.random() * team.length)], c: null };
+    if (dv.force !== 'random') ev.roll2 = roll;
     e.team = team;   // makeExp leaves out characters not yet unlocked; a test keeps them
     e.devTest = true; e.talk = []; e.bonus = e.bonus || [];
     e.end = [ev]; e.start = now() - e.dur - 1; e.done = true;
@@ -86,7 +87,7 @@ if (DEV) (function () {
   function newDay() {
     S.daily = ''; S.shop = { day: '', stock: (S.shop && S.shop.stock) || [], sold: [] };
     S.bath = { day: '', n: 0 }; S.net = { day: '', n: 0 }; S.restock = ''; if (S.contract) S.contract.day = ''; S.hardy = {}; S.tonic = {}; S.fin = {}; S.haggle = ''; S.firstTrip = ''; S.herb = ''; S.finds = { day: '', n: 0 };
-    for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; delete S.cond[id].cursed; delete S.cond[id].unlucky; if (S.cond[id].n) delete S.cond[id].n.tired; }
+    for (const id in S.cond) { delete S.cond[id].tired; delete S.cond[id].ashamed; delete S.cond[id].cheered; delete S.cond[id].cursed; delete S.cond[id].unlucky; delete S.cond[id].lucky; if (S.cond[id].n) delete S.cond[id].n.tired; }
     S.visit = { day: '', who: null };
     dailyBonus(); ensureVisitor(); ensureShop();
     done('A new day: shop restocked, bath, net and Hardy reset, Tired, Ashamed, Cursed and Unlucky gone.');

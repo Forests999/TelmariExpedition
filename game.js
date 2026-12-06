@@ -110,6 +110,7 @@ function load() {
         s.store = store.concat('Crude Map').slice(0, STORE_BASE); s.pend = []; delete s.items; s.exp = null; s.v = 3;
       }
       if (!s.cnames) renameEnergetic(s);
+      renameLucky(s);
       if ((s.up || {}).packs) { s.tech = Object.assign({}, s.tech, { packs: true }); delete s.up.packs; }   // Bigger Packs was an upgrade before it moved to the Library
       const out = Object.assign(fresh(), s, { cnames: 1 }), ren = n => n === 'Map Fragment' ? 'Crude Map' : n;   // Map Fragment was renamed Crude Map
       out.store = out.store.map(ren); out.pend = out.pend.map(ren);
@@ -128,6 +129,12 @@ function renameEnergetic(s) {
   for (const id in (s.cond || {})) { const c = s.cond[id]; if (c.inspired) { c.energetic = c.inspired; delete c.inspired; } }
   for (const ev of ((s.exp || {}).end || [])) if (ev.res && ev.res.cond === 'inspired') ev.res.cond = 'energetic';
   for (const c of ((s.last || {}).conds || [])) if (c.cond === 'inspired') c.cond = 'energetic';
+}
+// Inspired became Lucky (stacking odds that last until a new day), so older saves are converted
+function renameLucky(s) {
+  for (const id in (s.cond || {})) { const c = s.cond[id]; if (c.inspired) { c.lucky = nextMidnight(); c.n = Object.assign(c.n || {}, { lucky: 1 }); delete c.inspired; } }
+  for (const ev of ((s.exp || {}).end || [])) if (ev.res && ev.res.cond === 'inspired') ev.res.cond = 'lucky';
+  for (const c of ((s.last || {}).conds || [])) if (c.cond === 'inspired') c.cond = 'lucky';
 }
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { } }
 let S = load();
@@ -174,24 +181,24 @@ function statusText(id) {
   return 'Ready';
 }
 // ---- conditions ----
-// S.cond[id] = { injured|poisoned: when it ends, tired|ashamed|cheered|cursed|unlucky: until midnight,
-//                energetic|inspired|bonded|itching|missing: FOREVER until something removes it, n: { tired: stacks, injured: stacks } }
+// S.cond[id] = { injured|poisoned: when it ends, tired|ashamed|cheered|cursed|unlucky|lucky: until midnight,
+//                energetic|bonded|itching|missing: FOREVER until something removes it, n: { condition: stacks, for those in STACKING } }
 // A condition (or a day-long potion) that a character has while on an expedition lasts until that expedition ends.
 const FOREVER = 8e15;
 for (const id in S.cond) if (S.cond[id].cursed >= FOREVER) S.cond[id].cursed = nextMidnight();   // curses used to last until removed
 const INJURY_MS = 60 * 60000;  // Injured: cannot go on an expedition. Each stack adds this much recovery time
 const injuryMs = () => INJURY_MS * (has('salves') ? 0.95 : 1);   // Herbal Salves: 5% sooner
-const MAX_STACKS = 3;          // most stacks of Injured, Energetic or Unlucky one character can have
+const MAX_STACKS = 3;          // most stacks of Injured, Energetic, Lucky or Unlucky one character can have
 const MAX_TIRED = 3;           // most stacks of Tired one character can have
-const STACKING = ['tired', 'injured', 'energetic', 'unlucky'];
+const STACKING = ['tired', 'injured', 'energetic', 'unlucky', 'lucky'];
 const TIRED_STEP = 0.05;       // each Tired stack (on anyone on the team) makes an expedition 5% longer
 const ENERGY_STEP = 0.05;      // each Energetic stack on the team makes the next expedition 5% shorter
-const INSPIRED_ODDS = 0.10;    // each Inspired character on the team adds this to the risky option of the next event
-const BONDED_ODDS = 0.03;      // each Bonded character on the team adds this to the risky option of every event until the expedition ends
+const LUCKY_ODDS = 0.03;       // each Lucky stack on the team adds this to the risky option
+const BONDED_NEEDED = 2;       // Bonded characters needed on a team for a second wind (one retry of a failed risky option each expedition)
 const CHEER_CHARISMA = 1;      // Cheerful: +1 Charisma (up to 10) until the day ends
 const ITCH_LOSS = 1;           // Itching: lose this much Charisma (never below 1) until a soak in the Bath House
 // conditions an event gives the moment the choice is made, so they count for the events still to come on that trip
-const NOW_CONDS = ['inspired', 'bonded', 'cheered', 'poisoned', 'cursed', 'unlucky'];
+const NOW_CONDS = ['lucky', 'bonded', 'cheered', 'poisoned', 'cursed', 'unlucky'];
 const POISON_LOSS = 2;        // Poisoned: lose this much Combat (never below 1)
 const UNLUCKY_ODDS = 0.03;    // each Unlucky stack on the team takes this off the risky option
 const ASHAMED_LOSS = 2;       // Ashamed: lose this much Charisma (never below 1)
@@ -215,7 +222,7 @@ const CONDS = {
   poisoned: { name: 'Poisoned', cls: 'c-poisoned' },
   ashamed: { name: 'Ashamed', cls: 'c-ashamed' },
   energetic: { name: 'Energetic', cls: 'c-energetic', good: true },
-  inspired: { name: 'Inspired', cls: 'c-inspired', good: true },
+  lucky: { name: 'Lucky', cls: 'c-inspired', good: true },
   bonded: { name: 'Bonded', cls: 'c-inspired', good: true },
   cheered: { name: 'Cheerful', cls: 'c-energetic', good: true },   // PLACEHOLDER name
   itching: { name: 'Itching', cls: 'c-ashamed' },
@@ -223,7 +230,7 @@ const CONDS = {
   unlucky: { name: 'Unlucky', cls: 'c-unlucky' },
   missing: { name: 'Missing', cls: 'c-missing' },
 };
-const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'unlucky', 'ashamed', 'itching', 'tired', 'energetic', 'inspired', 'bonded', 'cheered'];
+const COND_ORDER = ['missing', 'injured', 'poisoned', 'cursed', 'unlucky', 'ashamed', 'itching', 'tired', 'energetic', 'lucky', 'bonded', 'cheered'];
 function condDesc(id, k) {
   return {
     tired: `Each completed expedition other than a Survey makes a character Tired (up to ${MAX_TIRED} stacks). Every Tired stack on the team makes an expedition ${Math.round(TIRED_STEP * 100)}% longer. Wears off at the start of a new day.`,
@@ -231,8 +238,8 @@ function condDesc(id, k) {
     poisoned: `Loses ${POISON_LOSS} Combat (never below 1). Wears off after ${poisonMs(id) / 60000} min (based on Stamina).`,
     ashamed: `Loses ${ASHAMED_LOSS} Charisma (never below 1). Wears off at the start of a new day.`,
     energetic: `Each stack makes the next expedition this character goes on take ${Math.round(ENERGY_STEP * 100)}% less time (up to ${MAX_STACKS} stacks). Every Energetic stack on the team adds to this. All used up when the expedition sets out.`,
-    inspired: `Adds ${Math.round(INSPIRED_ODDS * 100)}% to the risky option of the next event. Every Inspired character on the team adds to this. Used up by that event, whatever is chosen.`,
-    bonded: `Adds ${Math.round(BONDED_ODDS * 100)}% to the risky option of every event on an expedition. Every Bonded character on the team adds to this. Wears off when the expedition ends. Gained at the last event, it lasts through the next expedition.`,
+    lucky: `+${Math.round(LUCKY_ODDS * 100)}% to the risky option of events for each stack (up to ${MAX_STACKS} stacks). Every Lucky stack on the team adds to this. Wears off at the start of a new day.`,
+    bonded: `With ${BONDED_NEEDED} or more Bonded characters on a team, the first failed risky option of the expedition is tried once more. Wears off when the expedition ends. Gained at the last event, it lasts through the next expedition.`,
     cheered: `+${CHEER_CHARISMA} Charisma (up to 10). Wears off at the start of a new day. Does not stack.`,
     itching: `Loses ${ITCH_LOSS} Charisma (never below 1) until a soak in the Bath House.`,
     cursed: 'Tags give no benefit, and the top item carried has no effect. Some events also hurt the Cursed. Wears off at the start of a new day.',
@@ -290,24 +297,24 @@ function effStat(id, k) {
   const loss = (c.ashamed ? ASHAMED_LOSS : 0) + (c.itching ? ITCH_LOSS : 0) + (held.includes(CHARM) ? CHARM_LOSS : 0);
   return loss ? Math.max(1, v - loss) : v;
 }
-function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
+function condTime(k, ms) { return ms >= FOREVER ? '' : ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky', 'lucky'].includes(k) ? ' · until tomorrow' : ' · ' + fmt(ms); }
 function condsHTML(id, brief) {
   const c = conds(id), awayNow = S.exp && S.exp.team.includes(id);
-  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' The stack from Burst of Energy is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow || (brief && ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky'].includes(k)) ? '' : condTime(k, c[k])}</i>`; }).join('')
+  return Object.keys(c).map(k => { const n = stacks(id, k); return `<i class="cond ${CONDS[k].cls}" tabindex="0" data-tip="${esc(condDesc(id, k) + (k === 'energetic' && id === 'ashala' && learned('burst') ? ' The stack from Burst of Energy is not used up.' : ''))}">${CONDS[k].name}${n > 1 ? ' ×' + n : ''}${awayNow || (brief && ['tired', 'ashamed', 'cheered', 'cursed', 'unlucky', 'lucky'].includes(k)) ? '' : condTime(k, c[k])}</i>`; }).join('')
     + (hasTonic(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('+' + TONIC_STAMINA + ' Stamina and +' + TONIC_COMBAT + ' Combat (up to 10). Wears off at the start of a new day. Does not stack.')}">Hardiness${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '')
     + (hasFin(id) ? `<i class="cond c-energetic" tabindex="0" data-tip="${esc('Has the Anphian tag as well as their own race. Wears off at the start of a new day.')}">Fin Transmutation${awayNow || brief ? '' : ' · until tomorrow'}</i>` : '');
 }
 function giveCond(id, kind) {
   const c = S.cond[id] = S.cond[id] || {}; c.n = c.n || {};
-  // Unlucky that is only still going because of an expedition counts too, so a new stack adds to it
-  const active = (c[kind] || 0) > now() || (kind === 'unlucky' && onTrip(id) && !!conds(id).unlucky);
+  // Lucky or Unlucky that is only still going because of an expedition counts too, so a new stack adds to it
+  const active = (c[kind] || 0) > now() || ((kind === 'unlucky' || kind === 'lucky') && onTrip(id) && !!conds(id)[kind]);
   if (kind === 'tired') { c.n.tired = active ? Math.min(MAX_TIRED, (c.n.tired || 1) + 1) : 1; c.tired = nextMidnight(); }
   else if (kind === 'injured') { c.n.injured = active ? Math.min(MAX_STACKS, (c.n.injured || 1) + 1) : 1; c.injured = Math.min(now() + MAX_STACKS * injuryMs(), (active ? c.injured : now()) + injuryMs()); }
   else if (kind === 'poisoned') c.poisoned = now() + poisonMs(id);
-  else if (kind === 'unlucky') { c.n.unlucky = active ? Math.min(MAX_STACKS, (c.n.unlucky || 1) + 1) : 1; c.unlucky = nextMidnight(); }
+  else if (kind === 'unlucky' || kind === 'lucky') { c.n[kind] = active ? Math.min(MAX_STACKS, (c.n[kind] || 1) + 1) : 1; c[kind] = nextMidnight(); }
   else if (kind === 'energetic') { c.n.energetic = active ? Math.min(MAX_STACKS, (c.n.energetic || 1) + 1) : 1; c.energetic = FOREVER; }
   else if (['ashamed', 'cheered', 'cursed'].includes(kind)) c[kind] = nextMidnight();
-  else c[kind] = FOREVER;   // inspired, bonded, itching, missing
+  else c[kind] = FOREVER;   // bonded, itching, missing
 }
 // how much longer (+) or shorter (-) a team makes a trip, as a fraction: Tired stacks add, Energetic characters subtract
 function timeFactor(team) {
@@ -510,10 +517,8 @@ function riskInfo(ch, team, e, ev) {
   }
   // each character holding a Mystic Charm adds to the odds
   for (const id of (e || S.exp).team) if (activeHeld(e || S.exp, id).includes(CHARM)) { chance += CHARM_ODDS; active.push({ add: CHARM_ODDS, need: CHARM, note: 'alters ' + CHARACTERS[id].short + "'s luck" }); }
-  // Inspired characters add to the next event's odds. It is not a tag, so the whole trip team counts (Cursed or not).
-  for (const id of (e || S.exp).team) if (conds(id).inspired) { chance += INSPIRED_ODDS; active.push({ add: INSPIRED_ODDS, need: 'Inspired', note: CHARACTERS[id].short + ' is fired up' }); }
-  // Bonded characters add to every event of the expedition (not a tag either)
-  for (const id of (e || S.exp).team) if (conds(id).bonded) { chance += BONDED_ODDS; active.push({ add: BONDED_ODDS, need: 'Bonded', note: CHARACTERS[id].short + ' is in step' }); }
+  // each Lucky stack adds some. It is not a tag, so the whole trip team counts (Cursed or not).
+  for (const id of (e || S.exp).team) { const n = stacks(id, 'lucky'); if (n) { chance += LUCKY_ODDS * n; active.push({ add: LUCKY_ODDS * n, need: n > 1 ? 'Lucky ×' + n : 'Lucky', note: CHARACTERS[id].short + ' has fortune on their side' }); } }
   // each Unlucky character takes some off
   for (const id of (e || S.exp).team) { const n = stacks(id, 'unlucky'); if (n) { chance -= UNLUCKY_ODDS * n; active.push({ add: -UNLUCKY_ODDS * n, need: n > 1 ? 'Unlucky ×' + n : 'Unlucky', note: CHARACTERS[id].short + ' is having no luck' }); } }
   // Lucky Charm: Lukas helps with the first event of the expedition
@@ -530,15 +535,20 @@ const resists = (id, cond) => !!CONDS[cond] && !CONDS[cond].good && (CHARACTERS[
 // ---- Ulnora's Amber Mage: Alchemical Ingredients spent on an event add to its risky option (once per event) ----
 const AMBER_COST = 5, AMBER_ODDS = 0.10;
 const amberHere = e => e.team.some(id => (CHARACTERS[id].ability || {}).name === 'Amber Mage');
+// ---- Bonded: a second wind, once each expedition ----
+const windReady = e => !e.winded && e.team.filter(id => conds(id).bonded).length >= BONDED_NEEDED;
 // Work out what choice i leads to. Called once, before the choice is recorded (so an item it uses up still counts),
 // and the answer is stored on the event: nothing that changes later can alter it.
 //   {t} and {u} = the characters that met the requirement, or (risky) the ones who earned its active bonuses; the rest fall back to {a}, then the others
 //   targets = who gets the condition: everyone ('all'), the first two named ('tu'), the first named ('t'), or {a}
 function resolve(e, ev, i) {
   const team = tagTeam(e), ch = eventOf(ev).choices[i];
-  let o, hs = [];
+  let o, hs = [], wind = false;
   if (ch.risk) {
-    const ri = riskInfo(ch, team, e, ev), ok = ev.roll < ri.chance;
+    const ri = riskInfo(ch, team, e, ev);
+    let ok = ev.roll < ri.chance;
+    // a Bonded team tries a failed risky option once more (ev.roll2 is only set by dev mode's forced rolls)
+    if (!ok && windReady(e)) { wind = true; ok = (ev.roll2 !== undefined ? ev.roll2 : Math.random()) < ri.chance; }
     o = Object.assign({ ok }, ok ? ch.risk.ok : ch.risk.bad); hs = ri.tags;
   } else {
     o = Object.assign({ ok: true }, ch.out);
@@ -563,6 +573,7 @@ function resolve(e, ev, i) {
   const targets = (!o.cond ? [] : o.who === 'all' ? e.team.slice() : o.who === 'tu' ? order.slice(0, 2) : o.who === 't' ? [order[0]] : [ev.a]).filter(id => !shrugs(id, o.cond));
   // nobody ends up Missing (a Sun Compass): tell it the way a lone traveler's story goes, which ends with them back
   if (o.cond === 'missing' && !targets.length && o.soloText) text = fill(o.soloText);
+  if (wind) text = 'At first it goes wrong, but the team pulls together and tries again. ' + text;
   // some events hurt anyone who is Cursed (including a curse picked up earlier on this expedition)
   let hurt = [], more = '';
   const CH = eventOf(ev).cursedHurt;
@@ -573,7 +584,7 @@ function resolve(e, ev, i) {
   // a Blue Pear is traded away when the third option is chosen
   const pear = i === 2 && usable(e, 'Blue Pear') > 0;
   if (pear) o.reefs = (o.reefs || 0) + PEAR_PAY;
-  return { pear, hurt, shrugged, amber: i === 1 && ev.amber ? AMBER_COST : 0,lead: o.lead, ok: o.ok, text: text + more, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
+  return { wind, times: o.times, pear, hurt, shrugged, amber: i === 1 && ev.amber ? AMBER_COST : 0,lead: o.lead, ok: o.ok, text: text + more, reefs: o.reefs, ing: o.ing, item: o.item, cond: o.cond, targets, extra: o.extra, noTired: o.noTired, lost: o.lost, recruit: o.recruit };
 }
 function chooseEvent(ev, i) {
   const e = S.exp; if (!e || ev.c !== null) return;
@@ -581,6 +592,7 @@ function chooseEvent(ev, i) {
   // the Alchemical Ingredients set aside for Amber Mage are only spent if the risky option is taken
   if (ev.amber) ev.amber = i === 1 && S.ing >= AMBER_COST;
   ev.res = resolve(e, ev, i);
+  if (ev.res.wind) e.winded = true;
   // Conservation: anything this choice uses up or takes may stay with Ronan
   const spent = [], need = eventOf(ev).choices[i].need;
   if (need) for (const p of parseReq(need)) if (p.used && (p.kind === 'item' || p.kind === 'holding')) spent.push(p.item);
@@ -590,8 +602,7 @@ function chooseEvent(ev, i) {
   ev.c = i;
   if (kept.length) { ev.saved = (ev.saved || []).concat(kept.filter(n => spent.includes(n))); ev.res.kept = kept; }
   S.ing -= ev.res.amber;
-  // Inspired lasts for one event: this one uses it up. One given by this result counts at once, for the events after
-  for (const id of e.team) if (S.cond[id]) delete S.cond[id].inspired;
+  // some conditions count at once, for the events after this one
   if (NOW_CONDS.includes(ev.res.cond)) {
     ev.res.before = {};   // how they were, in case Ulnora's Ward cancels this
     for (const id of ev.res.targets) { ev.res.before[id] = JSON.parse(JSON.stringify(S.cond[id] || {})); giveCond(id, ev.res.cond); }
@@ -679,7 +690,8 @@ function lootText(o) {
   if (o.item) bits.push(`${icon(o.item)}+1 ${o.item}`);
   if (o.lost) bits.push(`${icon(o.lost)}-1 ${o.lost}`);
   if (o.pear) bits.push(`${icon('Blue Pear')}-1 Blue Pear (traded)`);
-  if (o.cond && (!o.targets || o.targets.length)) bits.push(`${icon('rest')}${CONDS[o.cond].name}`);
+  if (o.cond && (!o.targets || o.targets.length)) bits.push(`${icon('rest')}${CONDS[o.cond].name}${o.times > 1 ? ' ×' + o.times : ''}`);
+  if (o.wind) bits.push(`${icon('rest')}Second wind (Bonded): tried once more`);
   for (const s of o.shrugged || []) bits.push(`${icon('rest')}${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name} (${s.by || 'Resilient Traveler'})`);
   if (o.amber) bits.push(`${icon('ingredients')}-${o.amber} Alchemical Ingredients (Amber Mage)`);
   if (o.hurt && o.hurt.length) bits.push(`${icon('rest')}Injured (Cursed): ${names(o.hurt)}`);
@@ -701,8 +713,9 @@ function tally(e) {
     T.ing += o.ing || 0;
     if (o.item) T.items[o.item] = (T.items[o.item] || 0) + 1;
     if (o.noTired) T.noTired = true;
-    if (o.cond) for (const id of o.targets) T.conds.push({ id, cond: o.cond });
-    for (const id of o.hurt || []) T.conds.push({ id, cond: 'injured' });
+    const from = e.end.indexOf(ev);
+    if (o.cond) for (const id of o.targets) for (let n = 0; n < (o.times || 1); n++) T.conds.push({ id, cond: o.cond, from });
+    for (const id of o.hurt || []) T.conds.push({ id, cond: 'injured', from });
   }
   return T;
 }
@@ -750,10 +763,13 @@ function finishTrip() {
   const e = S.exp; if (!e) return;
   const len = lengthOf(e), dif = diffOf(e), T = tally(e);
   // Yann's Hardy: the first time each day he would be Injured, he is not
-  const hardy = [];
+  // (every stack from that one event is shrugged off)
+  const hardy = [], spared = {};
   T.conds = T.conds.filter(c => {
-    if (c.cond !== 'injured' || (CHARACTERS[c.id].ability || {}).name !== 'Hardy' || S.hardy[c.id] === todayKey()) return true;
-    S.hardy[c.id] = todayKey(); hardy.push(c.id); return false;
+    if (c.cond !== 'injured' || (CHARACTERS[c.id].ability || {}).name !== 'Hardy') return true;
+    if (spared[c.id] === c.from) return false;
+    if (S.hardy[c.id] === todayKey()) return true;
+    S.hardy[c.id] = todayKey(); spared[c.id] = c.from; hardy.push(c.id); return false;
   });
 
   // base pay = what the team earns if nobody ever chooses (see basePay); choices add or remove whole reefs, so it can be lost too
@@ -902,6 +918,7 @@ function openEvent(ev, idx) {
     <p class="story">${esc(E.text)}</p>
     <div class="choices">${btns}</div>
     ${cursedNow.length ? `<p class="hint bad">${names(cursedNow)} ${cursedNow.length > 1 ? 'are' : 'is'} Cursed: no benefit from tags, and the top item carried has no effect.</p>` : ''}
+    ${windReady(e) && risky.risk ? '<p class="hint good">Second wind: if the risky option fails, the Bonded team tries once more.</p>' : ''}
     ${extras ? `<div class="extras">${extras}</div>` : ''}`, 'event', true);
   for (const b of document.querySelectorAll('.choice:not(:disabled)')) b.onclick = () => { chooseEvent(ev, +b.dataset.i); showResult(ev); };
   if ($('amberBtn')) $('amberBtn').onclick = () => { ev.amber = !ev.amber; save(); openEvent(ev, idx); };
@@ -926,7 +943,10 @@ function showReport(rep) {
   const rows = [`<li>${icon('reefs')}<b>+${rep.reefs} ${rep.reefs === 1 ? 'Reef' : 'Reefs'}</b> <small>${rep.base} base pay${rep.evReefs ? `, ${rep.evReefs > 0 ? '+' : '-'}${Math.abs(rep.evReefs)} from choices` : ''}</small></li>`];
   if (rep.ing) rows.push(`<li>${icon('ingredients')}<b>+${rep.ing} Alchemical Ingredients</b>${rep.harvest ? ` <small>${rep.harvest} from ${names(rep.harvesters)}'s Harvester</small>` : ''}</li>`);
   for (const id of rep.joined || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} has joined ${GROUP}!</b> <small>Ready at the home base.</small></li>`);
-  for (const c of rep.conds) rows.push(`<li${CONDS[c.cond].good ? '' : ' class="bad"'}>${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
+  // one line for each character and condition, with a count when there is more than one stack
+  const listed = {};
+  for (const c of rep.conds) { const k = c.id + ':' + c.cond; listed[k] = listed[k] || { id: c.id, cond: c.cond, n: 0 }; listed[k].n++; }
+  for (const c of Object.values(listed)) rows.push(`<li${CONDS[c.cond].good ? '' : ' class="bad"'}>${icon('rest')}<b>${CHARACTERS[c.id].short} is ${CONDS[c.cond].name}${c.n > 1 ? ' ×' + c.n : ''}</b> <small>${esc(condDesc(c.id, c.cond))}</small></li>`);
   for (const s of rep.shrugged || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[s.id].short} ignored ${CONDS[s.cond].name}</b> <small>${s.by || 'Resilient Traveler'}</small></li>`);
   if (rep.amber) rows.push(`<li>${icon('ingredients')}<b>${ingText(rep.amber)} spent</b> <small>Amber Mage</small></li>`);
   for (const id of rep.hardy || []) rows.push(`<li>${icon('rest')}<b>${CHARACTERS[id].short} shrugged off an injury</b> <small>Hardy: the first injury each day does not stick.</small></li>`);
@@ -1185,22 +1205,22 @@ function conditionGuide() {
     ]],
     ['Helpful', [
       ['energetic', `The next expedition takes ${pct(ENERGY_STEP)} less time, for each Energetic stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks are used up when the expedition sets out.'],
-      ['inspired', `+${pct(INSPIRED_ODDS)} to the risky option of the next event, for each Inspired character on the team.`, 'Used up by that event, whichever option you choose.'],
-      ['bonded', `+${pct(BONDED_ODDS)} to the risky option of every event, for each Bonded character on the team.`, 'Ends when the expedition ends. If gained at the last event, it is kept for the next expedition.'],
+      ['lucky', `+${pct(LUCKY_ODDS)} to the risky option of events, for each Lucky stack on the team. Up to ${MAX_STACKS} stacks per character.`, 'All stacks end at the start of a new day.'],
+      ['bonded', `With ${BONDED_NEEDED} or more Bonded characters on a team, the first failed risky option of the expedition is tried once more. Does not stack.`, 'Ends when the expedition ends. If gained at the last event, it is kept for the next expedition.'],
       ['cheered', `+${CHEER_CHARISMA} Charisma (up to 10). Does not stack.`, 'Ends at the start of a new day.']
     ]]
   ];
 }
 function showConditions() {
   openModal(`<h2>Conditions</h2>
-    <p class="story">A condition a character has when an expedition sets out stays until that expedition ends (Energetic and Inspired can be used up first). A new day starts at midnight where you are.</p>
+    <p class="story">A condition a character has when an expedition sets out stays until that expedition ends (Energetic is used up as it sets out). A new day starts at midnight where you are.</p>
     ${conditionGuide().map(([group, list]) => `<h3>${group}</h3><ul class="rewards guide">${list.map(([k, does, ends]) => `<li><i class="cond ${CONDS[k].cls}">${CONDS[k].name}</i><p>${esc(does)}</p><small>${esc(ends)}</small></li>`).join('')}</ul>`).join('')}
     <div class="row"><button class="ghost" id="backBtn">Back</button><button class="big" id="okBtn">Close</button></div>`, 'info');
   $('backBtn').onclick = showMenu;
   $('okBtn').onclick = closeModal;
 }
 function showMenu() {
-  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.61</p>
+  openModal(`<h2>Telmari Expedition</h2><p class="sub">Prototype · v0.62</p>
     <p class="story">Send members of ${GROUP} into the world. Expeditions run in real time, even with the game closed. Every expedition ends with a few events, which wait for you when the team is home (longer expeditions have more). Each event has three choices: a plain one, a risky one, and a special one that needs the right person or thing. Characters chat as they walk, and now and then something sparkles along the trail for you to tap.</p>
     <p class="hint">Progress saves in this browser automatically.</p>
     <button class="ghost wide" id="condBtn">Conditions and their effects</button>
@@ -1628,9 +1648,9 @@ function dailyBonus() {
   const who = CHAR_ORDER.filter(id => (CHARACTERS[id].ability || {}).name === 'Plant Seller');
   const news = [];
   if (who.length) { const pay = who.length * plantPay(); S.reefs += pay; news.push(names(who) + ' sold some plants: +' + reefText(pay) + '.'); }
-  // Shrine: one random Syana Empire character gains Inspired
-  const faithful = has('shrine') ? CHAR_ORDER.filter(id => tagList(id, 'origin').includes('Syana Empire') && !conds(id).missing && !conds(id).inspired && !conds(id).cursed) : [];
-  if (faithful.length) { const id = faithful[Math.floor(Math.random() * faithful.length)]; giveCond(id, 'inspired'); news.push(CHARACTERS[id].short + ' visited the Shrine and is Inspired.'); }
+  // Shrine: one random Syana Empire character gains Lucky
+  const faithful = has('shrine') ? CHAR_ORDER.filter(id => tagList(id, 'origin').includes('Syana Empire') && !conds(id).missing && stacks(id, 'lucky') < MAX_STACKS && !conds(id).cursed) : [];
+  if (faithful.length) { const id = faithful[Math.floor(Math.random() * faithful.length)]; giveCond(id, 'lucky'); news.push(CHARACTERS[id].short + ' visited the Shrine and is Lucky.'); }
   if (news.length) toast(news.join(' '));
   save();
 }
